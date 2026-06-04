@@ -3,17 +3,17 @@
   gather_facts: false
   hosts: localhost
   roles:
-    - role: marinatedconcrete.config.minikube_test
+    - role: marinatedconcrete.config.kind_test
       vars:
-        minikube_test__test_dir: kustomization/tests/paperless
+        kind_test__test_dir: kustomization/tests/paperless
   tasks:
     - name: Wait for Paperless StatefulSet
       kubernetes.core.k8s:
         api_version: apps/v1
-        context: "{{ minikube_test__context }}"
+        context: "{{ kind_test__context }}"
         kind: StatefulSet
         name: paperless
-        namespace: "{{ minikube_test__namespace }}"
+        namespace: "{{ kind_test__namespace }}"
         state: present
         wait: true
         wait_timeout: 300 # 5 minutes.
@@ -24,8 +24,8 @@
           curl --silent --show-error --max-time 5 --dump-header - --output /dev/null
           --header "Host: localhost" http://127.0.0.1:8000/static/admin/img/icon-yes.svg
         container: paperless
-        context: "{{ minikube_test__context }}"
-        namespace: "{{ minikube_test__namespace }}"
+        context: "{{ kind_test__context }}"
+        namespace: "{{ kind_test__namespace }}"
         pod: paperless-0
       changed_when: false
       failed_when: >-
@@ -36,10 +36,10 @@
     - name: Get Paperless endpoints information
       kubernetes.core.k8s_info:
         api_version: v1
-        context: "{{ minikube_test__context }}"
+        context: "{{ kind_test__context }}"
         kind: Endpoints
         name: paperless-svc
-        namespace: "{{ minikube_test__namespace }}"
+        namespace: "{{ kind_test__namespace }}"
       register: endpoints
     - name: Ensure the Paperless endpoint is in a good state
       ansible.builtin.assert:
@@ -53,8 +53,8 @@
           smbclient //samba-svc/Scans -U "printer%$ACCOUNT_printer"
           -c "put /tmp/samba-upload-test.txt samba-upload-test.txt"'
         container: samba
-        context: "{{ minikube_test__context }}"
-        namespace: "{{ minikube_test__namespace }}"
+        context: "{{ kind_test__context }}"
+        namespace: "{{ kind_test__namespace }}"
         pod: paperless-0
       changed_when: false
       failed_when: upload.rc != 0
@@ -63,17 +63,17 @@
       kubernetes.core.k8s_exec:
         command: >-
           sh -c 'curl -sf -H "Host: {{ item }}" -u "admin:$PAPERLESS_ADMIN_PASSWORD"
-          "http://paperless-svc.{{ minikube_test__namespace }}:8000/api/documents/?title__icontains=samba-upload-test"
+          "http://paperless-svc.{{ kind_test__namespace }}:8000/api/documents/?title__icontains=samba-upload-test"
           | grep -q "\"count\":1,"'
         container: paperless
-        context: "{{ minikube_test__context }}"
-        namespace: "{{ minikube_test__namespace }}"
+        context: "{{ kind_test__context }}"
+        namespace: "{{ kind_test__namespace }}"
         pod: paperless-0
       changed_when: false
       delay: 10
       failed_when: document.rc != 0
       loop:
-        - "paperless-svc.{{ minikube_test__namespace }}"
+        - "paperless-svc.{{ kind_test__namespace }}"
         - paperless.example.org
       register: document
       retries: 30
@@ -82,8 +82,8 @@
       kubernetes.core.k8s_exec:
         command: sh -c 'test -z "$(find /usr/src/paperless/consume -mindepth 1)"'
         container: paperless
-        context: "{{ minikube_test__context }}"
-        namespace: "{{ minikube_test__namespace }}"
+        context: "{{ kind_test__context }}"
+        namespace: "{{ kind_test__namespace }}"
         pod: paperless-0
       changed_when: false
       failed_when: consume.rc != 0

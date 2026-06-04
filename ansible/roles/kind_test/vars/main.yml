@@ -1,0 +1,5 @@
+---
+# Define variables for kind_test.
+
+# The kustomization directory to apply for the test.
+kind_test__test_dir:

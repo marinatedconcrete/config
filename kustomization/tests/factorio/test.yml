@@ -3,17 +3,17 @@
   gather_facts: false
   hosts: localhost
   roles:
-    - role: marinatedconcrete.config.minikube_test
+    - role: marinatedconcrete.config.kind_test
       vars:
-        minikube_test__test_dir: kustomization/tests/factorio
+        kind_test__test_dir: kustomization/tests/factorio
   tasks:
     - name: Wait for statefulset
       kubernetes.core.k8s:
         api_version: apps/v1
-        context: "{{ minikube_test__context }}"
+        context: "{{ kind_test__context }}"
         kind: StatefulSet
         name: factorio-statefulset
-        namespace: "{{ minikube_test__namespace }}"
+        namespace: "{{ kind_test__namespace }}"
         state: present
         wait: true
         wait_timeout: 300 # 5 minutes.
@@ -21,10 +21,10 @@
     - name: Get endpoints information for web service
       kubernetes.core.k8s_info:
         api_version: v1
-        context: "{{ minikube_test__context }}"
+        context: "{{ kind_test__context }}"
         kind: Endpoints
         name: factorio-admin-svc
-        namespace: "{{ minikube_test__namespace }}"
+        namespace: "{{ kind_test__namespace }}"
       register: endpoints
     - name: Ensure the web endpoint was in a good state
       ansible.builtin.assert:
@@ -34,10 +34,10 @@
     - name: Get endpoints information for game service
       kubernetes.core.k8s_info:
         api_version: v1
-        context: "{{ minikube_test__context }}"
+        context: "{{ kind_test__context }}"
         kind: Endpoints
         name: factorio-game-svc
-        namespace: "{{ minikube_test__namespace }}"
+        namespace: "{{ kind_test__namespace }}"
       register: endpoints
     - name: Ensure the game endpoint was in a good state
       ansible.builtin.assert:

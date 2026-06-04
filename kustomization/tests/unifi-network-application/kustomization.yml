@@ -16,7 +16,7 @@ patches:
         name: this-is-ignored-but-is-required
     target:
       kind: ServersTransport
-  # Set the storage class to use the Minikube local path provisioner.
+  # Set the storage class to use the Kind local path provisioner.
   - patch: |-
       apiVersion: apps/v1
       kind: StatefulSet

@@ -3,17 +3,17 @@
   gather_facts: false
   hosts: localhost
   roles:
-    - role: marinatedconcrete.config.minikube_test
+    - role: marinatedconcrete.config.kind_test
       vars:
-        minikube_test__test_dir: kustomization/tests/mosquitto
+        kind_test__test_dir: kustomization/tests/mosquitto
   tasks:
     - name: Wait for deployment
       kubernetes.core.k8s:
         api_version: apps/v1
-        context: "{{ minikube_test__context }}"
+        context: "{{ kind_test__context }}"
         kind: Deployment
         name: mosquitto-deployment
-        namespace: "{{ minikube_test__namespace }}"
+        namespace: "{{ kind_test__namespace }}"
         state: present
         wait: true
         wait_timeout: 300 # 5 minutes.
@@ -21,10 +21,10 @@
     - name: Get endpoints information
       kubernetes.core.k8s_info:
         api_version: v1
-        context: "{{ minikube_test__context }}"
+        context: "{{ kind_test__context }}"
         kind: Endpoints
         name: mosquitto-svc
-        namespace: "{{ minikube_test__namespace }}"
+        namespace: "{{ kind_test__namespace }}"
       register: endpoints
     - name: Ensure the endpoint is in a good state
       ansible.builtin.assert:
@@ -34,18 +34,18 @@
     - name: Get the pod of the deployment
       kubernetes.core.k8s_info:
         api_version: v1
-        context: "{{ minikube_test__context }}"
+        context: "{{ kind_test__context }}"
         kind: Pod
         label_selectors:
           - app.kubernetes.io/name=mosquitto
-        namespace: "{{ minikube_test__namespace }}"
+        namespace: "{{ kind_test__namespace }}"
       register: mosquitto_pod
     - name: Check that the broker accepts the user before removal
       kubernetes.core.k8s_exec:
         command: "{{ mqtt_subscribe }} -u removed-user -P removed-password"
         container: mosquitto
-        context: "{{ minikube_test__context }}"
-        namespace: "{{ minikube_test__namespace }}"
+        context: "{{ kind_test__context }}"
+        namespace: "{{ kind_test__namespace }}"
         pod: "{{ (mosquitto_pod.resources | first).metadata.name }}"
       register: initial_login
       changed_when: false
@@ -54,8 +54,8 @@
       kubernetes.core.k8s_json_patch:
         api_version: v1
         kind: Secret
-        context: "{{ minikube_test__context }}"
-        namespace: "{{ minikube_test__namespace }}"
+        context: "{{ kind_test__context }}"
+        namespace: "{{ kind_test__namespace }}"
         name: mosquitto-password-conf-secret
         patch:
           - op: remove
@@ -63,21 +63,21 @@
     - name: Replace the pod
       kubernetes.core.k8s:
         api_version: v1
-        context: "{{ minikube_test__context }}"
+        context: "{{ kind_test__context }}"
         delete_all: true
         kind: Pod
         label_selectors:
           - app.kubernetes.io/name=mosquitto
-        namespace: "{{ minikube_test__namespace }}"
+        namespace: "{{ kind_test__namespace }}"
         state: absent
         wait: true
     - name: Wait for the new deployment to be ready
       kubernetes.core.k8s:
         api_version: apps/v1
-        context: "{{ minikube_test__context }}"
+        context: "{{ kind_test__context }}"
         kind: Deployment
         name: mosquitto-deployment
-        namespace: "{{ minikube_test__namespace }}"
+        namespace: "{{ kind_test__namespace }}"
         state: present
         wait: true
         wait_timeout: 300 # 5 minutes.
@@ -85,19 +85,19 @@
     - name: Get the pod of the new deployment
       kubernetes.core.k8s_info:
         api_version: v1
-        context: "{{ minikube_test__context }}"
+        context: "{{ kind_test__context }}"
         kind: Pod
         label_selectors:
           - app.kubernetes.io/name=mosquitto
-        namespace: "{{ minikube_test__namespace }}"
+        namespace: "{{ kind_test__namespace }}"
       register: mosquitto_pod
       changed_when: false
     - name: Check that the broker accepts the remaining user
       kubernetes.core.k8s_exec:
         command: "{{ mqtt_subscribe }} -u someuser -P super-secure-unhashed-password"
         container: mosquitto
-        context: "{{ minikube_test__context }}"
-        namespace: "{{ minikube_test__namespace }}"
+        context: "{{ kind_test__context }}"
+        namespace: "{{ kind_test__namespace }}"
         pod: "{{ (mosquitto_pod.resources | first).metadata.name }}"
       register: retained_login
       changed_when: false
@@ -106,8 +106,8 @@
       kubernetes.core.k8s_exec:
         command: "{{ mqtt_subscribe }} -u removed-user -P removed-password"
         container: mosquitto
-        context: "{{ minikube_test__context }}"
-        namespace: "{{ minikube_test__namespace }}"
+        context: "{{ kind_test__context }}"
+        namespace: "{{ kind_test__namespace }}"
         pod: "{{ (mosquitto_pod.resources | first).metadata.name }}"
       register: removed_login
       changed_when: false

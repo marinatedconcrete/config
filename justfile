@@ -256,11 +256,19 @@ ansible-lint:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # Stop Minikube when the recipe exits, also after a failure.
-    trap 'minikube stop --profile=ansible-lint' EXIT
+    cleanup() {
+        kind delete cluster --name ansible-lint >/dev/null 2>&1 || true
+    }
+    trap cleanup EXIT
 
-    # Start Minikube to supply a correct Kubernetes context for ansible-lint.
-    minikube start --interactive=false --profile=ansible-lint
+    # We need a valid .kube/context file for ansible-lint to be happy.
+    cleanup
+    # renovate: datasource=docker depName=kindest/node
+    KINDEST_NODE_IMAGE=kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
+    kind create cluster \
+        --name=ansible-lint \
+        --image="${KINDEST_NODE_IMAGE}" \
+        --wait=5m
     cd ansible && ansible-lint
 
 # Check Containerfiles and Dockerfiles with hadolint.
