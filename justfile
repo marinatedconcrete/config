@@ -345,10 +345,10 @@ lint: actionlint-lint ansible-lint hado-lint kustomize-lint path-policy-lint pod
 
 # Run the Kairos Fedora end-to-end test for startup and installation.
 [group('test')]
-e2e-kairos-fedora:
+e2e-kairos-fedora component="":
     #!/usr/bin/env bash
     set -euo pipefail
-    bash images/kairos-fedora/e2e.sh
+    E2E_KUSTOMIZATION_TEST="{{ component }}" bash images/kairos-fedora/e2e.sh
 
 # Run one component test. Run the Node tests of the component first, when the directory has one.
 [group('test')]

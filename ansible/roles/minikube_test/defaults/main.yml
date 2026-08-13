@@ -1,6 +1,10 @@
 ---
 # Define default variables for minikube_test.
 
+# If this role should provision a minikube cluster. Disable this to apply the
+# kustomization to an existing Kubernetes context.
+minikube_test__provision_cluster: true
+
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 minikube_test__kubernetes_version: v1.37.3
 
