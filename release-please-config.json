@@ -103,6 +103,26 @@
       "package-name": "kustomize-forgejo-runner",
       "release-type": "simple"
     },
+    "kustomization/components/k3s-deny-all-egress": {
+      "package-name": "kustomize-k3s-deny-all-egress",
+      "release-type": "simple"
+    },
+    "kustomization/components/k3s-dns-egress": {
+      "package-name": "kustomize-k3s-dns-egress",
+      "release-type": "simple"
+    },
+    "kustomization/components/k3s-kubernetes-api-egress": {
+      "package-name": "kustomize-k3s-kubernetes-api-egress",
+      "release-type": "simple"
+    },
+    "kustomization/components/k3s-pods-and-services-egress": {
+      "package-name": "kustomize-k3s-pods-and-services-egress",
+      "release-type": "simple"
+    },
+    "kustomization/components/k3s-public-internet-egress": {
+      "package-name": "kustomize-k3s-public-internet-egress",
+      "release-type": "simple"
+    },
     "kustomization/components/kube-vip": {
       "package-name": "kustomize-kube-vip",
       "release-type": "simple"
