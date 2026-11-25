@@ -7,12 +7,12 @@
       vars:
         minikube_test__test_dir: kustomization/tests/mosquitto
   tasks:
-    - name: Wait for deployment
+    - name: Wait for the StatefulSet replica to become ready
       kubernetes.core.k8s:
         api_version: apps/v1
         context: "{{ minikube_test__context }}"
-        kind: Deployment
-        name: mosquitto-deployment
+        kind: StatefulSet
+        name: mosquitto-statefulset
         namespace: "{{ minikube_test__namespace }}"
         state: present
         wait: true
