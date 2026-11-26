@@ -89,6 +89,13 @@
       "release-type": "simple",
       "tag-separator": "-"
     },
+    "justfile-modules": {
+      "include-v-in-tag": false,
+      "tag-separator": "-",
+      "package-name": "justfile-modules",
+      "release-type": "simple",
+      "initial-version": "1.0.0"
+    },
     "kustomization/components/docker-hub-proxy": {
       "initial-version": "1.0.0",
       "package-name": "kustomize-docker-hub-proxy",
