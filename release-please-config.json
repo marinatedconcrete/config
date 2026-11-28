@@ -58,15 +58,15 @@
       "release-type": "simple",
       "tag-separator": "-"
     },
-    "images/kairos-fedora": {
-      "include-v-in-tag": false,
-      "package-name": "kairos-fedora",
-      "release-type": "simple",
-      "tag-separator": "-"
-    },
     "images/github-runner-ci": {
       "include-v-in-tag": false,
       "package-name": "github-runner-ci",
+      "release-type": "simple",
+      "tag-separator": "-"
+    },
+    "images/kairos-fedora": {
+      "include-v-in-tag": false,
+      "package-name": "kairos-fedora",
       "release-type": "simple",
       "tag-separator": "-"
     },
@@ -103,6 +103,11 @@
       "package-name": "kustomize-paperless",
       "release-type": "simple"
     },
+    "kustomization/components/pod-security": {
+      "package-name": "kustomize-pod-security",
+      "release-type": "simple",
+      "initial-version": "1.0.0"
+    },
     "kustomization/components/priorityclass": {
       "package-name": "kustomize-priorityclass",
       "release-type": "simple"
@@ -116,11 +121,6 @@
       "package-name": "renovate-config",
       "release-type": "simple",
       "tag-separator": "-"
-    },
-    "kustomization/components/pod-security": {
-      "package-name": "kustomize-pod-security",
-      "release-type": "simple",
-      "initial-version": "1.0.0"
     }
   },
   "separate-pull-requests": true,
