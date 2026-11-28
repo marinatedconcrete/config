@@ -77,6 +77,11 @@
       "release-type": "simple",
       "tag-separator": "-"
     },
+    "kustomization/components/docker-hub-proxy": {
+      "initial-version": "1.0.0",
+      "package-name": "kustomize-docker-hub-proxy",
+      "release-type": "simple"
+    },
     "kustomization/components/factorio": {
       "package-name": "kustomize-factorio",
       "release-type": "simple"

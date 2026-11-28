@@ -1,0 +1,68 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docker-hub-proxy
+spec:
+  # The proxy reads its expiry state from one file at start and rewrites the
+  # whole file from memory.  Two replicas on one cache lose expiry entries.
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: docker-hub-proxy
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: docker-hub-proxy
+    spec:
+      containers:
+        - args:
+            - serve
+            - /etc/distribution/config.yml
+          image: ghcr.io/distribution/distribution
+          name: docker-hub-proxy
+          ports:
+            - containerPort: 5000
+              name: web
+          readinessProbe:
+            httpGet:
+              path: /v2/
+              port: web
+              scheme: HTTP
+            periodSeconds: 5
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - mountPath: /etc/distribution
+              name: registry-config
+              readOnly: true
+            - mountPath: /var/lib/registry
+              name: registry-data
+      priorityClassName: application-infra
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsUser: 1000
+      volumes:
+        - configMap:
+            name: docker-hub-proxy-configmap
+          name: registry-config
+        - emptyDir:
+            sizeLimit: 20Gi
+          name: registry-data
