@@ -153,7 +153,7 @@ What to write in the review:
 - Do not accept a weaker profile only to make a test pass.
 - A new component must have a `metadata.yml` with the Pod Security level in its test directory, `kustomization/tests/{name}/`.
   The level must match the README badge. The test must not set a Pod Security label.
-  A setting of the test runner belongs in the `test` map of that file, not in a `minikube_test__` variable of `test.yml`.
+  A `test.yml` takes the context and the namespace from the facts `minikube_test__context` and `minikube_test__namespace` of the role.
 
 ### Release and Renovate behavior
 

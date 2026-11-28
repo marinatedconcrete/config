@@ -70,70 +70,67 @@ in_scratch() {
   ROOT="${dir}" COMPONENTS="${dir}/kustomization/components" "$@"
 }
 
-test_metadata_problems() {
-  local dir file
+metadata_case() {
+  local description="$1" content="$2" expected="${3:-}" dir problems
   dir="$(scratch_repo)"
-  file="${dir}/kustomization/tests/a/metadata.yml"
+  printf '%b' "${content}" > "${dir}/kustomization/tests/a/metadata.yml"
+  problems="$(in_scratch "${dir}" metadata_problems a)"
+  if [[ -z "${expected}" ]]; then
+    expect_equal "metadata.yml: ${description} passes" '' "${problems}"
+  else
+    expect_contains "metadata.yml: ${description} fails" "${expected}" "${problems}"
+  fi
+  rm -rf "${dir}"
+}
+
+test_metadata_problems() {
+  local dir key
+  dir="$(scratch_repo)"
   expect_contains 'metadata.yml: a missing file fails' 'a has no kustomization/tests/a/metadata.yml' "$(in_scratch "${dir}" metadata_problems a)"
   printf 'podSecurity:\n  level: none\n' > "${dir}/kustomization/components/a/metadata.yml"
   expect_contains 'metadata.yml: a file in the component directory does not count' 'a has no kustomization/tests/a/metadata.yml' "$(in_scratch "${dir}" metadata_problems a)"
   mkdir -p "${dir}/kustomization/tests/a-b"
   printf 'podSecurity:\n  level: none\n' > "${dir}/kustomization/tests/a-b/metadata.yml"
   expect_equal 'metadata.yml: a nested component uses the test directory with a dash' '' "$(in_scratch "${dir}" metadata_problems a/b)"
-  printf 'podSecurity:\n  level: privileged\n  reason: A reason.\n' > "${file}"
-  expect_equal 'metadata.yml: a privileged level with a reason passes' '' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: baseline\n  reason: A reason.\n' > "${file}"
-  expect_equal 'metadata.yml: a baseline level with a reason passes' '' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: restricted\n' > "${file}"
-  expect_equal 'metadata.yml: a restricted level with no reason passes' '' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: none\nrequires:\n  - b\n' > "${file}"
-  expect_equal 'metadata.yml: a none level with no reason passes' '' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: baseline\n' > "${file}"
-  expect_contains 'metadata.yml: a baseline level with no reason fails' 'A baseline level needs a reason' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: privileged\n  reason: ""\n' > "${file}"
-  expect_contains 'metadata.yml: a privileged level with an empty reason fails' 'A privileged level needs a reason' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: restricted\n  reason: A reason.\n' > "${file}"
-  expect_contains 'metadata.yml: a restricted level with a reason fails' 'Remove it' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: strict\n' > "${file}"
-  expect_contains 'metadata.yml: an unknown level fails' "the level 'strict'" "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity: {}\n' > "${file}"
-  expect_contains 'metadata.yml: a missing level fails' "the level ''" "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity: baseline\n' > "${file}"
-  expect_contains 'metadata.yml: a podSecurity scalar fails' 'with a podSecurity map' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'baseline\n' > "${file}"
-  expect_contains 'metadata.yml: a scalar file fails' 'must be a map' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: restricted\nextra: 1\n' > "${file}"
-  expect_contains 'metadata.yml: an unknown key fails' 'unknown key. Use only podSecurity, requires, and test' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: restricted\n  extra: 1\n' > "${file}"
-  expect_contains 'metadata.yml: an unknown podSecurity key fails' 'Use only level and reason' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: restricted\ntest:\n  localPathStorage: true\n  nodes: 2\n  serverSideApply: false\n  userNamespaces: true\n' > "${file}"
-  expect_equal 'metadata.yml: a test block with every key passes' '' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: restricted\ntest: {}\n' > "${file}"
-  expect_equal 'metadata.yml: an empty test block passes' '' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: restricted\ntest:\n  extra: true\n' > "${file}"
-  expect_contains 'metadata.yml: an unknown test key fails' 'test map in the metadata.yml of a has an unknown key' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: restricted\ntest:\n  enable_user_namespaces: true\n' > "${file}"
-  expect_contains 'metadata.yml: a snake case test key fails' 'Use only localPathStorage, nodes, serverSideApply, and userNamespaces' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: restricted\ntest: yes\n' > "${file}"
-  expect_contains 'metadata.yml: a test scalar fails' 'test key in the metadata.yml of a must be a map' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: restricted\ntest:\n' > "${file}"
-  expect_contains 'metadata.yml: an empty test key fails' 'test key in the metadata.yml of a must be a map' "$(in_scratch "${dir}" metadata_problems a)"
-  local key
-  for key in localPathStorage serverSideApply userNamespaces; do
-    printf 'podSecurity:\n  level: restricted\ntest:\n  %s: "true"\n' "${key}" > "${file}"
-    expect_contains "metadata.yml: a string for ${key} fails" "The ${key} value in the metadata.yml of a must be true or false" "$(in_scratch "${dir}" metadata_problems a)"
-    printf 'podSecurity:\n  level: restricted\ntest:\n  %s: 1\n' "${key}" > "${file}"
-    expect_contains "metadata.yml: a number for ${key} fails" "The ${key} value" "$(in_scratch "${dir}" metadata_problems a)"
-  done
-  printf 'podSecurity:\n  level: restricted\ntest:\n  nodes: 0\n' > "${file}"
-  expect_contains 'metadata.yml: zero nodes fails' 'nodes value in the metadata.yml of a must be a whole number of 1 or more' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: restricted\ntest:\n  nodes: two\n' > "${file}"
-  expect_contains 'metadata.yml: a string for nodes fails' 'nodes value' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: restricted\ntest:\n  nodes: true\n' > "${file}"
-  expect_contains 'metadata.yml: a boolean for nodes fails' 'nodes value' "$(in_scratch "${dir}" metadata_problems a)"
-  printf 'podSecurity:\n  level: restricted\ntest:\n  nodes: 1.5\n' > "${file}"
-  expect_contains 'metadata.yml: a fraction for nodes fails' 'nodes value' "$(in_scratch "${dir}" metadata_problems a)"
   rm -rf "${dir}"
+  metadata_case 'a privileged level with a reason' 'podSecurity:\n  level: privileged\n  reason: A reason.\n'
+  metadata_case 'a baseline level with a reason' 'podSecurity:\n  level: baseline\n  reason: A reason.\n'
+  metadata_case 'a restricted level with no reason' 'podSecurity:\n  level: restricted\n'
+  metadata_case 'a none level with no reason' 'podSecurity:\n  level: none\nrequires:\n  - b\n'
+  metadata_case 'a baseline level with no reason' 'podSecurity:\n  level: baseline\n' "'reason' is a required property"
+  metadata_case 'a privileged level with an empty reason' 'podSecurity:\n  level: privileged\n  reason: ""\n' 'At podSecurity.reason'
+  metadata_case 'a restricted level with a reason' 'podSecurity:\n  level: restricted\n  reason: A reason.\n' 'False schema does not allow'
+  metadata_case 'a none level with a reason' 'podSecurity:\n  level: none\n  reason: A reason.\n' 'False schema does not allow'
+  metadata_case 'an unknown level' 'podSecurity:\n  level: strict\n' "At podSecurity.level: 'strict' is not one of"
+  metadata_case 'a missing level' 'podSecurity: {}\n' "'level' is a required property"
+  metadata_case 'a missing podSecurity map' 'requires: []\n' "'podSecurity' is a required property"
+  metadata_case 'a podSecurity scalar' 'podSecurity: baseline\n' "At podSecurity: 'baseline' is not of type 'object'"
+  metadata_case 'a scalar file' 'baseline\n' "At the file: 'baseline' is not of type 'object'"
+  metadata_case 'an empty file' '' 'At the file: None is not of type'
+  metadata_case 'YAML that is not valid' 'podSecurity: [\n' 'not valid YAML'
+  metadata_case 'an unknown key' 'podSecurity:\n  level: restricted\nextra: 1\n' "Additional properties are not allowed ('extra' was unexpected)"
+  metadata_case 'an unknown podSecurity key' 'podSecurity:\n  level: restricted\n  extra: 1\n' "At podSecurity: Additional properties are not allowed ('extra' was unexpected)"
+  metadata_case 'a test block with every key' 'podSecurity:\n  level: restricted\ntest:\n  localPathStorage: true\n  nodes: 2\n  serverSideApply: false\n  userNamespaces: true\n'
+  metadata_case 'an empty test block' 'podSecurity:\n  level: restricted\ntest: {}\n'
+  metadata_case 'an unknown test key' 'podSecurity:\n  level: restricted\ntest:\n  extra: true\n' "At test: Additional properties are not allowed ('extra' was unexpected)"
+  metadata_case 'a snake case test key' 'podSecurity:\n  level: restricted\ntest:\n  enable_user_namespaces: true\n' "'enable_user_namespaces' was unexpected"
+  metadata_case 'a test scalar' 'podSecurity:\n  level: restricted\ntest: yes\n' 'At test: True is not of type'
+  metadata_case 'an empty test key' 'podSecurity:\n  level: restricted\ntest:\n' 'At test: None is not of type'
+  for key in localPathStorage serverSideApply userNamespaces; do
+    metadata_case "a string for ${key}" "podSecurity:\n  level: restricted\ntest:\n  ${key}: \"true\"\n" "At test.${key}: 'true' is not of type 'boolean'"
+    metadata_case "a number for ${key}" "podSecurity:\n  level: restricted\ntest:\n  ${key}: 1\n" "At test.${key}: 1 is not of type 'boolean'"
+  done
+  metadata_case 'zero nodes' 'podSecurity:\n  level: restricted\ntest:\n  nodes: 0\n' 'At test.nodes: 0 is less than the minimum of 1'
+  metadata_case 'a string for nodes' 'podSecurity:\n  level: restricted\ntest:\n  nodes: two\n' "At test.nodes: 'two' is not of type 'integer'"
+  metadata_case 'a boolean for nodes' 'podSecurity:\n  level: restricted\ntest:\n  nodes: true\n' 'At test.nodes: True is not of type'
+  metadata_case 'a fraction for nodes' 'podSecurity:\n  level: restricted\ntest:\n  nodes: 1.5\n' 'At test.nodes: 1.5 is not of type'
+  metadata_case 'a requires map' 'podSecurity:\n  level: none\nrequires:\n  typo: b\n' "At requires: {'typo': 'b'} is not of type 'array'"
+  metadata_case 'a requires string' 'podSecurity:\n  level: none\nrequires: b\n' "At requires: 'b' is not of type 'array'"
+  metadata_case 'requires false' 'podSecurity:\n  level: none\nrequires: false\n' "At requires: False is not of type 'array'"
+  metadata_case 'requires null' 'podSecurity:\n  level: none\nrequires: null\n' "At requires: None is not of type 'array'"
+  metadata_case 'an empty requires entry' 'podSecurity:\n  level: none\nrequires:\n  - b\n  - ""\n' 'At requires.1'
+  metadata_case 'a requires entry that is not a string' 'podSecurity:\n  level: none\nrequires:\n  - b\n  - 3\n' "At requires.1: 3 is not of type 'string'"
+  metadata_case 'an empty requires list' 'podSecurity:\n  level: none\nrequires: []\n'
 }
 
 test_requires_problems() {
@@ -153,17 +150,6 @@ test_requires_problems() {
   expect_contains 'requires: a missing README fails' "does not name \`b\`" "$(in_scratch "${dir}" requires_problems a)"
   printf 'podSecurity:\n  level: none\nrequires:\n  - c\n' > "${dir}/kustomization/tests/a/metadata.yml"
   expect_contains 'requires: an entry that is not a component fails' 'requires c, which is not a component' "$(in_scratch "${dir}" requires_problems a)"
-  printf '%s\n' '# A' '' '# Requirements' '' "- The \`b\` component." '' '# Examples' > "${components}/a/README.md"
-  printf 'podSecurity:\n  level: none\nrequires:\n  typo: b\n' > "${dir}/kustomization/tests/a/metadata.yml"
-  expect_contains 'requires: a map that names a valid component fails' 'must be a list' "$(in_scratch "${dir}" requires_problems a)"
-  printf 'podSecurity:\n  level: none\nrequires:\n  - b\n  - ""\n' > "${dir}/kustomization/tests/a/metadata.yml"
-  expect_contains 'requires: an empty entry fails' 'must be a component name' "$(in_scratch "${dir}" requires_problems a)"
-  printf 'podSecurity:\n  level: none\nrequires:\n  - b\n  - 3\n' > "${dir}/kustomization/tests/a/metadata.yml"
-  expect_contains 'requires: an entry that is not a string fails' 'must be a component name' "$(in_scratch "${dir}" requires_problems a)"
-  printf 'podSecurity:\n  level: none\nrequires: false\n' > "${dir}/kustomization/tests/a/metadata.yml"
-  expect_contains 'requires: false fails' 'must be a list' "$(in_scratch "${dir}" requires_problems a)"
-  printf 'podSecurity:\n  level: none\nrequires: null\n' > "${dir}/kustomization/tests/a/metadata.yml"
-  expect_contains 'requires: null fails' 'must be a list' "$(in_scratch "${dir}" requires_problems a)"
   printf 'podSecurity:\n  level: none\nrequires: []\n' > "${dir}/kustomization/tests/a/metadata.yml"
   expect_equal 'requires: an empty list passes' '' "$(in_scratch "${dir}" requires_problems a)"
   printf 'podSecurity:\n  level: none\n' > "${dir}/kustomization/tests/a/metadata.yml"

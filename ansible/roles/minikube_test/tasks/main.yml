@@ -10,50 +10,54 @@
   ansible.builtin.assert:
     that:
       - lookup('ansible.builtin.fileglob', minikube_test__metadata_path) | length > 0
-    fail_msg: "The test needs the file {{ minikube_test__metadata_path }}.  See the README of the collection for its format."
+    fail_msg: "The test needs the file {{ minikube_test__metadata_path }}.  See the README of the minikube_test role for its format."
     quiet: true
 - name: Read the metadata file of the test
   ansible.builtin.set_fact:
     minikube_test__metadata: "{{ lookup('ansible.builtin.file', minikube_test__metadata_path) | from_yaml }}"
-- name: Check the keys of the metadata file
-  ansible.builtin.assert:
-    that:
-      - minikube_test__metadata is mapping
-      - minikube_test__metadata | difference(['podSecurity', 'requires', 'test']) | length == 0
-      - minikube_test__metadata.podSecurity is mapping
-      - minikube_test__metadata.podSecurity | difference(['level', 'reason']) | length == 0
-      - minikube_test__metadata.test | default({}) is mapping
-      - minikube_test__metadata.test | default({}) | difference(['localPathStorage', 'nodes', 'serverSideApply', 'userNamespaces']) | length == 0
-    fail_msg: >-
-      The metadata.yml file must be a map.  Its keys are podSecurity, requires, and test.
-      The podSecurity map has the keys level and reason.
-      The test map has the keys localPathStorage, nodes, serverSideApply, and userNamespaces.
-    quiet: true
+# The module message gives the schema path of each error, not the data path.
+# The rescue task adds the data path.
+- name: Check the metadata file against its schema
+  block:
+    - name: Validate the metadata file
+      ansible.utils.validate:
+        criteria: "{{ lookup('ansible.builtin.file', 'metadata.schema.json') | from_json }}"
+        data: "{{ minikube_test__metadata }}"
+        engine: ansible.utils.jsonschema
+  rescue:
+    - name: Report the errors of the metadata file
+      ansible.builtin.fail:
+        msg: |-
+          The file {{ minikube_test__metadata_path }} does not match the schema metadata.schema.json of the minikube_test role.
+          {% for error in ansible_failed_result.errors | default([]) %}
+          At {{ error.json_path }}: {{ error.message }}
+          {% else %}
+          {{ ansible_failed_result.msg }}
+          {% endfor %}
+          See the README of the minikube_test role for the format.
 - name: Set the test settings
   ansible.builtin.set_fact:
-    minikube_test__pod_security_level: "{{ minikube_test__metadata.podSecurity.level | default('') }}"
+    minikube_test__pod_security_level: "{{ minikube_test__metadata.podSecurity.level }}"
     minikube_test__settings: >-
       {{ {'localPathStorage': false, 'nodes': 1, 'serverSideApply': false, 'userNamespaces': false}
       | combine(minikube_test__metadata.test | default({})) }}
-- name: Check the values of the metadata file
+- name: Render the kustomization
+  ansible.builtin.set_fact:
+    minikube_test__documents: "{{ lookup('kubernetes.core.kustomize', dir=minikube_test__test_dir) | from_yaml_all | select | list }}"
+- name: Set the Namespace of the test
+  ansible.builtin.set_fact:
+    minikube_test__namespace: "{{ (minikube_test__documents | selectattr('kind', 'equalto', 'Namespace') | first).metadata.name }}"
+  when: minikube_test__documents | selectattr('kind', 'equalto', 'Namespace') | length == 1
+- name: Check that the kustomization has one Namespace to label
   ansible.builtin.assert:
     that:
-      - minikube_test__pod_security_level in ['baseline', 'none', 'privileged', 'restricted']
-      - minikube_test__metadata.requires | default([]) is sequence
-      - minikube_test__metadata.requires | default([]) is not mapping
-      - minikube_test__metadata.requires | default([]) is not string
-      - minikube_test__metadata.requires | default([]) | reject('string') | list | length == 0
-      - minikube_test__metadata.requires | default([]) | select('equalto', '') | list | length == 0
-      - minikube_test__settings.localPathStorage is boolean
-      - minikube_test__settings.nodes is integer
-      - minikube_test__settings.nodes > 0
-      - minikube_test__settings.serverSideApply is boolean
-      - minikube_test__settings.userNamespaces is boolean
-    fail_msg: >-
-      The metadata.yml file has a bad value.  The level is baseline, none, privileged, or restricted.
-      The requires value is a list of component names.  The localPathStorage, serverSideApply, and userNamespaces values
-      are true or false.  The nodes value is a whole number of 1 or more.
+      - minikube_test__documents | selectattr('kind', 'equalto', 'Namespace') | length == 1
+    fail_msg: The kustomization must hold exactly one Namespace for the Pod Security level.
     quiet: true
+  when: minikube_test__pod_security_level != 'none'
+- name: Set the context of the test
+  ansible.builtin.set_fact:
+    minikube_test__context: "{{ minikube_test__profile }}"
 - name: Start minikube
   ansible.builtin.command:
     argv:
@@ -149,16 +153,6 @@
             namespace: local-path-storage
             replicas: 1
             wait: true
-- name: Render the kustomization
-  ansible.builtin.set_fact:
-    minikube_test__documents: "{{ lookup('kubernetes.core.kustomize', dir=minikube_test__test_dir) | from_yaml_all | select | list }}"
-- name: Check that the kustomization has a Namespace to label
-  ansible.builtin.assert:
-    that:
-      - minikube_test__documents | selectattr('kind', 'equalto', 'Namespace') | length > 0
-    fail_msg: The kustomization must hold a Namespace for the Pod Security level.
-    quiet: true
-  when: minikube_test__pod_security_level != 'none'
 # A kustomization can hold a CRD and a resource of its kind.  The module finds
 # the kind before the CRD exists, and the first try fails.  The second try
 # finds the kind.

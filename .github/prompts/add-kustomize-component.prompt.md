@@ -108,10 +108,11 @@ test:
    Omit the key if there is none. Add a `# Requirements` section to the README that names each one in backticks.
 4. Add the `test` map only for a setting that the test needs.
    The keys are `localPathStorage`, `nodes`, `serverSideApply`, and `userNamespaces`.
-   See the README of the Ansible collection for the meaning and the default of each key.
+   See the README of the `minikube_test` role for the meaning and the default of each key.
 5. Sort the keys in alphabetical order.
+6. Start the file with the `# yaml-language-server: $schema=` line of `kustomization/tests/mosquitto/metadata.yml`, so that an editor checks the file.
 
-`just pod-security-lint` fails when the measured level differs from `podSecurity.level`, when a reason is missing, when the README badge differs, when a `requires` entry is wrong, or when the `test` map has an unknown key or a bad value.
+`just pod-security-lint` fails when the measured level differs from `podSecurity.level`, when a reason is missing, when the README badge differs, when a `requires` entry is wrong, or when `metadata.yml` does not match the schema of the `minikube_test` role.
 
 ## Step 2. Add the end-to-end test
 
@@ -134,13 +135,12 @@ The role labels the test namespace from `podSecurity.level` in the `metadata.yml
 
 In `test.yml`:
 
-1. Set `minikube_test__test_dir: kustomization/tests/{name}` in the role variables. Set no other `minikube_test__` variable. The role takes its settings from `metadata.yml`.
-2. Set `kubernetes_core_k8s__context: {name}`. The role names the minikube profile with this value.
-3. Set `test_namespace` to `"{{ (lookup('file', 'kustomization.yml') | from_yaml).namespace }}"`.
-4. Wait for each workload to become ready with `kubernetes.core.k8s`, `wait: true`, and `wait_timeout: 300`.
-5. Assert one behavior that a user can see, for example that the `Service` has an endpoint.
+1. Set `minikube_test__test_dir: kustomization/tests/{name}` in the role variables.
+2. Use `"{{ minikube_test__context }}"` as the `context` and `"{{ minikube_test__namespace }}"` as the `namespace` of each Kubernetes task. The role sets both facts.
+3. Wait for each workload to become ready with `kubernetes.core.k8s`, `wait: true`, and `wait_timeout: 300`.
+4. Assert one behavior that a user can see, for example that the `Service` has an endpoint.
    Do not only check that the manifests apply.
-6. Set `test.localPathStorage: true` in `metadata.yml` if the component uses a PVC.
+5. Set `test.localPathStorage: true` in `metadata.yml` if the component uses a PVC.
    Set `test.userNamespaces: true` if the pod sets `hostUsers: false`.
 
 The Pod Security admission controller enforces the namespace label in minikube.

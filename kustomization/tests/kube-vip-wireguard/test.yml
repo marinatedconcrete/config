@@ -25,13 +25,13 @@
       no_log: true
     - name: Create the tunnel Secret
       kubernetes.core.k8s:
-        context: "{{ kubernetes_core_k8s__context }}"
+        context: "{{ minikube_test__context }}"
         definition:
           apiVersion: v1
           kind: Secret
           metadata:
             name: wireguard
-            namespace: "{{ test_namespace }}"
+            namespace: "{{ minikube_test__namespace }}"
           stringData:
             tunnels: "{{ tunnels | to_nice_yaml }}"
         state: present
@@ -50,9 +50,9 @@
     # the test creates the backend after kustomize applies the namespace.
     - name: Create the backend
       kubernetes.core.k8s:
-        context: "{{ kubernetes_core_k8s__context }}"
+        context: "{{ minikube_test__context }}"
         definition: "{{ lookup('file', 'backend.yml') | from_yaml_all }}"
-        namespace: "{{ test_namespace }}"
+        namespace: "{{ minikube_test__namespace }}"
         state: present
       delay: 2
       register: backend
@@ -73,21 +73,21 @@
     - name: Replace the pod that waits in back-off
       kubernetes.core.k8s:
         api_version: v1
-        context: "{{ kubernetes_core_k8s__context }}"
+        context: "{{ minikube_test__context }}"
         delete_all: true
         kind: Pod
         label_selectors:
           - app.kubernetes.io/name=kube-vip-wg-ds
-        namespace: "{{ test_namespace }}"
+        namespace: "{{ minikube_test__namespace }}"
         state: absent
         wait: true
     - name: Wait for DaemonSet
       kubernetes.core.k8s:
         api_version: apps/v1
-        context: "{{ kubernetes_core_k8s__context }}"
+        context: "{{ minikube_test__context }}"
         kind: DaemonSet
         name: "{{ item }}"
-        namespace: "{{ test_namespace }}"
+        namespace: "{{ minikube_test__namespace }}"
         state: present
         wait: true
         wait_timeout: 600
@@ -95,10 +95,10 @@
       loop: "{{ daemonsets }}"
     - name: Wait for kube-vip to start
       kubernetes.core.k8s_log:
-        context: "{{ kubernetes_core_k8s__context }}"
+        context: "{{ minikube_test__context }}"
         label_selectors:
           - "app.kubernetes.io/name={{ item }}"
-        namespace: "{{ test_namespace }}"
+        namespace: "{{ minikube_test__namespace }}"
       changed_when: false
       delay: 5
       loop: "{{ daemonsets }}"
@@ -117,10 +117,10 @@
         label: "{{ item.item }}"
     - name: Wait for the WireGuard tunnel
       kubernetes.core.k8s_log:
-        context: "{{ kubernetes_core_k8s__context }}"
+        context: "{{ minikube_test__context }}"
         label_selectors:
           - app.kubernetes.io/name=kube-vip-wg-ds
-        namespace: "{{ test_namespace }}"
+        namespace: "{{ minikube_test__namespace }}"
       changed_when: false
       delay: 5
       register: wireguard_log
@@ -128,10 +128,10 @@
       until: wireguard_log.log | default('') is search('brought up WireGuard tunnel.*192.0.2.10')
     - name: Wait for the services instance to skip the WireGuard Service
       kubernetes.core.k8s_log:
-        context: "{{ kubernetes_core_k8s__context }}"
+        context: "{{ minikube_test__context }}"
         label_selectors:
           - app.kubernetes.io/name=kube-vip-svc-ds
-        namespace: "{{ test_namespace }}"
+        namespace: "{{ minikube_test__namespace }}"
       changed_when: false
       delay: 5
       register: services_log
@@ -142,10 +142,9 @@
       - kube-vip-ds
       - kube-vip-svc-ds
       - kube-vip-wg-ds
-    kubernetes_core_k8s__context: kube-vip-wireguard
     minikube_ssh_sysctl_argv:
       - minikube
-      - "--profile={{ kubernetes_core_k8s__context }}"
+      - "--profile={{ minikube_test__context }}"
       - ssh
       - --
       - sudo
@@ -154,4 +153,3 @@
     node_sysctls:
       - src_valid_mark
       - route_localnet
-    test_namespace: "{{ (lookup('file', 'kustomization.yml') | from_yaml).namespace }}"

@@ -19,9 +19,9 @@
     - name: Get the containers config ConfigMap
       kubernetes.core.k8s_info:
         api_version: v1
-        context: "{{ kubernetes_core_k8s__context }}"
+        context: "{{ minikube_test__context }}"
         kind: ConfigMap
-        namespace: "{{ test_namespace }}"
+        namespace: "{{ minikube_test__namespace }}"
       register: config_maps
     - name: Check that the merge keeps the files and adds the mirror
       ansible.builtin.assert:
@@ -36,10 +36,10 @@
     - name: Get the operator RoleBinding
       kubernetes.core.k8s_info:
         api_version: rbac.authorization.k8s.io/v1
-        context: "{{ kubernetes_core_k8s__context }}"
+        context: "{{ minikube_test__context }}"
         kind: RoleBinding
         name: manager-rolebinding
-        namespace: "{{ test_namespace }}"
+        namespace: "{{ minikube_test__namespace }}"
       register: role_binding
     - name: Check that the operator ServiceAccount can manage the workers
       ansible.builtin.assert:
@@ -52,6 +52,3 @@
           - kind: ServiceAccount
             name: controller-manager
             namespace: forgejo-runner-operator
-  vars:
-    kubernetes_core_k8s__context: forgejo-runner-base
-    test_namespace: "{{ (lookup('file', 'kustomization.yml') | from_yaml).namespace }}"

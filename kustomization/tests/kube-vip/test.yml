@@ -10,10 +10,10 @@
     - name: Wait for DaemonSet
       kubernetes.core.k8s:
         api_version: apps/v1
-        context: "{{ kubernetes_core_k8s__context }}"
+        context: "{{ minikube_test__context }}"
         kind: DaemonSet
         name: "{{ item }}"
-        namespace: "{{ test_namespace }}"
+        namespace: "{{ minikube_test__namespace }}"
         state: present
         wait: true
         wait_timeout: 300 # 5 minutes.
@@ -23,10 +23,10 @@
     # Both use the host network, so each metrics server must have its own port.
     - name: Wait for kube-vip to start
       kubernetes.core.k8s_log:
-        context: "{{ kubernetes_core_k8s__context }}"
+        context: "{{ minikube_test__context }}"
         label_selectors:
           - "app.kubernetes.io/name={{ item }}"
-        namespace: "{{ test_namespace }}"
+        namespace: "{{ minikube_test__namespace }}"
       changed_when: false
       delay: 5
       loop: "{{ daemonsets }}"
@@ -47,5 +47,3 @@
     daemonsets:
       - kube-vip-ds
       - kube-vip-svc-ds
-    kubernetes_core_k8s__context: kube-vip
-    test_namespace: "{{ (lookup('file', 'kustomization.yml') | from_yaml).namespace }}"

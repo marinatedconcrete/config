@@ -1,6 +1,5 @@
 ---
 # Define variables for minikube_test.
 
-# The kustomization directory to apply for the test.  It must hold the
-# metadata.yml file that the README of the collection describes.
+# The kustomization directory to apply for the test.
 minikube_test__test_dir:

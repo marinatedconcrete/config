@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Check that each rendered component meets its declared Pod Security level.
-# Exit 0 when all components pass, 1 when a component fails, and 2 when a metadata.yml file is not valid
+# Exit 0 when all components pass, 1 when a component fails, and 2 when a metadata.yml file is missing or not valid
 # or a component cannot be built or measured. When a kubectl command in prepare fails, exit with its status.
 # Exit 1 also when the kube context argument is missing.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 COMPONENTS="${ROOT}/kustomization/components"
+SCHEMA="${ROOT}/ansible/roles/minikube_test/files/metadata.schema.json"
+VALIDATOR="$(dirname "${BASH_SOURCE[0]}")/validate-metadata.py"
 POD_TEMPLATE_KINDS='^(Pod|PodTemplate|ReplicationController|ReplicaSet|Deployment|StatefulSet|DaemonSet|Job|CronJob)$'
 
 rank() {
@@ -37,68 +39,26 @@ metadata_file() {
   echo "${ROOT}/kustomization/tests/${1//\//-}/metadata.yml"
 }
 
-test_block_problems() {
-  local name="$1" file="$2" key
-  [[ "$(yq '[select(has("test")) | .test | select(tag != "!!map")] | length' "${file}")" == 0 ]] || {
-    echo "The test key in the metadata.yml of ${name} must be a map."
-    return 0
-  }
-  if [[ "$(yq '[.test // {} | keys | .[] | select(. != "localPathStorage" and . != "nodes" and . != "serverSideApply" and . != "userNamespaces")] | length' "${file}")" != 0 ]]; then
-    echo "The test map in the metadata.yml of ${name} has an unknown key. Use only localPathStorage, nodes, serverSideApply, and userNamespaces."
-  fi
-  for key in localPathStorage serverSideApply userNamespaces; do
-    if [[ "$(KEY="${key}" yq '[.test // {} | select(has(strenv(KEY))) | .[strenv(KEY)] | select(tag != "!!bool")] | length' "${file}")" != 0 ]]; then
-      echo "The ${key} value in the metadata.yml of ${name} must be true or false."
-    fi
-  done
-  if [[ "$(yq '[.test // {} | select(has("nodes")) | .nodes | (select(tag != "!!int"), select(tag == "!!int") | select(. < 1))] | length' "${file}")" != 0 ]]; then
-    echo "The nodes value in the metadata.yml of ${name} must be a whole number of 1 or more."
-  fi
-}
-
 metadata_problems() {
-  local file level reason
+  local file errors
   file="$(metadata_file "$1")"
   if [[ ! -f "${file}" ]]; then
     echo "$1 has no ${file#"${ROOT}/"}. Add it with the podSecurity level."
     return 0
   fi
-  if [[ "$(yq 'tag' "${file}" 2> /dev/null)" != '!!map' || "$(yq '.podSecurity | tag' "${file}")" != '!!map' ]]; then
-    echo "The metadata.yml of $1 must be a map with a podSecurity map."
+  errors="$(python3 -P "${VALIDATOR}" "${file}" "${SCHEMA}")" || {
+    echo "The schema check of $1 cannot run."
     return 0
+  }
+  if [[ -n "${errors}" ]]; then
+    printf 'The metadata.yml of %s does not match the schema %s.\n%s\n' "$1" "${SCHEMA#"${ROOT}/"}" "${errors}"
   fi
-  if [[ "$(yq '[keys | .[] | select(. != "podSecurity" and . != "requires" and . != "test")] | length' "${file}")" != 0 ]]; then
-    echo "The metadata.yml of $1 has an unknown key. Use only podSecurity, requires, and test."
-  fi
-  test_block_problems "$1" "${file}"
-  if [[ "$(yq '[.podSecurity | keys | .[] | select(. != "level" and . != "reason")] | length' "${file}")" != 0 ]]; then
-    echo "The podSecurity map in the metadata.yml of $1 has an unknown key. Use only level and reason."
-  fi
-  level="$(yq '.podSecurity.level // ""' "${file}")"
-  reason="$(yq '.podSecurity.reason // ""' "${file}")"
-  case "${level}" in
-    baseline | privileged)
-      if [[ -z "${reason}" ]]; then echo "The metadata.yml of $1 has no reason. A ${level} level needs a reason."; fi
-      ;;
-    restricted | none)
-      if [[ -n "${reason}" ]]; then echo "The metadata.yml of $1 has a reason. Remove it, because the level is ${level}."; fi
-      ;;
-    *) echo "The metadata.yml of $1 has the level '${level}'. Use restricted, baseline, privileged, or none." ;;
-  esac
 }
 
 requires_problems() {
   local name="$1" file required section
   file="$(metadata_file "${name}")"
   [[ -f "${file}" ]] || return 0
-  if [[ "$(yq 'has("requires")' "${file}")" == true && "$(yq '.requires | tag' "${file}")" != '!!seq' ]]; then
-    echo "The requires value in the metadata.yml of ${name} must be a list."
-    return 0
-  fi
-  if [[ "$(yq '[.requires // [] | .[] | select(tag != "!!str" or . == "")] | length' "${file}")" != 0 ]]; then
-    echo "Each requires entry in the metadata.yml of ${name} must be a component name."
-    return 0
-  fi
   section="$(awk '/^# /{keep = ($0 == "# Requirements")} keep' "${COMPONENTS}/${name}/README.md" 2> /dev/null || true)"
   while read -r required; do
     [[ -n "${required}" ]] || continue
