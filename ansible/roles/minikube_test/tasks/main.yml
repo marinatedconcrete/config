@@ -95,8 +95,16 @@
             namespace: local-path-storage
             replicas: 1
             wait: true
+# A kustomization can hold a CRD and a resource of its kind.  The module finds
+# the kind before the CRD exists, and the first try fails.  The second try
+# finds the kind.
 - name: Apply kustomization
   kubernetes.core.k8s:
     apply: true
     context: "{{ minikube_test__profile }}"
     definition: "{{ lookup('kubernetes.core.kustomize', dir=minikube_test__test_dir) }}"
+    server_side_apply: "{{ {'field_manager': 'minikube_test'} if minikube_test__server_side_apply | bool else omit }}"
+  delay: 5
+  register: minikube_test__apply
+  retries: 3
+  until: minikube_test__apply is succeeded

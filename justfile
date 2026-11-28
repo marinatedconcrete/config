@@ -279,6 +279,11 @@ kustomize-lint:
     set -euo pipefail
     find kustomization/components -name kustomization.yml -print | while read -r manifest; do
         file="${manifest%/*}"
+        # A component that reads the site ConfigMap cannot build alone.  Build its test kustomization.
+        if yq -e '[.replacements[]?.source.name] | any_c(. == "forgejo-runner-site")' "${manifest}" > /dev/null 2>&1; then
+            name="${file#kustomization/components/}"
+            file="kustomization/tests/${name//\//-}"
+        fi
         echo -n "Running \`kustomize build\` on ${file}..."
         kustomize build ${file} > /dev/null
         echo "{{ BOLD + GREEN }}OK{{ NORMAL }}"
