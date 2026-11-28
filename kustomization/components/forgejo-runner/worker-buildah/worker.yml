@@ -1,0 +1,109 @@
+---
+# Buildah skips its user namespace re-exec only with `SYS_ADMIN`.  It sets all
+# `default_capabilities` of `containers.conf` in one capset(2) call.  If the Pod
+# does not have one of them, the call fails with EPERM.
+apiVersion: forgejo.tswn.us/v1alpha1
+kind: Worker
+metadata:
+  labels:
+    app.kubernetes.io/name: forgejo-runner-operator
+  name: buildah
+spec:
+  allowedJobContainerGroups:
+    - end: 65535
+      start: 0
+  allowedJobContainerUsers:
+    - end: 65535
+      start: 0
+  allowPrivilegedJobContainers: false
+  fetchTimeout: 30s
+  idleCapacity: 0
+  jobExecutor:
+    image: job-executor:latest
+  jobTimeout: 1h
+  maxCapacity: 2
+  minCapacity: 0
+  podTemplate:
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+      automountServiceAccountToken: false
+      containers:
+        - env:
+            - name: GIT_CONFIG_COUNT
+              value: "1"
+            - name: GIT_CONFIG_KEY_0
+              value: safe.directory
+            - name: GIT_CONFIG_VALUE_0
+              value: "*"
+          image: ghcr.io/marinatedconcrete/buildah-action-runner
+          name: workflow
+          resources:
+            requests:
+              cpu: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+                - CHOWN
+                - DAC_OVERRIDE
+                - FOWNER
+                - FSETID
+                - KILL
+                - NET_BIND_SERVICE
+                - SETFCAP
+                - SETGID
+                - SETPCAP
+                - SETUID
+                - SYS_ADMIN
+                - SYS_CHROOT
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - mountPath: /etc/containers/registries.conf
+              name: containers-config
+              readOnly: true
+              subPath: registries.conf
+            - mountPath: /etc/containers/storage.conf
+              name: containers-config
+              readOnly: true
+              subPath: storage.conf
+            - mountPath: /etc/containers/storage.rootful.conf.d/99-override.conf
+              name: containers-config
+              readOnly: true
+              subPath: storage-override.conf
+            - mountPath: /var/lib/containers/storage
+              name: scratch
+      dnsConfig:
+        nameservers:
+          - SITE_DNS_SERVER
+      dnsPolicy: None
+      hostUsers: false
+      priorityClassName: continuous-integration
+      securityContext:
+        runAsGroup: 0
+        runAsNonRoot: false
+        runAsUser: 0
+      serviceAccountName: forgejo-job
+      volumes:
+        - configMap:
+            defaultMode: 0444
+            name: containers-config-configmap
+          name: containers-config
+        - ephemeral:
+            volumeClaimTemplate:
+              spec:
+                accessModes:
+                  - ReadWriteOnce
+                resources:
+                  requests:
+                    storage: 100Gi
+                storageClassName: SITE_SCRATCH_STORAGE_CLASS_NAME
+          name: scratch

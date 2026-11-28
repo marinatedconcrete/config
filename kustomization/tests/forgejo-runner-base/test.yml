@@ -1,0 +1,58 @@
+---
+- name: Forgejo Runner Base Tests
+  gather_facts: false
+  hosts: localhost
+  pre_tasks:
+    - name: Check the rendered Connection
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - connection.spec.connectionManager.image is match('code\.tswn\.us/marinatedconcrete/forgejo-runner-operator/connection-manager:v[0-9.]+@sha256:[0-9a-f]{64}$')
+      vars:
+        connection: "{{ resources | selectattr('kind', 'equalto', 'Connection') | first }}"
+        resources: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir) | from_yaml_all }}"
+  roles:
+    - role: marinatedconcrete.config.minikube_test
+      vars:
+        minikube_test__server_side_apply: true
+        minikube_test__test_dir: kustomization/tests/forgejo-runner-base
+  tasks:
+    - name: Get the containers config ConfigMap
+      kubernetes.core.k8s_info:
+        api_version: v1
+        context: "{{ kubernetes_core_k8s__context }}"
+        kind: ConfigMap
+        namespace: "{{ test_namespace }}"
+      register: config_maps
+    - name: Check that the merge keeps the files and adds the mirror
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - containers_config | length == 1
+          - (containers_config | first).data.keys() | sort | list == ['registries.conf', 'storage-override.conf', 'storage.conf']
+          - (containers_config | first).data['registries.conf'] is search('mirror.example.com:5000')
+          - (containers_config | first).data['registries.conf'] is search('unqualified-search-registries = \[\]')
+      vars:
+        containers_config: "{{ config_maps.resources | selectattr('metadata.name', 'match', 'containers-config-configmap-') | list }}"
+    - name: Get the operator RoleBinding
+      kubernetes.core.k8s_info:
+        api_version: rbac.authorization.k8s.io/v1
+        context: "{{ kubernetes_core_k8s__context }}"
+        kind: RoleBinding
+        name: manager-rolebinding
+        namespace: "{{ test_namespace }}"
+      register: role_binding
+    - name: Check that the operator ServiceAccount can manage the workers
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - role_binding.resources | length == 1
+          - (role_binding.resources | first).subjects == expected_subjects
+      vars:
+        expected_subjects:
+          - kind: ServiceAccount
+            name: controller-manager
+            namespace: forgejo-runner-operator
+  vars:
+    kubernetes_core_k8s__context: forgejo-runner-base
+    test_namespace: "{{ (lookup('file', 'kustomization.yml') | from_yaml).namespace }}"

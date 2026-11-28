@@ -1,4 +1,10 @@
 ---
+forgejo-runner/worker-buildah:
+  level: privileged
+  reason: The workflow container adds the SYS_ADMIN and SYS_CHROOT capabilities, and runs as root in a user namespace.
+forgejo-runner/worker-docker:
+  level: privileged
+  reason: The workflow and daemon containers are privileged.  The Pod runs in a Kata VM.
 kube-vip:
   level: privileged
   reason: The DaemonSets use hostNetwork and the NET_ADMIN and NET_RAW capabilities.

@@ -117,6 +117,12 @@
       "matchPackageNames": ["marinatedconcrete/config"]
     },
     {
+      "groupName": "marinatedconcrete Forgejo Runner Kustomize Components",
+      "groupSlug": "marinatedconcrete-kustomize-forgejo-runner",
+      "matchCurrentValue": "kustomize-forgejo-runner@**",
+      "matchPackageNames": ["marinatedconcrete/config"]
+    },
+    {
       "groupName": "marinatedconcrete kube-vip Kustomize Component",
       "groupSlug": "marinatedconcrete-kustomize-kube-vip",
       "matchCurrentValue": "kustomize-kube-vip@**",

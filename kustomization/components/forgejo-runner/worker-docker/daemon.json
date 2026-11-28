@@ -1,0 +1,5 @@
+{
+  "data-root": "/var/lib/docker",
+  "exec-opts": ["native.cgroupdriver=cgroupfs"],
+  "storage-driver": "overlay2"
+}
