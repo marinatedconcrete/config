@@ -11,7 +11,7 @@ scope:
   lanes: [guide]
 ---
 
-When you report the flow of pull requests, do not count the states on this page as a lack of reviewers or as a defect. Count an open release pull request and a pull request with a pending `renovate/stability-days` status as held work, not as actionable work.
+Exclude these states when you count defects or report a shortage of reviewers. Count each open release pull request as held work. Also count each pull request with a pending `renovate/stability-days` status as held work.
 
 ## Release pull requests stay open on purpose
 
@@ -31,7 +31,7 @@ Renovate sets the `renovate/stability-days` status to pending until the update i
 
 A pull request with the review decision `CHANGES_REQUESTED` waits for its author or its reviewer to act next. It does not show that the repository needs more reviewers. If the author did not push after the request, the author must act next.
 
-A new push does not remove a request for changes. On a push, the ruleset dismisses only the approvals. The decision stays until the same reviewer reviews again, or until a person with write access dismisses the review. Thus a pull request that the author already changed can show `CHANGES_REQUESTED`.
+A new push does not remove a request for changes. On a push, the ruleset dismisses only the approvals. A change request stays active until its reviewer approves the changes, or until a person with write access dismisses the review. A review with only comments does not clear it. If two reviewers request changes, the pull request shows `CHANGES_REQUESTED` until both requests are cleared. Thus a pull request that the author already changed can show `CHANGES_REQUESTED`.
 
 ## `BLOCKED` shows a rule that is not met
 
