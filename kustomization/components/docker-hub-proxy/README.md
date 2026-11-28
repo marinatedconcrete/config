@@ -86,7 +86,16 @@ An anonymous client has a low pull limit.
 A Docker Hub account has a higher limit.
 Add the credentials to the proxy and the proxy uses them for each request that it sends to Docker Hub.
 
+The proxy does not authenticate its clients.
+With credentials, each client that can reach the proxy can pull each image that the account can read, private images included.
+This is also true when the `Service` is reachable from outside the cluster, as in [Change the Service](#change-the-service).
+
+- For a cache of public images, use a dedicated account that cannot read a private repository.
+- For a cache of private images, let only authorized clients reach the proxy before you add the credentials.
+  For example, use a `NetworkPolicy` that admits only those clients.
+
 Use an access token as the password.
+Give the token read access to public repositories only, unless the cache must serve private images.
 
 ### `kustomization.yml`
 
@@ -263,6 +272,8 @@ spec:
 ## Change the Service
 
 To reach the proxy from outside the cluster, change the `Service` type or add an ingress.
+Each client that can reach the `Service` can use the proxy.
+Read [Add Docker Hub Credentials](#add-docker-hub-credentials) before you add credentials to a proxy that is reachable from outside the cluster.
 This example makes the `Service` a `LoadBalancer`.
 
 ```yaml
