@@ -8,9 +8,9 @@ It runs Forgejo jobs that build container images with [buildah](https://buildah.
 The job container runs the [`buildah-action-runner`](https://github.com/marinatedconcrete/config/tree/main/images/buildah-action-runner) image.
 
 The job runs untrusted code, so this worker has a narrow design.
-The Pod has no Kata isolation and no `privileged: true`.
+The `Pod` has no Kata isolation and no `privileged: true`.
 It runs as root with `hostUsers: false`.
-Kubernetes maps UID 0 in the Pod to an unprivileged UID on the node.
+Kubernetes maps UID 0 in the `Pod` to an unprivileged UID on the node.
 The container drops all capabilities and adds the set that buildah needs.
 The set includes `SYS_ADMIN` and `SYS_CHROOT`.
 `SYS_ADMIN` in a user namespace is a known source of kernel bugs.
@@ -21,10 +21,10 @@ The worker needs the `privileged` Pod Security level, because of the capabilitie
 The level has no setting for each worker.
 The `enforce-privileged` component sets it on the `Namespace`.
 
-The Pod has no `/dev/fuse`, so the storage driver is `overlay` in the kernel.
+The `Pod` has no `/dev/fuse`, so the storage driver is `overlay` in the kernel.
 `storage-override.conf` from the runner base sets it.
 The graph root is a generic ephemeral volume of 100 GiB.
-The Pod requests 1 CPU and has no CPU limit.
+The `Pod` requests 1 CPU and has no CPU limit.
 `maxCapacity` is `2`.
 
 The component sets these values.
@@ -41,13 +41,13 @@ Do not patch them.
 - The runner operator, in the namespace `forgejo-runner-operator`.
 - The runner base in the same overlay. It adds the RBAC and the image configuration that this component needs.
 - A `ServiceAccount` named `forgejo-job` in the namespace.
-- The `PriorityClass` `continuous-integration`. The Pods use it. The [`priorityclass` package](../../priorityclass/README.md) adds it once for the cluster.
-- A resolver for the job Pods. Its address is the `dnsServer` value of the site `ConfigMap`.
-  The Pods have no search domains and no `ndots` option.
+- The `PriorityClass` `continuous-integration`. The `Pod` objects use it. The [`priorityclass` package](../../priorityclass/README.md) adds it once for the cluster.
+- A resolver for the job `Pod` objects. Its address is the `dnsServer` value of the site `ConfigMap`.
+  The `Pod` objects have no search domains and no `ndots` option.
 - A `StorageClass` for the scratch volume. See `scratchStorageClassName` below.
   The class must support `ReadWriteOnce` and give 100 GiB.
-  Use a class that deletes the volume with the Pod and keeps one replica.
-- The nodes support user namespaces for Pods (`hostUsers: false`).
+  Use a class that deletes the volume with the `Pod` and keeps one replica.
+- The nodes support user namespaces for `Pod` objects (`hostUsers: false`).
   The file system of the graph root supports idmapped mounts.
 
 # Site ConfigMap
@@ -57,10 +57,10 @@ See the runner base for its format.
 This component reads two keys.
 The build fails with the message `nothing selected` when a key is missing.
 
-| Key                       | Meaning                                                                  |
-| ------------------------- | ------------------------------------------------------------------------ |
-| `dnsServer`               | The IP address of the resolver for job Pods. It is the only name server. |
-| `scratchStorageClassName` | The `StorageClass` of the scratch volume.                                |
+| Key                       | Meaning                                                                           |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| `dnsServer`               | The IP address of the resolver for job `Pod` objects. It is the only name server. |
+| `scratchStorageClassName` | The `StorageClass` of the scratch volume.                                         |
 
 See the runner base for why a site sets these keys.
 

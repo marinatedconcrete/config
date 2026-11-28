@@ -16,9 +16,9 @@ Use it with at least one runner worker part.
 # Requirements
 
 - The runner operator, in the namespace `forgejo-runner-operator`.
-- A `ServiceAccount` named `forgejo-job` in the namespace. The worker Pods use it.
-  The Pods do not mount its token.
-- A resolver for the job Pods. See `dnsServer` in the site `ConfigMap` below.
+- A `ServiceAccount` named `forgejo-job` in the namespace. The worker `Pod` objects use it.
+  The `Pod` objects do not mount its token.
+- A DNS resolver for the job `Pod` objects that your site controls. See [Site ConfigMap](#site-configmap) for why.
 
 # Site ConfigMap
 
@@ -28,15 +28,20 @@ Set the annotation `config.kubernetes.io/local-config` to `"true"`.
 Kustomize reads a local config `ConfigMap` and does not write it to the output.
 The build fails with the message `nothing selected` when the `ConfigMap` or a key is missing.
 
-| Key                       | Used by                                   | Meaning                                                                  |
-| ------------------------- | ----------------------------------------- | ------------------------------------------------------------------------ |
-| `dnsServer`               | `worker-buildah`, `-container`, `-docker` | The IP address of the resolver for job Pods. It is the only name server. |
-| `scratchStorageClassName` | `worker-buildah`, `-docker`               | The `StorageClass` of the scratch volume of each job Pod.                |
+| Key                       | Used by                                   | Meaning                                                                           |
+| ------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------- |
+| `dnsServer`               | `worker-buildah`, `-container`, `-docker` | The IP address of the resolver for job `Pod` objects. It is the only name server. |
+| `scratchStorageClassName` | `worker-buildah`, `-docker`               | The `StorageClass` of the scratch volume of each job `Pod`.                       |
 
-A job Pod runs untrusted workflow code.
+A job `Pod` runs untrusted workflow code.
+The cluster DNS, and a local DNS server that it forwards to, can resolve internal names.
+Examples are the `Service` objects in other namespaces, and the hosts of a home or office network.
+A workflow can use these names to find internal services and attack them.
+
 Set `dnsServer` to a resolver that your site controls, and not to the cluster DNS.
-For example, use a resolver that resolves only public names and the few hosts that CI needs.
-The job Pods have no search domains, because the resolver does not serve cluster names.
+For example, use a resolver that sends queries only to public DNS servers.
+It can also give fixed addresses for the few internal hosts that CI needs, such as the Forgejo server and a registry.
+The job `Pod` objects have no search domains, because the resolver does not serve cluster names.
 
 The scratch volume holds image layers and build output.
 A site can lose this data.

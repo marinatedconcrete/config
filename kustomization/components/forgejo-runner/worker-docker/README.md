@@ -5,18 +5,18 @@
 
 This component adds the `Worker` named `docker`.
 It runs Forgejo jobs that need a Docker daemon.
-The job Pod has a `workflow` container and a `daemon` container.
+The job `Pod` has a `workflow` container and a `daemon` container.
 The `daemon` container runs Docker in Docker (dind).
 
 Both containers are `privileged: true`, so the worker needs the `privileged` Pod Security level.
 The level has no setting for each worker.
 The `enforce-privileged` component sets it on the `Namespace`.
 A Kata virtual machine contains them.
-The Pod uses `runtimeClassName: kata-qemu-runtime-rs`.
+The `Pod` uses `runtimeClassName: kata-qemu-runtime-rs`.
 A kernel escape from the job reaches the guest and not the node.
 The job can start privileged job containers (`allowPrivilegedJobContainers: true`).
 
-The `daemon` container formats a loop file on the scratch volume and mounts it on `/var/lib/docker` when the Pod runs in Kata.
+The `daemon` container formats a loop file on the scratch volume and mounts it on `/var/lib/docker` when the `Pod` runs in Kata.
 This gives Docker a real file system instead of `virtiofs`.
 The entrypoint script also creates `/dev/kmsg`, because a nested kubelet needs it.
 The scratch volume is a generic ephemeral volume of 50 GiB.
@@ -40,14 +40,16 @@ Do not patch them.
 - The runner operator, in the namespace `forgejo-runner-operator`.
 - The runner base in the same overlay. It adds the RBAC and the image configuration that this component needs.
 - A `ServiceAccount` named `forgejo-job` in the namespace.
-- The `PriorityClass` `continuous-integration`. The Pods use it. The [`priorityclass` package](../../priorityclass/README.md) adds it once for the cluster.
-- A resolver for the job Pods. Its address is the `dnsServer` value of the site `ConfigMap`.
-  The Pods have no search domains and no `ndots` option.
-- A `RuntimeClass` named `kata-qemu-runtime-rs`.
-  It must run the Pod in a Kata virtual machine.
+- The `PriorityClass` `continuous-integration`. The `Pod` objects use it. The [`priorityclass` package](../../priorityclass/README.md) adds it once for the cluster.
+- A resolver for the job `Pod` objects. Its address is the `dnsServer` value of the site `ConfigMap`.
+  The `Pod` objects have no search domains and no `ndots` option.
+- [Kata Containers](https://katacontainers.io/) on the nodes that run job `Pod` objects, with the QEMU hypervisor.
+- A `RuntimeClass` named `kata-qemu-runtime-rs` that runs a `Pod` in a Kata virtual machine with QEMU.
+  The `kata-deploy` Helm chart can add a `RuntimeClass` with this name.
+  The privileged containers of the `Pod` then reach only the kernel of the virtual machine, not the kernel of the node.
 - A `StorageClass` for the scratch volume. See `scratchStorageClassName` below.
   The class must support `ReadWriteOnce` and give 50 GiB.
-  Use a class that deletes the volume with the Pod.
+  Use a class that deletes the volume with the `Pod`.
 
 # Site ConfigMap
 
@@ -56,10 +58,10 @@ See the runner base for its format.
 This component reads two keys.
 The build fails with the message `nothing selected` when a key is missing.
 
-| Key                       | Meaning                                                                  |
-| ------------------------- | ------------------------------------------------------------------------ |
-| `dnsServer`               | The IP address of the resolver for job Pods. It is the only name server. |
-| `scratchStorageClassName` | The `StorageClass` of the scratch volume.                                |
+| Key                       | Meaning                                                                           |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| `dnsServer`               | The IP address of the resolver for job `Pod` objects. It is the only name server. |
+| `scratchStorageClassName` | The `StorageClass` of the scratch volume.                                         |
 
 See the runner base for why a site sets these keys.
 

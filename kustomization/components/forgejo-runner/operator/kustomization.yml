@@ -9,10 +9,9 @@ images:
 resources:
   - https://code.tswn.us/marinatedconcrete/forgejo-runner-operator/config/crd?ref=v0.7.0
   - certificate.yml
+  - controller-manager.yml
   - deployment.yml
   - issuer.yml
-  - manager-cache.yml
   - poddisruptionbudget.yml
   - service.yml
-  - serviceaccount.yml
   - validatingwebhookconfiguration.yml

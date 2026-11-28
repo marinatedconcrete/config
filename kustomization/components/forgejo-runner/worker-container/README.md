@@ -7,9 +7,9 @@ This component adds the `Worker` named `container`.
 It runs Forgejo jobs that do not build or run containers, for example lint and test jobs.
 
 The worker meets the `restricted` Pod Security level.
-The job Pod has no capability, runs as a non-root user, and sets `hostUsers: false`.
+The job `Pod` has no capability, runs as a non-root user, and sets `hostUsers: false`.
 The user and group of a job container start at `1`.
-The Pod uses the storage driver `vfs`.
+The `Pod` uses the storage driver `vfs`.
 The driver `overlay` needs `SYS_ADMIN`, which this worker never has.
 
 The component sets these values.
@@ -26,9 +26,9 @@ Do not patch them.
 - The runner operator, in the namespace `forgejo-runner-operator`.
 - The runner base in the same overlay. It adds the RBAC and the image configuration that this component needs.
 - A `ServiceAccount` named `forgejo-job` in the namespace.
-- The `PriorityClass` `continuous-integration`. The Pods use it. The [`priorityclass` package](../../priorityclass/README.md) adds it once for the cluster.
-- A resolver for the job Pods. Its address is the `dnsServer` value of the site `ConfigMap`.
-  The Pods have no search domains and no `ndots` option.
+- The `PriorityClass` `continuous-integration`. The `Pod` objects use it. The [`priorityclass` package](../../priorityclass/README.md) adds it once for the cluster.
+- A resolver for the job `Pod` objects. Its address is the `dnsServer` value of the site `ConfigMap`.
+  The `Pod` objects have no search domains and no `ndots` option.
 
 # Site ConfigMap
 
@@ -37,9 +37,9 @@ See the runner base for its format.
 This component reads one key.
 The build fails with the message `nothing selected` when the key is missing.
 
-| Key         | Meaning                                                                  |
-| ----------- | ------------------------------------------------------------------------ |
-| `dnsServer` | The IP address of the resolver for job Pods. It is the only name server. |
+| Key         | Meaning                                                                           |
+| ----------- | --------------------------------------------------------------------------------- |
+| `dnsServer` | The IP address of the resolver for job `Pod` objects. It is the only name server. |
 
 # Examples
 
