@@ -1,0 +1,14 @@
+---
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+configMapGenerator:
+  - name: docker-hub-proxy-configmap
+    files:
+      - configmap/config.yml
+images:
+  - name: ghcr.io/distribution/distribution
+    newTag: 3.1.2@sha256:d106962e6fe3fa69c178cec77eeeee5edb626b8df6535b7bd6b95e658a0a5ca9
+resources:
+  - deployment.yml
+  - service.yml

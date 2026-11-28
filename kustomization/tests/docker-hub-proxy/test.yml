@@ -1,0 +1,53 @@
+---
+- name: Docker Hub Proxy Tests
+  gather_facts: false
+  hosts: localhost
+  roles:
+    - role: marinatedconcrete.config.minikube_test
+      vars:
+        minikube_test__test_dir: kustomization/tests/docker-hub-proxy
+  tasks:
+    - name: Wait for deployment
+      kubernetes.core.k8s:
+        api_version: apps/v1
+        context: "{{ kubernetes_core_k8s__context }}"
+        kind: Deployment
+        name: docker-hub-proxy
+        namespace: "{{ test_namespace }}"
+        state: present
+        wait: true
+        wait_timeout: 300
+      changed_when: false
+    - name: Get endpoints information
+      kubernetes.core.k8s_info:
+        api_version: v1
+        context: "{{ kubernetes_core_k8s__context }}"
+        kind: Endpoints
+        name: docker-hub-proxy
+        namespace: "{{ test_namespace }}"
+      register: endpoints
+    - name: Ensure the endpoint is in a good state
+      ansible.builtin.assert:
+        that:
+          - endpoints.resources | length | bool
+          - (endpoints.resources | first).subsets | length | bool
+    - name: Get the manifest of a small image through the proxy Service
+      kubernetes.core.k8s_exec:
+        command: >-
+          wget --quiet --server-response --output-document /dev/null
+          --header "Accept: application/vnd.oci.image.index.v1+json"
+          --header "Accept: application/vnd.docker.distribution.manifest.list.v2+json"
+          http://docker-hub-proxy.{{ test_namespace }}:5000/v2/library/hello-world/manifests/latest
+        container: docker-hub-proxy
+        context: "{{ kubernetes_core_k8s__context }}"
+        namespace: "{{ test_namespace }}"
+        pod: "{{ (endpoints.resources | first).subsets[0].addresses[0].targetRef.name }}"
+      changed_when: false
+      delay: 10
+      failed_when: manifest.rc != 0
+      register: manifest
+      retries: 6
+      until: manifest.rc == 0
+  vars:
+    kubernetes_core_k8s__context: docker-hub-proxy
+    test_namespace: "{{ (lookup('file', 'kustomization.yml') | from_yaml).namespace }}"

@@ -105,6 +105,12 @@
       "matchPackageNames": ["marinatedconcrete/config"]
     },
     {
+      "groupName": "marinatedconcrete Docker Hub Proxy Kustomize Component",
+      "groupSlug": "marinatedconcrete-kustomize-docker-hub-proxy",
+      "matchCurrentValue": "kustomize-docker-hub-proxy@**",
+      "matchPackageNames": ["marinatedconcrete/config"]
+    },
+    {
       "groupName": "marinatedconcrete Factorio Kustomize Component",
       "groupSlug": "marinatedconcrete-kustomize-factorio",
       "matchCurrentValue": "kustomize-factorio@**",

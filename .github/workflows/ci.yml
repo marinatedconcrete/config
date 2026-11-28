@@ -79,6 +79,7 @@ jobs:
     strategy:
       matrix:
         kustomization-test:
+          - docker-hub-proxy
           - factorio
           - kube-vip
           - kube-vip-wireguard
