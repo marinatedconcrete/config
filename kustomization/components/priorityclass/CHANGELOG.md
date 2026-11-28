@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/marinatedconcrete/config/compare/kustomize-priorityclass@v1.0.5...kustomize-priorityclass@v1.1.0) (2026-11-28)
+
+
+### Features
+
+* **priorityclass:** add the continuous-integration class ([#1211](https://github.com/marinatedconcrete/config/issues/1211)) ([f732133](https://github.com/marinatedconcrete/config/commit/f732133da2f87851fba77e77a31e7ddf0fdb780c))
+
 ## [1.0.5](https://github.com/marinatedconcrete/config/compare/kustomize-priorityclass@v1.0.4...kustomize-priorityclass@v1.0.5) (2026-11-28)
 
 
