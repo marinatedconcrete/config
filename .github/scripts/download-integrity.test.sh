@@ -197,5 +197,20 @@ if [[ "${status}" != 0 ]]; then status=nonzero; fi
 expect_equal 'homebrew: an installer with a wrong hash is rejected' "nonzero no" "${status} $(installed brew)"
 expect_equal 'homebrew: the installer URL is pinned to a commit' 0 "$(grep -c '/Homebrew/install/HEAD/' "${brew_script}" || true)"
 
+# Docker: a copy of the script has the hash of the test key.
+docker_script="${ROOT}/.devcontainer/build_files/packages/docker.sh"
+rm -f "${work}"/fixtures/*
+printf 'test key\n' > "${work}/fixtures/gpg"
+good_hash="$(sha256sum "${work}/fixtures/gpg" | cut -d ' ' -f 1)"
+mkdir -p "${work}/etc/yum.repos.d" "${work}/etc/pki/rpm-gpg"
+sed -e "s/^DOCKER_GPG_SHA256=.*/DOCKER_GPG_SHA256=\"${good_hash}\"/" -e "s#/etc/#${work}/etc/#g" "${docker_script}" > "${work}/docker-good.sh"
+INSTALL_LOG=dnf
+status="$(run_script "${work}/docker-good.sh")"
+expect_equal 'docker: a key with a matching hash is installed' "0 yes" "${status} $(installed dnf)"
+printf 'changed key\n' > "${work}/fixtures/gpg"
+status="$(run_script "${work}/docker-good.sh")"
+if [[ "${status}" != 0 ]]; then status=nonzero; fi
+expect_equal 'docker: a key with a wrong hash is rejected' "nonzero no" "${status} $(installed dnf)"
+
 printf '%d of %d checks failed\n' "${failed}" "${total}"
 ((failed == 0))

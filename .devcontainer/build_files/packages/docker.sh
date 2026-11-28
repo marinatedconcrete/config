@@ -3,7 +3,16 @@
 set -eoux pipefail
 
 install -d /etc/pki/rpm-gpg /etc/yum.repos.d
-curl -fsSL https://download.docker.com/linux/centos/gpg > /etc/pki/rpm-gpg/docker-ce.gpg
+# Check the hash of the signing key before dnf trusts it.
+# To update, read the new key from the URL, then change the value.
+DOCKER_GPG_SHA256="e6c650e0700b1bf4868b693b30761b926844befc8a0acb7ac0dd9b1faf1b7423"
+
+key="$(mktemp --tmpdir docker-ce.XXXXXX.gpg)"
+trap 'rm -f "${key}"' EXIT
+
+curl -fsSL -o "${key}" https://download.docker.com/linux/centos/gpg
+echo "${DOCKER_GPG_SHA256}  ${key}" | sha256sum --check
+install -m 0644 "${key}" /etc/pki/rpm-gpg/docker-ce.gpg
 
 cat > /etc/yum.repos.d/docker-ce.repo <<'EOF'
 [docker-ce-stable]
