@@ -4,6 +4,7 @@ kind: Component
 
 resources:
   - opportunistic.yml
+  - continuous-integration.yml
   - application.yml
   - application-infra.yml
   - critical-application.yml
