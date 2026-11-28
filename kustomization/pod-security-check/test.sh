@@ -93,12 +93,23 @@ test_documented_levels() {
   rm -rf "${dir}"
 }
 
+test_custom_resources() {
+  local worker="${HERE}/fixtures/worker.yml"
+  measure "${context}" <<< "$(yq 'select(.kind == "CustomResourceDefinition")' "${worker}")"
+  expect_equal 'measure: a CRD that names containers is not a workload' none "${measured}"
+  measure "${context}" < "${worker}"
+  expect_equal 'measure: a Worker with a restricted pod template is restricted' restricted "${measured}"
+  measure "${context}" <<< "$(yq '(select(.kind == "Worker") | .spec.podTemplate.spec.containers[0].securityContext) |= (.privileged = true | .allowPrivilegeEscalation = true)' "${worker}")"
+  expect_equal 'measure: a Worker with a privileged container is privileged' privileged "${measured}"
+}
+
 main_test() {
   context="${1:?usage: test.sh <kube-context>}"
   prepare "${context}"
   test_verdict
   test_validate_exceptions
   test_documented_levels
+  test_custom_resources
   measure "${context}" <<< 'kind: [unclosed' 2> /dev/null
   expect_equal 'measure: YAML that yq cannot read is a check error' error "${measured}"
   local count index

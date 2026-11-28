@@ -69,11 +69,30 @@ violations() {
 
 # Set measured to the weakest level of the rendered YAML on stdin: none, restricted, baseline,
 # privileged, or error. Set details to the violations of the next stricter level, or to the error text.
+# A Worker holds a pod template in a custom resource, which admission does not measure.  Rewrite
+# each Worker as a Deployment with the same pod template.  Add an image where the template has
+# none, because the operator sets it.  A CRD only describes a schema, so drop it.
+WORKER_AS_DEPLOYMENT='
+  select(.kind != "CustomResourceDefinition")
+  | (select(.kind == "Worker") |= (
+      .apiVersion = "apps/v1"
+      | .kind = "Deployment"
+      | .spec = {
+          "selector": {"matchLabels": {"worker": .metadata.name}},
+          "template": {"metadata": {"labels": {"worker": .metadata.name}}, "spec": .spec.podTemplate.spec}
+        }
+      | .spec.template.spec.containers[] |= (.image = (.image // "worker-image"))
+    ))'
+
 measure() {
   local rendered unknown docs level lines previous=''
   measured=''
   details=''
-  rendered="$(cat)"
+  rendered="$(yq "${WORKER_AS_DEPLOYMENT}" 2> /dev/null)" || {
+    measured=error
+    details='yq cannot read the rendered YAML.'
+    return 0
+  }
   unknown="$(POD_TEMPLATE_KINDS="${POD_TEMPLATE_KINDS}" yq '
     select((.kind // "") | test(strenv(POD_TEMPLATE_KINDS)) | not)
     | select([.. | select(tag == "!!map" and has("containers"))] | length > 0)
@@ -149,10 +168,19 @@ documented_level_problems() {
   fi
 }
 
+# A component that reads the site ConfigMap cannot build alone.  Build its test kustomization.
+build_dir() {
+  if grep -q 'forgejo-runner-site' "${COMPONENTS}/$1/kustomization.yml"; then
+    echo "${ROOT}/kustomization/tests/${1//\//-}"
+  else
+    echo "${COMPONENTS}/$1"
+  fi
+}
+
 check_component() {
   local context="$1" name="$2" declared rendered measured details problems
   declared="$(declared_level "${name}")"
-  rendered="$(kustomize build "${COMPONENTS}/${name}")" || {
+  rendered="$(kustomize build "$(build_dir "${name}")")" || {
     printf 'ERROR %s: kustomize build failed.\n' "${name}"
     return 2
   }
