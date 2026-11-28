@@ -117,6 +117,17 @@ export function configProblems({ config, manifest, schema, exists }) {
       problems.push(
         `${path}: has a manifest entry but no package in release-please-config.json (rule: manifest entry)`,
       );
+  for (const [file, keys] of [
+    ["release-please-config.json", paths],
+    [".release-please-manifest.json", Object.keys(manifest)],
+  ]) {
+    const sorted = [...keys].sort();
+    const index = keys.findIndex((key, position) => key !== sorted[position]);
+    if (index !== -1)
+      problems.push(
+        `${file}: ${keys[index]} is out of order; sort the package paths (rule: order)`,
+      );
+  }
   for (const error of schemaErrors(schema, config, schema))
     problems.push(`release-please-config.json: ${error} (rule: schema)`);
   return problems;
@@ -146,6 +157,24 @@ test("a manifest entry with no package is reported", () => {
   delete input.config.packages["renovate"];
   assert.deepEqual(configProblems(input), [
     "renovate: has a manifest entry but no package in release-please-config.json (rule: manifest entry)",
+  ]);
+});
+
+test("a package out of order is reported", () => {
+  const input = real();
+  const { ansible, ...rest } = input.config.packages;
+  input.config.packages = { ...rest, ansible };
+  assert.deepEqual(configProblems(input), [
+    "release-please-config.json: images/buildah-action-runner is out of order; sort the package paths (rule: order)",
+  ]);
+});
+
+test("a manifest entry out of order is reported", () => {
+  const input = real();
+  const { ansible, ...rest } = input.manifest;
+  input.manifest = { ...rest, ansible };
+  assert.deepEqual(configProblems(input), [
+    ".release-please-manifest.json: images/buildah-action-runner is out of order; sort the package paths (rule: order)",
   ]);
 });
 
