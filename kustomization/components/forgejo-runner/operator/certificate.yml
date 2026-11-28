@@ -1,0 +1,16 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  labels:
+    app.kubernetes.io/component: controller-manager
+    app.kubernetes.io/name: forgejo-runner-operator
+  name: serving-cert
+spec:
+  dnsNames:
+    - webhook-service.forgejo-runner-operator.svc
+    - webhook-service.forgejo-runner-operator.svc.cluster.local
+  issuerRef:
+    kind: Issuer
+    name: selfsigned-issuer
+  secretName: webhook-server-cert

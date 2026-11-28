@@ -1,0 +1,93 @@
+---
+- name: Forgejo Runner Operator Tests
+  gather_facts: false
+  hosts: localhost
+  pre_tasks:
+    - name: Check the rendered webhook wiring
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - certificate.spec.dnsNames == ['webhook-service.forgejo-runner-operator.svc', 'webhook-service.forgejo-runner-operator.svc.cluster.local']
+          - webhook.metadata.annotations['cert-manager.io/inject-ca-from'] == 'forgejo-runner-operator/serving-cert'
+          - webhook.webhooks | map(attribute='clientConfig.service.namespace') | unique | list == ['forgejo-runner-operator']
+          - deployment.spec.replicas == 2
+          - deployment.spec.template.spec.priorityClassName == 'application-infra'
+          - disruption_budget.spec.minAvailable == 1
+          - disruption_budget.spec.selector.matchLabels == deployment.spec.selector.matchLabels
+          - manager_image is match('code\.tswn\.us/marinatedconcrete/forgejo-runner-operator/operator:v[0-9.]+@sha256:[0-9a-f]{64}$')
+      vars:
+        certificate: "{{ resources | selectattr('kind', 'equalto', 'Certificate') | selectattr('metadata.name', 'equalto', 'serving-cert') | first }}"
+        manager_image: "{{ (deployment.spec.template.spec.containers | selectattr('name', 'equalto', 'manager') | first).image }}"
+        deployment: "{{ resources | selectattr('kind', 'equalto', 'Deployment') | first }}"
+        disruption_budget: "{{ resources | selectattr('kind', 'equalto', 'PodDisruptionBudget') | first }}"
+        resources: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir) | from_yaml_all }}"
+        webhook: "{{ resources | selectattr('kind', 'equalto', 'ValidatingWebhookConfiguration') | first }}"
+    - name: Check that every pin of the operator release names one version
+      ansible.builtin.assert:
+        fail_msg: "The operator release pins differ: {{ release_pins | to_json }}"
+        quiet: true
+        that:
+          - release_pins | length == 7
+          - release_pins | unique | length == 1
+      vars:
+        kustomizations: >-
+          {{ ['base', 'operator', 'worker-buildah', 'worker-container', 'worker-docker']
+             | map('regex_replace', '^', playbook_dir ~ '/../../components/forgejo-runner/')
+             | map('regex_replace', '$', '/kustomization.yml')
+             | list + [playbook_dir ~ '/../forgejo-runner-crds/kustomization.yml'] }}
+        parsed: "{{ query('ansible.builtin.file', *kustomizations) | map('from_yaml') | list }}"
+        image_tags: >-
+          {{ parsed | map(attribute='images', default=[]) | flatten
+             | selectattr('newName', 'defined')
+             | selectattr('newName', 'search', '/forgejo-runner-operator/')
+             | map(attribute='newTag') | map('regex_replace', '@.*$', '') | list }}
+        crd_refs: >-
+          {{ parsed | map(attribute='resources', default=[]) | flatten
+             | select('search', '/forgejo-runner-operator/config/crd[?]ref=')
+             | map('regex_replace', '^.*[?]ref=', '') | list }}
+        release_pins: "{{ image_tags + crd_refs }}"
+  roles:
+    - role: marinatedconcrete.config.minikube_test
+      vars:
+        minikube_test__server_side_apply: true
+        minikube_test__test_dir: kustomization/tests/forgejo-runner-operator
+  tasks:
+    - name: Get the CRDs
+      kubernetes.core.k8s_info:
+        api_version: apiextensions.k8s.io/v1
+        context: "{{ kubernetes_core_k8s__context }}"
+        kind: CustomResourceDefinition
+        name: "{{ item }}.forgejo.tswn.us"
+      loop:
+        - connections
+        - workers
+      register: crds
+    - name: Check that the cluster has the CRDs
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - item.resources | length == 1
+      loop: "{{ crds.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+    - name: Get the webhook Service
+      kubernetes.core.k8s_info:
+        api_version: v1
+        context: "{{ kubernetes_core_k8s__context }}"
+        kind: Service
+        name: webhook-service
+        namespace: "{{ test_namespace }}"
+      register: webhook_service
+    - name: Check that the webhook Service selects the manager Deployment
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - webhook_service.resources | length == 1
+          - (webhook_service.resources | first).spec.selector == deployment_selector
+      vars:
+        deployment_selector:
+          app.kubernetes.io/component: controller-manager
+          app.kubernetes.io/name: forgejo-runner-operator
+  vars:
+    kubernetes_core_k8s__context: forgejo-runner-operator
+    test_namespace: "{{ (lookup('file', 'kustomization.yml') | from_yaml).namespace }}"

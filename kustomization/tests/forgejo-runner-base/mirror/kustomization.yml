@@ -1,0 +1,11 @@
+---
+# A site adds a registry mirror with a merge.  A merge works only in a
+# component that the overlay lists after the base component.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+configMapGenerator:
+  - behavior: merge
+    files:
+      - registries.conf
+    name: containers-config-configmap

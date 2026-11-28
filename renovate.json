@@ -79,6 +79,16 @@
       "minimumReleaseAge": "3 days"
     },
     {
+      "description": "Update the operator, its CRDs, and the images of the Forgejo runner components in one pull request, because the versions must match",
+      "groupName": "forgejo-runner-operator",
+      "matchPackageNames": [
+        "marinatedconcrete/forgejo-runner-operator",
+        "code.tswn.us/marinatedconcrete/forgejo-runner-operator/connection-manager",
+        "code.tswn.us/marinatedconcrete/forgejo-runner-operator/job-executor",
+        "code.tswn.us/marinatedconcrete/forgejo-runner-operator/operator"
+      ]
+    },
+    {
       "description": "Auto-merge all mosquitto updates",
       "automerge": true,
       "automergeType": "branch",
@@ -210,6 +220,20 @@
     }
   ],
   "customManagers": [
+    {
+      "customType": "regex",
+      "datasourceTemplate": "gitea-tags",
+      "description": "Update the tag of the operator CRDs",
+      "managerFilePatterns": [
+        "/^kustomization/components/forgejo-runner/operator/kustomization\\.yml$/",
+        "/^kustomization/tests/forgejo-runner-crds/kustomization\\.yml$/"
+      ],
+      "matchStrings": [
+        "-\\shttps://code\\.tswn\\.us/(?<depName>.+?)/config/crd\\?ref=(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)\\n"
+      ],
+      "registryUrlTemplate": "https://code.tswn.us",
+      "versioningTemplate": "semver-coerced"
+    },
     {
       "customType": "regex",
       "description": "Update the tool images that the shell scripts run",

@@ -1,0 +1,21 @@
+---
+apiVersion: forgejo.tswn.us/v1alpha1
+kind: Connection
+metadata:
+  labels:
+    app.kubernetes.io/name: forgejo-runner-operator
+  name: container
+spec:
+  connectionManager:
+    image: connection-manager:latest
+  labels:
+    - container
+  pollInterval: 10s
+  tokenRef:
+    key: token
+    name: forgejo-runner-container-token
+  url: https://forgejo.example.com
+  uuid: 00000000-0000-4000-8000-000000000000
+  workers:
+    - workerRef:
+        name: container

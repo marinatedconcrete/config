@@ -1,0 +1,31 @@
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  annotations:
+    cert-manager.io/inject-ca-from: forgejo-runner-operator/serving-cert
+  labels:
+    app.kubernetes.io/component: controller-manager
+    app.kubernetes.io/name: forgejo-runner-operator
+  name: validating-webhook-configuration
+webhooks:
+  - admissionReviewVersions:
+      - v1
+    clientConfig:
+      service:
+        name: webhook-service
+        namespace: forgejo-runner-operator
+        path: /validate-forgejo-tswn-us-v1alpha1-connection
+    failurePolicy: Ignore
+    name: vconnection.kb.io
+    rules:
+      - apiGroups:
+          - forgejo.tswn.us
+        apiVersions:
+          - v1alpha1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - connections
+    sideEffects: None

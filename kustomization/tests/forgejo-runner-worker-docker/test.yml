@@ -1,0 +1,67 @@
+---
+- name: Forgejo Runner Worker Docker Tests
+  gather_facts: false
+  hosts: localhost
+  pre_tasks:
+    - name: Check the rendered Worker
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - rendered is not search('SITE_')
+          - pod_spec.dnsPolicy == 'None'
+          - pod_spec.dnsConfig.nameservers == ['192.0.2.53']
+          - pod_spec.dnsConfig.searches is not defined
+          - pod_spec.dnsConfig.options is not defined
+          - pod_spec.priorityClassName == 'continuous-integration'
+          - "pod_spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms == [{'matchExpressions': [{'key': 'node-role.kubernetes.io/control-plane', 'operator': 'DoesNotExist'}]}]"
+          - (pod_spec.volumes | selectattr('name', 'equalto', 'scratch') | first).ephemeral.volumeClaimTemplate.spec.storageClassName == 'standard'
+          - pod_spec.runtimeClassName == 'kata-qemu-runtime-rs'
+      vars:
+        pod_spec: "{{ (resources | selectattr('kind', 'equalto', 'Worker') | selectattr('metadata.name', 'equalto', 'docker') | first).spec.podTemplate.spec }}"
+        rendered: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir) }}"
+        resources: "{{ rendered | from_yaml_all }}"
+  roles:
+    - role: marinatedconcrete.config.minikube_test
+      vars:
+        minikube_test__server_side_apply: true
+        minikube_test__test_dir: kustomization/tests/forgejo-runner-worker-docker
+  tasks:
+    - name: Get the Worker
+      kubernetes.core.k8s_info:
+        api_version: forgejo.tswn.us/v1alpha1
+        context: "{{ kubernetes_core_k8s__context }}"
+        kind: Worker
+        name: docker
+        namespace: "{{ test_namespace }}"
+      register: worker
+    - name: Check that the cluster stored the Worker
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - worker.resources | length == 1
+          - stored_pod_spec.dnsConfig.nameservers == ['192.0.2.53']
+          - stored_pod_spec.priorityClassName == 'continuous-integration'
+          - (stored_pod_spec.volumes | selectattr('name', 'equalto', 'scratch') | first).ephemeral.volumeClaimTemplate.spec.storageClassName == 'standard'
+          - stored_pod_spec.runtimeClassName == 'kata-qemu-runtime-rs'
+      vars:
+        stored_pod_spec: "{{ (worker.resources | first).spec.podTemplate.spec }}"
+    - name: Get the ConfigMaps that the Worker uses
+      kubernetes.core.k8s_info:
+        api_version: v1
+        context: "{{ kubernetes_core_k8s__context }}"
+        kind: ConfigMap
+        name: "{{ item }}"
+        namespace: "{{ test_namespace }}"
+      loop: "{{ (worker.resources | first).spec.podTemplate.spec.volumes | selectattr('configMap', 'defined') | map(attribute='configMap.name') | list }}"
+      register: config_maps
+    - name: Check that each ConfigMap exists
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - item.resources | length == 1
+      loop: "{{ config_maps.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+  vars:
+    kubernetes_core_k8s__context: forgejo-runner-worker-docker
+    test_namespace: "{{ (lookup('file', 'kustomization.yml') | from_yaml).namespace }}"

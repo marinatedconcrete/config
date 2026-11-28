@@ -1,0 +1,42 @@
+---
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+configMapGenerator:
+  - name: daemon-config-configmap
+    files:
+      - daemon.json
+  - name: docker-entrypoint-configmap
+    files:
+      - entrypoint.sh
+images:
+  - name: busybox
+    newTag: 1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+  - name: docker.io/library/docker
+    newTag: 29.6.2-dind-rootless@sha256:212a9e782c7119fd6a212beaab6b7665a29b663d894d0f6201710c89575ad0ae
+  - name: job-executor
+    newName: code.tswn.us/marinatedconcrete/forgejo-runner-operator/job-executor
+    newTag: v0.7.0@sha256:e3a3f41fa5130576e01f43899a37b8cc09a7f40ee8c9d905f88152fbdf16c4bf
+replacements:
+  - source:
+      fieldPath: data.dnsServer
+      kind: ConfigMap
+      name: forgejo-runner-site
+    targets:
+      - fieldPaths:
+          - spec.podTemplate.spec.dnsConfig.nameservers.0
+        select:
+          kind: Worker
+          name: docker
+  - source:
+      fieldPath: data.scratchStorageClassName
+      kind: ConfigMap
+      name: forgejo-runner-site
+    targets:
+      - fieldPaths:
+          - spec.podTemplate.spec.volumes.[name=scratch].ephemeral.volumeClaimTemplate.spec.storageClassName
+        select:
+          kind: Worker
+          name: docker
+resources:
+  - worker.yml

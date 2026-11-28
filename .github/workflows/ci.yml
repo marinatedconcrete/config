@@ -81,6 +81,11 @@ jobs:
         kustomization-test:
           - docker-hub-proxy
           - factorio
+          - forgejo-runner-base
+          - forgejo-runner-operator
+          - forgejo-runner-worker-buildah
+          - forgejo-runner-worker-container
+          - forgejo-runner-worker-docker
           - kube-vip
           - kube-vip-wireguard
           - mosquitto
