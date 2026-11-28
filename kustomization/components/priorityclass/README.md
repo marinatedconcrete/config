@@ -12,13 +12,14 @@ The classes are in the order of their value, lowest first.
 | Class                        | Value         |
 | ---------------------------- | ------------- |
 | `opportunistic`              | `-1000000000` |
+| No class (default)           | `0`           |
 | `continuous-integration`     | `10000`       |
 | `application`                | `1000000`     |
 | `application-infra`          | `1001000`     |
 | `critical-application`       | `10000000`    |
 | `critical-application-infra` | `10001000`    |
 
-The value of `continuous-integration` is higher than the default priority of `0`. It is lower than the value of `application`. A `Pod` of this class sets `preemptionPolicy: Never`. It waits for free capacity and does not evict other `Pod` objects. The scheduler can still evict it for a `Pod` of a higher class.
+A `Pod` with no class gets the value `0`. The `continuous-integration` class is above that and below `application`. A `Pod` of this class sets `preemptionPolicy: Never`. It waits for free capacity and does not evict other `Pod` objects. The scheduler can still evict it for a `Pod` of a higher class.
 
 # Examples
 
