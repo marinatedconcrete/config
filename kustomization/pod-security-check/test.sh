@@ -101,6 +101,9 @@ test_custom_resources() {
   expect_equal 'measure: a Worker with a restricted pod template is restricted' restricted "${measured}"
   measure "${context}" <<< "$(yq '(select(.kind == "Worker") | .spec.podTemplate.spec.containers[0].securityContext) |= (.privileged = true | .allowPrivilegeEscalation = true)' "${worker}")"
   expect_equal 'measure: a Worker with a privileged container is privileged' privileged "${measured}"
+  measure "${context}" <<< "$(yq 'select(.kind == "Worker") | .apiVersion = "example.com/v1"' "${worker}")"
+  expect_equal 'measure: a Worker of another API that has containers is a check error' error "${measured}"
+  expect_contains 'measure: the error names the unknown kind' 'Worker holds containers.' "${details}"
 }
 
 main_test() {
