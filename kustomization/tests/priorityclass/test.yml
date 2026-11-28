@@ -23,10 +23,15 @@
       loop: "{{ priority_classes.results }}"
       loop_control:
         label: "{{ item.item.key }}"
+    - name: Ensure continuous-integration does not preempt
+      ansible.builtin.assert:
+        that:
+          - (priority_classes.results | selectattr('item.key', 'eq', 'continuous-integration') | first).resources[0].preemptionPolicy == 'Never'
   vars:
     expected_priority_classes:
       application: 1000000
       application-infra: 1001000
+      continuous-integration: 10000
       critical-application: 10000000
       critical-application-infra: 10001000
       opportunistic: -1000000000
