@@ -7,6 +7,12 @@
 This component installs the [Unifi Network Application](https://github.com/linuxserver/docker-unifi-network-application).
 The component needs [Traefik Proxy](https://traefik.io/traefik).
 
+# Requirements
+
+Add these components to the same `kustomization.yml`:
+
+- [`priorityclass`](../priorityclass/README.md). The `Pod` sets a `priorityClassName` that this component defines.
+
 # Examples
 
 Replace `{version}` with the version that you want to use.

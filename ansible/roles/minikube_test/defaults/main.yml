@@ -1,25 +1,8 @@
 ---
 # Define default variables for minikube_test.
 
-# Enable local path storage for the test when true. See
-# https://minikube.sigs.k8s.io/docs/tutorials/local_path_provisioner/
-minikube_test__enable_local_path_storage: false
-
-# Prepare the node for a `Pod` with `hostUsers: false` when true.  The role removes
-# the files that the node mounts over `/sys`, and it stores local path volumes
-# under `/var`.
-minikube_test__enable_user_namespaces: false
-
-# Apply the kustomization with server-side apply when true.  Client-side apply
-# stores the object in an annotation, and an object larger than 256 KiB, such
-# as a large CRD, then fails.
-minikube_test__server_side_apply: false
-
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 minikube_test__kubernetes_version: v1.37.2
-
-# The number of nodes that Minikube starts for the test.
-minikube_test__minikube_nodes: 1
 
 # The directory to pass to kustomize for the test.
 minikube_test__kustomization_dir: "{{ minikube_test__test_dir }}"

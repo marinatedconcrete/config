@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # Check that each rendered component meets its declared Pod Security level.
-# Exit 0 when all components pass, 1 when a component fails, and 2 when exceptions.yml is not valid
+# Exit 0 when all components pass, 1 when a component fails, and 2 when a metadata.yml file is not valid
 # or a component cannot be built or measured. When a kubectl command in prepare fails, exit with its status.
 # Exit 1 also when the kube context argument is missing.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 COMPONENTS="${ROOT}/kustomization/components"
-EXCEPTIONS_FILE="${EXCEPTIONS_FILE:-${ROOT}/kustomization/pod-security-check/exceptions.yml}"
 POD_TEMPLATE_KINDS='^(Pod|PodTemplate|ReplicationController|ReplicaSet|Deployment|StatefulSet|DaemonSet|Job|CronJob)$'
 
 rank() {
@@ -34,28 +33,73 @@ EOF
   done
 }
 
-validate_exceptions() {
-  local file="$1" key level bad=0
-  if [[ "$(yq 'tag' "${file}")" != '!!map' && "$(yq 'tag' "${file}")" != '!!null' ]]; then
-    echo "ERROR ${file}: the file must be a map." >&2
-    exit 2
+metadata_file() {
+  echo "${ROOT}/kustomization/tests/${1//\//-}/metadata.yml"
+}
+
+test_block_problems() {
+  local name="$1" file="$2" key
+  [[ "$(yq '[select(has("test")) | .test | select(tag != "!!map")] | length' "${file}")" == 0 ]] || {
+    echo "The test key in the metadata.yml of ${name} must be a map."
+    return 0
+  }
+  if [[ "$(yq '[.test // {} | keys | .[] | select(. != "localPathStorage" and . != "nodes" and . != "serverSideApply" and . != "userNamespaces")] | length' "${file}")" != 0 ]]; then
+    echo "The test map in the metadata.yml of ${name} has an unknown key. Use only localPathStorage, nodes, serverSideApply, and userNamespaces."
   fi
-  while read -r key; do
-    if [[ ! -f "${COMPONENTS}/${key}/kustomization.yml" ]]; then
-      echo "ERROR ${file}: ${key} is not a component." >&2
-      bad=1
+  for key in localPathStorage serverSideApply userNamespaces; do
+    if [[ "$(KEY="${key}" yq '[.test // {} | select(has(strenv(KEY))) | .[strenv(KEY)] | select(tag != "!!bool")] | length' "${file}")" != 0 ]]; then
+      echo "The ${key} value in the metadata.yml of ${name} must be true or false."
     fi
-    level="$(KEY="${key}" yq '.[strenv(KEY)] | select(tag == "!!map") | .level // ""' "${file}")"
-    if [[ "${level}" != baseline && "${level}" != privileged ]]; then
-      echo "ERROR ${file}: ${key} must have the level baseline or privileged." >&2
-      bad=1
+  done
+  if [[ "$(yq '[.test // {} | select(has("nodes")) | .nodes | (select(tag != "!!int"), select(tag == "!!int") | select(. < 1))] | length' "${file}")" != 0 ]]; then
+    echo "The nodes value in the metadata.yml of ${name} must be a whole number of 1 or more."
+  fi
+}
+
+metadata_problems() {
+  local file level reason
+  file="$(metadata_file "$1")"
+  if [[ ! -f "${file}" ]]; then
+    echo "$1 has no ${file#"${ROOT}/"}. Add it with the podSecurity level."
+    return 0
+  fi
+  if [[ "$(yq 'tag' "${file}" 2> /dev/null)" != '!!map' || "$(yq '.podSecurity | tag' "${file}")" != '!!map' ]]; then
+    echo "The metadata.yml of $1 must be a map with a podSecurity map."
+    return 0
+  fi
+  if [[ "$(yq '[keys | .[] | select(. != "podSecurity" and . != "requires" and . != "test")] | length' "${file}")" != 0 ]]; then
+    echo "The metadata.yml of $1 has an unknown key. Use only podSecurity, requires, and test."
+  fi
+  test_block_problems "$1" "${file}"
+  if [[ "$(yq '[.podSecurity | keys | .[] | select(. != "level" and . != "reason")] | length' "${file}")" != 0 ]]; then
+    echo "The podSecurity map in the metadata.yml of $1 has an unknown key. Use only level and reason."
+  fi
+  level="$(yq '.podSecurity.level // ""' "${file}")"
+  reason="$(yq '.podSecurity.reason // ""' "${file}")"
+  case "${level}" in
+    baseline | privileged)
+      if [[ -z "${reason}" ]]; then echo "The metadata.yml of $1 has no reason. A ${level} level needs a reason."; fi
+      ;;
+    restricted | none)
+      if [[ -n "${reason}" ]]; then echo "The metadata.yml of $1 has a reason. Remove it, because the level is ${level}."; fi
+      ;;
+    *) echo "The metadata.yml of $1 has the level '${level}'. Use restricted, baseline, privileged, or none." ;;
+  esac
+}
+
+requires_problems() {
+  local name="$1" file required section
+  file="$(metadata_file "${name}")"
+  [[ -f "${file}" ]] || return 0
+  section="$(awk '/^# /{keep = ($0 == "# Requirements")} keep' "${COMPONENTS}/${name}/README.md" 2> /dev/null || true)"
+  while read -r required; do
+    [[ -n "${required}" ]] || continue
+    if [[ ! -f "${COMPONENTS}/${required}/kustomization.yml" ]]; then
+      echo "The metadata.yml of ${name} requires ${required}, which is not a component."
+    elif ! grep -qF "\`${required}\`" <<< "${section}"; then
+      echo "The README of ${name} does not name \`${required}\` under the heading Requirements."
     fi
-    if [[ -z "$(KEY="${key}" yq '.[strenv(KEY)] | select(tag == "!!map") | .reason // ""' "${file}")" ]]; then
-      echo "ERROR ${file}: ${key} must have a reason." >&2
-      bad=1
-    fi
-  done < <(yq '(. // {}) | keys | .[]' "${file}")
-  if ((bad)); then exit 2; fi
+  done < <(yq '.requires // [] | .[]' "${file}")
 }
 
 violations() {
@@ -135,37 +179,43 @@ measure() {
 
 verdict() {
   local name="$1" declared="$2" measured="$3"
-  if [[ "${measured}" == none && "${declared}" != restricted ]]; then
-    echo "${name} has no workload. Remove its entry from exceptions.yml."
-  elif [[ "${measured}" == none || "${measured}" == "${declared}" ]]; then
+  if [[ "${measured}" == "${declared}" ]]; then
     return 0
+  elif [[ "${measured}" == none ]]; then
+    echo "${name} has no workload. Set its level to none in metadata.yml."
+  elif [[ "${declared}" == none ]]; then
+    echo "${name} has a workload. Set its level to ${measured} in metadata.yml."
   elif [[ "${measured}" == restricted ]]; then
-    echo "The entry for ${name} in exceptions.yml is stale. Remove it."
+    echo "The level of ${name} in metadata.yml is stale. Set it to restricted and remove its reason."
   elif (($(rank "${measured}") < $(rank "${declared}"))); then
-    echo "The entry for ${name} in exceptions.yml is stale. Set its level to ${measured}."
+    echo "The level of ${name} in metadata.yml is stale. Set it to ${measured}."
   else
-    echo "Fix the manifest of ${name}, or set its level and reason in exceptions.yml."
+    echo "Fix the manifest of ${name}, or set its level and reason in metadata.yml."
   fi
 }
 
-declared_level() {
-  KEY="$1" yq -r '.[strenv(KEY)].level // "restricted"' "${EXCEPTIONS_FILE}"
+badge_for_level() {
+  case "$1" in
+    none) echo restricted ;;
+    *) echo "$1" ;;
+  esac
 }
 
 documented_level_problems() {
-  local name="$1" declared="$2" measured="${3:-}" badge='' label='' namespace_file
+  local name="$1" declared="$2" measured="${3:-}" badge='' expected
+  expected="$(badge_for_level "${declared}")"
   badge="$(grep -o 'pod_security_standard-[a-z]*' "${COMPONENTS}/${name}/README.md" 2> /dev/null | head -n 1 | cut -d- -f2 || true)"
-  if [[ -z "${badge}" && "${measured}" != none ]]; then
+  if [[ -z "${badge}" && "${declared}" != none && "${measured}" != none ]]; then
     echo "The README of ${name} has no Pod Security badge. Add the badge for ${declared}."
-  elif [[ -n "${badge}" && "${badge}" != "${declared}" ]]; then
-    echo "The README badge of ${name} shows ${badge}. Change it to ${declared}."
+  elif [[ -n "${badge}" && "${badge}" != "${expected}" ]]; then
+    echo "The README badge of ${name} shows ${badge}. Change it to ${expected}."
   fi
-  namespace_file="${ROOT}/kustomization/tests/${name//\//-}/namespace.yml"
-  if [[ -f "${namespace_file}" ]]; then
-    label="$(yq -r '.metadata.labels["pod-security.kubernetes.io/enforce"] // ""' "${namespace_file}")"
-  fi
-  if [[ -f "${namespace_file}" && "${label}" != "${declared}" ]]; then
-    echo "The enforce label in ${namespace_file#"${ROOT}/"} is ${label:-missing}. Set it to ${declared}."
+}
+
+test_problems() {
+  local dir="${ROOT}/kustomization/tests/${1//\//-}"
+  if [[ -f "${dir}/namespace.yml" && "$(yq '[.metadata.labels // {} | keys | .[] | select(test("^pod-security\\.kubernetes\\.io/"))] | length' "${dir}/namespace.yml")" != 0 ]]; then
+    echo "${dir#"${ROOT}/"}/namespace.yml has a Pod Security label. Remove it. The runner sets it from metadata.yml."
   fi
 }
 
@@ -180,7 +230,12 @@ build_dir() {
 
 check_component() {
   local context="$1" name="$2" declared rendered measured details problems
-  declared="$(declared_level "${name}")"
+  problems="$(metadata_problems "${name}")"
+  if [[ -n "${problems}" ]]; then
+    printf 'ERROR %s: metadata.yml is not valid.\n%s\n' "${name}" "${problems}"
+    return 2
+  fi
+  declared="$(yq '.podSecurity.level' "$(metadata_file "${name}")")"
   rendered="$(kustomize build "$(build_dir "${name}")")" || {
     printf 'ERROR %s: kustomize build failed.\n' "${name}"
     return 2
@@ -193,6 +248,8 @@ check_component() {
   problems="$(
     verdict "${name}" "${declared}" "${measured}"
     documented_level_problems "${name}" "${declared}" "${measured}"
+    test_problems "${name}"
+    requires_problems "${name}"
   )"
   if [[ -z "${problems}" ]]; then
     printf 'OK   %s: %s\n' "${name}" "${measured}"
@@ -204,7 +261,6 @@ check_component() {
 
 main() {
   local context="${1:?usage: check.sh <kube-context>}" manifest name status failed=0 errored=0
-  validate_exceptions "${EXCEPTIONS_FILE}"
   prepare "${context}"
   while read -r manifest; do
     name="${manifest#"${COMPONENTS}/"}"

@@ -1,0 +1,5 @@
+---
+podSecurity:
+  level: restricted
+requires:
+  - priorityclass

@@ -1,0 +1,7 @@
+---
+podSecurity:
+  level: none
+requires:
+  - forgejo-runner/operator
+test:
+  serverSideApply: true

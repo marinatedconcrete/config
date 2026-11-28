@@ -1,0 +1,6 @@
+---
+podSecurity:
+  level: privileged
+  reason: The DaemonSet uses hostNetwork and the NET_ADMIN and NET_RAW capabilities.
+requires:
+  - priorityclass

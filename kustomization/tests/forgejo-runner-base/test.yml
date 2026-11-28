@@ -14,7 +14,6 @@
   roles:
     - role: marinatedconcrete.config.minikube_test
       vars:
-        minikube_test__server_side_apply: true
         minikube_test__test_dir: kustomization/tests/forgejo-runner-base
   tasks:
     - name: Get the containers config ConfigMap

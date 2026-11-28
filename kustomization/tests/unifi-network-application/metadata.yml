@@ -1,0 +1,9 @@
+---
+podSecurity:
+  level: baseline
+  reason: The unifi container adds the CHOWN, DAC_OVERRIDE, SETGID, and SETUID capabilities.
+requires:
+  - priorityclass
+test:
+  localPathStorage: true
+  userNamespaces: true

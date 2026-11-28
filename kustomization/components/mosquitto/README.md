@@ -8,6 +8,12 @@ This component installs [Mosquitto](https://mosquitto.org/).
 The container runs as the `mosquitto` user from the [`mosquitto` Docker image](https://github.com/eclipse/mosquitto/tree/master/docker/2.0).
 This user has a `uid` and `gid` of `1883`.
 
+# Requirements
+
+Add these components to the same `kustomization.yml`:
+
+- [`priorityclass`](../priorityclass/README.md). The `Pod` sets a `priorityClassName` that this component defines.
+
 # Examples
 
 Replace `{version}` with the version that you want to use.

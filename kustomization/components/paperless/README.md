@@ -8,6 +8,13 @@ This component installs [paperless-ngx](https://docs.paperless-ngx.com/).
 A Redis instance is necessary. The Redis component supplies this instance.
 The Paperless `Pod` includes a Samba container for scanned document uploads through the network.
 
+# Requirements
+
+Add these components to the same `kustomization.yml`:
+
+- [`priorityclass`](../priorityclass/README.md). The `Pod` sets a `priorityClassName` that this component defines.
+- [`redis`](../redis/README.md). The component supplies the Redis instance that Paperless needs.
+
 # Examples
 
 Replace `{version}` with the version that you want to use.

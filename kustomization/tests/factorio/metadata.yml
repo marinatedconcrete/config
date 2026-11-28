@@ -1,0 +1,8 @@
+---
+podSecurity:
+  level: restricted
+requires:
+  - priorityclass
+test:
+  localPathStorage: true
+  userNamespaces: true

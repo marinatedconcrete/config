@@ -49,7 +49,6 @@
   roles:
     - role: marinatedconcrete.config.minikube_test
       vars:
-        minikube_test__server_side_apply: true
         minikube_test__test_dir: kustomization/tests/forgejo-runner-operator
   tasks:
     - name: Get the CRDs

@@ -1,0 +1,7 @@
+---
+podSecurity:
+  level: restricted
+requires:
+  - priorityclass
+test:
+  serverSideApply: true
