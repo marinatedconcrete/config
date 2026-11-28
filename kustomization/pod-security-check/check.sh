@@ -91,7 +91,7 @@ requires_problems() {
   local name="$1" file required section
   file="$(metadata_file "${name}")"
   [[ -f "${file}" ]] || return 0
-  if [[ "$(yq '.requires // [] | tag' "${file}")" != '!!seq' ]]; then
+  if [[ "$(yq 'has("requires")' "${file}")" == true && "$(yq '.requires | tag' "${file}")" != '!!seq' ]]; then
     echo "The requires value in the metadata.yml of ${name} must be a list."
     return 0
   fi
