@@ -40,7 +40,10 @@
     that:
       - minikube_test__pod_security_level in ['baseline', 'none', 'privileged', 'restricted']
       - minikube_test__metadata.requires | default([]) is sequence
+      - minikube_test__metadata.requires | default([]) is not mapping
       - minikube_test__metadata.requires | default([]) is not string
+      - minikube_test__metadata.requires | default([]) | reject('string') | list | length == 0
+      - minikube_test__metadata.requires | default([]) | select('equalto', '') | list | length == 0
       - minikube_test__settings.localPathStorage is boolean
       - minikube_test__settings.nodes is integer
       - minikube_test__settings.nodes > 0
@@ -48,7 +51,7 @@
       - minikube_test__settings.userNamespaces is boolean
     fail_msg: >-
       The metadata.yml file has a bad value.  The level is baseline, none, privileged, or restricted.
-      The requires value is a list.  The localPathStorage, serverSideApply, and userNamespaces values
+      The requires value is a list of component names.  The localPathStorage, serverSideApply, and userNamespaces values
       are true or false.  The nodes value is a whole number of 1 or more.
     quiet: true
 - name: Start minikube

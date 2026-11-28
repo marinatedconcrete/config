@@ -91,6 +91,14 @@ requires_problems() {
   local name="$1" file required section
   file="$(metadata_file "${name}")"
   [[ -f "${file}" ]] || return 0
+  if [[ "$(yq '.requires // [] | tag' "${file}")" != '!!seq' ]]; then
+    echo "The requires value in the metadata.yml of ${name} must be a list."
+    return 0
+  fi
+  if [[ "$(yq '[.requires // [] | .[] | select(tag != "!!str" or . == "")] | length' "${file}")" != 0 ]]; then
+    echo "Each requires entry in the metadata.yml of ${name} must be a component name."
+    return 0
+  fi
   section="$(awk '/^# /{keep = ($0 == "# Requirements")} keep' "${COMPONENTS}/${name}/README.md" 2> /dev/null || true)"
   while read -r required; do
     [[ -n "${required}" ]] || continue
