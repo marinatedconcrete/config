@@ -280,7 +280,7 @@ kustomize-lint:
     find kustomization/components -name kustomization.yml -print | while read -r manifest; do
         file="${manifest%/*}"
         # A component that reads the site ConfigMap cannot build alone.  Build its test kustomization.
-        if grep -q forgejo-runner-site "${manifest}"; then
+        if yq -e '[.replacements[]?.source.name] | any_c(. == "forgejo-runner-site")' "${manifest}" > /dev/null 2>&1; then
             name="${file#kustomization/components/}"
             file="kustomization/tests/${name//\//-}"
         fi
@@ -468,12 +468,6 @@ release-please-build project dest="":
 
     # Run component tests before the release build.
     just kustomization-test "${component}"
-    if grep -q 'component-only' "${component_path}/kustomization.yml"; then
-        # The consumer overlay completes this component, so it has no resource manifest.
-        : > "${dest_path}"
-        echo "${dest_path}"
-        exit 0
-    fi
     kustomize build "${component_path}/" -o "${dest_path}"
     echo "${dest_path}"
 

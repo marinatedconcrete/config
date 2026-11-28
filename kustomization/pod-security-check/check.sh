@@ -171,7 +171,7 @@ documented_level_problems() {
 
 # A component that reads the site ConfigMap cannot build alone.  Build its test kustomization.
 build_dir() {
-  if grep -q 'forgejo-runner-site' "${COMPONENTS}/$1/kustomization.yml"; then
+  if yq -e '[.replacements[]?.source.name] | any_c(. == "forgejo-runner-site")' "${COMPONENTS}/$1/kustomization.yml" > /dev/null 2>&1; then
     echo "${ROOT}/kustomization/tests/${1//\//-}"
   else
     echo "${COMPONENTS}/$1"
