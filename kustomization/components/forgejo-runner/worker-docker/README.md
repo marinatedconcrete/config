@@ -16,7 +16,13 @@ The `Pod` uses `runtimeClassName: kata-qemu-runtime-rs`.
 A kernel escape from the job reaches the guest and not the node.
 The job can start privileged job containers (`allowPrivilegedJobContainers: true`).
 
-The `daemon` container formats a loop file on the scratch volume and mounts it on `/var/lib/docker` when the `Pod` runs in Kata.
+The `format-scratch` init container makes a sparse loop file of 40 GiB on the scratch volume.
+It formats the file as ext4 with no journal.
+The init container meets the `restricted` Pod Security level.
+It runs as user `1001` with no capabilities.
+The `Pod` sets `fsGroup` to `1001`, so the init container can write to the volume.
+The init container uses the [`e2fsprogs` image](../../../../images/e2fsprogs/README.md) of this repository, because the `docker` image has no `mkfs.ext4`.
+The `daemon` container mounts the file on `/var/lib/docker` when the `Pod` runs in Kata.
 This gives Docker a real file system instead of `virtiofs`.
 The entrypoint script also creates `/dev/kmsg`, because a nested kubelet needs it.
 The scratch volume is a generic ephemeral volume of 50 GiB.
@@ -47,6 +53,7 @@ Do not patch them.
 - A `RuntimeClass` named `kata-qemu-runtime-rs` that runs a `Pod` in a Kata virtual machine with QEMU.
   The `kata-deploy` Helm chart can add a `RuntimeClass` with this name.
   The privileged containers of the `Pod` then reach only the kernel of the virtual machine, not the kernel of the node.
+- Access to the `ghcr.io/marinatedconcrete/e2fsprogs` image, which the init container uses.
 - A `StorageClass` for the scratch volume. See `scratchStorageClassName` below.
   The class must support `ReadWriteOnce` and give 50 GiB.
   Use a class that deletes the volume with the `Pod`.

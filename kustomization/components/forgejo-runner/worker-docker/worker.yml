@@ -95,9 +95,33 @@ spec:
         nameservers:
           - SITE_DNS_SERVER
       dnsPolicy: None
+      initContainers:
+        - command:
+            - sh
+            - -ec
+            - |
+              truncate -s 40G /mnt/scratch/dind-disk.img
+              mkfs.ext4 -q -F -O ^has_journal /mnt/scratch/dind-disk.img
+          image: ghcr.io/marinatedconcrete/e2fsprogs
+          name: format-scratch
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsGroup: 1001
+            runAsNonRoot: true
+            runAsUser: 1001
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - mountPath: /mnt/scratch
+              name: scratch
       priorityClassName: continuous-integration
       runtimeClassName: kata-qemu-runtime-rs
       securityContext:
+        # The init container writes to the scratch volume as this group.
+        fsGroup: 1001
         runAsGroup: 0
         runAsNonRoot: false
         runAsUser: 0
