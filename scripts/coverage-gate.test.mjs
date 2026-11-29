@@ -686,6 +686,22 @@ function asStandaloneGate(fn) {
   }
 }
 
+// Run a function with the environment of a standalone gate run and return its
+// return value with everything it wrote to stderr.
+function withCapturedStderr(fn) {
+  const write = process.stderr.write.bind(process.stderr);
+  let output = "";
+  process.stderr.write = (chunk) => {
+    output += chunk;
+    return true;
+  };
+  try {
+    return { value: fn(), output };
+  } finally {
+    process.stderr.write = write;
+  }
+}
+
 test("findOnPath returns null for a name that no PATH entry holds", () => {
   const dir = tempDir("path-miss-");
   try {
@@ -1027,22 +1043,34 @@ test("main returns 1 when a Node test fails", () => {
   }
 });
 
-test("main returns 1 when a shell test fails", () => {
+// The fixture keeps its call to the measured script and exits 9 after it, so
+// the stub kcov records a run. mergeKcov then succeeds and the shell failure
+// is the only error main can report.
+test("main returns 1 when a shell test fails and the merge succeeds", () => {
   const { dir, root } = makeRepo(goodThresholds());
   try {
-    writeFileSync(path.join(root, "shell/t.test.sh"), "exit 9\n");
+    writeFileSync(
+      path.join(root, "shell/t.test.sh"),
+      `bash ${JSON.stringify(path.join(root, "shell", "s.sh"))}\nexit 9\n`,
+    );
     const stub = path.join(dir, "stub");
     mkdirSync(stub);
     stubKcov(stub, path.join(root, "shell/s.sh"));
-    const code = asStandaloneGate(() =>
-      main({
-        root,
-        argv: ["node", "gate.mjs"],
-        pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
-        uid: 1000,
-      }),
+    const { value: code, output } = asStandaloneGate(() =>
+      withCapturedStderr(() =>
+        main({
+          root,
+          argv: ["node", "gate.mjs"],
+          pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+          uid: 1000,
+        }),
+      ),
     );
     assert.equal(code, 1);
+    assert.match(
+      output,
+      /Coverage gate failed:\n- The shell test "shell\/t\.test\.sh" failed \(exit code 9\)\.\n$/,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
