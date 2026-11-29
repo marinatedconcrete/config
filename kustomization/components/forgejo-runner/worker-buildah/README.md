@@ -38,8 +38,8 @@ Do not patch them.
 
 # Requirements
 
-- The runner operator, in the namespace `forgejo-runner-operator`.
-- The runner base in the same overlay. It adds the RBAC and the image configuration that this component needs.
+- The runner operator, `forgejo-runner/operator`, in the namespace `forgejo-runner-operator`.
+- The runner base, `forgejo-runner/base`, in the same overlay. It adds the RBAC and the image configuration that this component needs.
 - A `ServiceAccount` named `forgejo-job` in the namespace.
 - The `PriorityClass` `continuous-integration`. The `Pod` objects use it. The [`priorityclass` package](../../priorityclass/README.md) adds it once for the cluster.
 - A resolver for the job `Pod` objects. Its address is the `dnsServer` value of the site `ConfigMap`.

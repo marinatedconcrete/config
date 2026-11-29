@@ -82,7 +82,37 @@ Justify each exception in these three places:
 - The Pod Security badge in the component README. Use `baseline` or `privileged` in place of `restricted`.
 - The PR description.
 
-Also add the level and the reason to `kustomization/pod-security-check/exceptions.yml`, because `just pod-security-lint` fails without the entry.
+### Component metadata
+
+Add `kustomization/tests/{name}/metadata.yml` in the test directory of Step 2.
+This file is the one source of the Pod Security level, and it holds the settings of the test runner.
+The `minikube_test` role reads it from the test directory.
+Give each part of a group its own file, as `pod-security` does.
+Start from `kustomization/tests/mosquitto/metadata.yml`.
+
+```yaml
+---
+podSecurity:
+  level: baseline # restricted, baseline, privileged, or none
+  reason: The container adds the CHOWN capability. # Only for baseline and privileged.
+requires:
+  - priorityclass
+test:
+  localPathStorage: true # The component uses a PVC.
+  userNamespaces: true # The pod sets hostUsers false.
+```
+
+1. Set `podSecurity.level` to `restricted`, `baseline`, or `privileged`. Use `none` when the component renders no workload.
+2. Set `podSecurity.reason` for `baseline` and `privileged`. Do not set it for the other levels.
+3. List each other component of this repository that the consumer must also include under `requires`.
+   Omit the key if there is none. Add a `# Requirements` section to the README that names each one in backticks.
+4. Add the `test` map only for a setting that the test needs.
+   The keys are `localPathStorage`, `nodes`, `serverSideApply`, and `userNamespaces`.
+   See the README of the `minikube_test` role for the meaning and the default of each key.
+5. Sort the keys in alphabetical order.
+6. Start the file with the `# yaml-language-server: $schema=` line of `kustomization/tests/mosquitto/metadata.yml`, so that an editor checks the file.
+
+`just pod-security-lint` fails when the measured level differs from `podSecurity.level`, when a reason is missing, when the README badge differs, when a `requires` entry is wrong, or when `metadata.yml` does not match the schema of the `minikube_test` role.
 
 ## Step 2. Add the end-to-end test
 
@@ -95,31 +125,26 @@ Start from `kustomization/tests/mosquitto`.
 | File                | Content                                                                                                                                       |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `kustomization.yml` | A `Kustomization` that lists `../../components/{name}` and `../../components/priorityclass` under `components`. Set `namespace: {name}-test`. |
-| `namespace.yml`     | A `Namespace` named `this-is-ignored-but-is-required`. Set the labels in the next paragraph.                                                  |
+| `metadata.yml`      | The component metadata from Step 1. The role reads it.                                                                                        |
+| `namespace.yml`     | A `Namespace` named `this-is-ignored-but-is-required`. Add no Pod Security label.                                                             |
 | `test.yml`          | An Ansible play that uses the `marinatedconcrete.config.minikube_test` role.                                                                  |
 | Other files         | Secrets and other inputs that the component needs, listed under `resources`.                                                                  |
 
-Set these labels in `namespace.yml`.
-Use the same level as the component README:
-
-```yaml
-pod-security.kubernetes.io/enforce: restricted
-pod-security.kubernetes.io/enforce-version: latest
-```
+Do not set a Pod Security label in `namespace.yml`.
+The role labels the test namespace from `podSecurity.level` in the `metadata.yml` of the test directory.
 
 In `test.yml`:
 
 1. Set `minikube_test__test_dir: kustomization/tests/{name}` in the role variables.
-2. Set `kubernetes_core_k8s__context: {name}`. The role names the minikube profile with this value.
-3. Set `test_namespace` to `"{{ (lookup('file', 'kustomization.yml') | from_yaml).namespace }}"`.
-4. Wait for each workload to become ready with `kubernetes.core.k8s`, `wait: true`, and `wait_timeout: 300`.
-5. Assert one behavior that a user can see, for example that the `Service` has an endpoint.
+2. Use `"{{ minikube_test__context }}"` as the `context` and `"{{ minikube_test__namespace }}"` as the `namespace` of each Kubernetes task. The role sets both facts.
+3. Wait for each workload to become ready with `kubernetes.core.k8s`, `wait: true`, and `wait_timeout: 300`.
+4. Assert one behavior that a user can see, for example that the `Service` has an endpoint.
    Do not only check that the manifests apply.
-6. Set `minikube_test__enable_local_path_storage: true` if the component uses a PVC.
-   Set `minikube_test__enable_user_namespaces: true` if the pod sets `hostUsers: false`.
+5. Set `test.localPathStorage: true` in `metadata.yml` if the component uses a PVC.
+   Set `test.userNamespaces: true` if the pod sets `hostUsers: false`.
 
 The Pod Security admission controller enforces the namespace label in minikube.
-A pod that breaks the label does not start, so the test fails.
+A pod that breaks the level does not start, so the test fails.
 This is the proof that the component meets its stated level.
 
 Run the test:
@@ -254,7 +279,7 @@ just lint
 ### A finished PR contains
 
 - `kustomization/components/{name}/` with `kustomization.yml`, the manifests, and `README.md`.
-- `kustomization/tests/{name}/` with `test.yml`, `kustomization.yml`, and `namespace.yml`.
+- `kustomization/tests/{name}/` with `test.yml`, `kustomization.yml`, `metadata.yml`, and `namespace.yml`.
 - One new entry in the `kustomization-test` matrix of the CI workflow.
 - One new package in `release-please-config.json` and one new line in `.release-please-manifest.json`.
 - One new group rule in `renovate/marinatedconcrete.json`.

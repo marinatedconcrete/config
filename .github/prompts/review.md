@@ -151,8 +151,9 @@ What to write in the review:
 - A workload that needs a baseline or privileged profile needs a stated reason in the pull request.
   The reason must name the namespace and the setting.
 - Do not accept a weaker profile only to make a test pass.
-- The test of a new component must set the Pod Security labels in its `namespace.yml`.
-  The `enforce` label must have the level in the README badge.
+- A new component must have a `metadata.yml` with the Pod Security level in its test directory, `kustomization/tests/{name}/`.
+  The level must match the README badge. The test must not set a Pod Security label.
+  A `test.yml` takes the context and the namespace from the facts `minikube_test__context` and `minikube_test__namespace` of the role.
 
 ### Release and Renovate behavior
 

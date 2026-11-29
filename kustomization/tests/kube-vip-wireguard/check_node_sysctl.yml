@@ -9,21 +9,21 @@
 - name: Replace the pod
   kubernetes.core.k8s:
     api_version: v1
-    context: "{{ kubernetes_core_k8s__context }}"
+    context: "{{ minikube_test__context }}"
     delete_all: true
     kind: Pod
     label_selectors:
       - app.kubernetes.io/name=kube-vip-wg-ds
-    namespace: "{{ test_namespace }}"
+    namespace: "{{ minikube_test__namespace }}"
     state: absent
     wait: true
 - name: Wait for the message of the init container
   kubernetes.core.k8s_log:
     container: check-node-sysctls
-    context: "{{ kubernetes_core_k8s__context }}"
+    context: "{{ minikube_test__context }}"
     label_selectors:
       - app.kubernetes.io/name=kube-vip-wg-ds
-    namespace: "{{ test_namespace }}"
+    namespace: "{{ minikube_test__namespace }}"
   changed_when: false
   delay: 5
   register: init_log
@@ -31,11 +31,11 @@
   until: init_log.log | default('') is search('net\.ipv4\.conf\.all\.' ~ sysctl_under_test ~ ' is 0\.  The node must set it to 1\.')
 - name: Wait for the init container to stop
   kubernetes.core.k8s_info:
-    context: "{{ kubernetes_core_k8s__context }}"
+    context: "{{ minikube_test__context }}"
     kind: Pod
     label_selectors:
       - app.kubernetes.io/name=kube-vip-wg-ds
-    namespace: "{{ test_namespace }}"
+    namespace: "{{ minikube_test__namespace }}"
   delay: 5
   register: wg_pods
   retries: 24

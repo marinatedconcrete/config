@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../ansible/roles/minikube_test/files/metadata.schema.json
+---
+podSecurity:
+  level: none
+requires:
+  - forgejo-runner/operator
+test:
+  serverSideApply: true

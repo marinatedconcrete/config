@@ -10,7 +10,7 @@
     - name: Get the PriorityClass objects
       kubernetes.core.k8s_info:
         api_version: scheduling.k8s.io/v1
-        context: "{{ kubernetes_core_k8s__context }}"
+        context: "{{ minikube_test__context }}"
         kind: PriorityClass
         name: "{{ item.key }}"
       loop: "{{ expected_priority_classes | dict2items }}"
@@ -35,4 +35,3 @@
       critical-application: 10000000
       critical-application-infra: 10001000
       opportunistic: -1000000000
-    kubernetes_core_k8s__context: priorityclass

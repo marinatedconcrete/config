@@ -9,8 +9,9 @@ It has this content.
 - `ansible/galaxy.yml` holds the collection metadata and the version.
 - `ansible/meta/runtime.yml` sets the minimum `ansible-core` version.
 - `ansible/roles/minikube_test` starts Minikube and applies a kustomization. The Kustomize component tests in `kustomization/tests/*/test.yml` use this role.
+- `ansible/roles/minikube_test/files/metadata.schema.json` is the JSON Schema of the `metadata.yml` file of a test. The role and `just pod-security-lint` use it.
 - `ansible/roles/longhorn_allow_encrypted_trim` sets the `discards` flag on encrypted Longhorn volumes. Consumers outside this repository run this role.
-- `ansible/requirements.txt` pins `ansible`, `ansible-lint`, and `kubernetes`. The devcontainer image installs these packages.
+- `ansible/requirements.txt` pins `ansible`, `ansible-lint`, `jsonschema`, and `kubernetes`. The devcontainer image installs these packages.
 - `ansible/.config/ansible-lint.yml` sets the lint profile to `production`.
 
 Release Please releases `ansible/` as the package `ansible-collection`.
@@ -37,15 +38,15 @@ Apply each item that matches the change.
   A comment explains each non-obvious reason, such as the `/var` mount in `minikube_test`.
 - A new role has `meta/main.yml` and a `README.md`.
   The `longhorn_allow_encrypted_trim` role is the model.
-  The `minikube_test` role has no `README.md`.
 - Each new option or variable is used.
 
 ### Behavior and security
 
 - A change to `minikube_test` keeps every existing test working.
   Run at least one test that uses the changed option.
-  The `factorio` test uses `minikube_test__enable_user_namespaces` and `minikube_test__enable_local_path_storage`.
-- A new option in `minikube_test` has a default in `defaults/main.yml` and a comment.
+  The `factorio` test uses `test.userNamespaces` and `test.localPathStorage`.
+- A new option in `minikube_test` is a key of the `test` map in `metadata.yml`.
+  The schema `files/metadata.schema.json` defines its type, the role sets its default, and the role `README.md` lists it.
   The default keeps the old behavior.
 - A change to `minikube_test` does not weaken the pod security tests.
   The role starts Minikube with `--force`.
@@ -60,6 +61,7 @@ Apply each item that matches the change.
 ### Docs
 
 - A change to a role option or to role behavior updates the role `README.md` and the comments in `defaults/main.yml`.
+- A change to `metadata.schema.json` updates the table of keys in the `README.md` of the `minikube_test` role.
 - A change that forces a consumer to act is a breaking change.
   Annotate it as the [pull request template](../../.github/pull_request_template.md) describes.
   Commit `ac44fe3` (`feat(factorio)!`) is an example.
@@ -97,8 +99,9 @@ Apply each item that matches the change.
 | `ansible-lint` (`production` profile) | `just ansible-lint`                                  | The role YAML follows the lint rules. This includes fully qualified module names, task names, and role `meta` data. | The rules `galaxy[no-changelog]` and `galaxy[version-incorrect]` are skipped.                                                                      |
 | File format                           | `just check-format`                                  | Prettier accepts the `*.yml`, `*.json`, and `*.md` files.                                                           | `ansible/galaxy.yml` and `**/CHANGELOG.md` are in `.prettierignore`. The check does not test wording.                                              |
 | Pinned packages                       | Manual: build the devcontainer image                 | The pinned packages in `ansible/requirements.txt` install in the devcontainer image.                                | The build does not run the collection code.                                                                                                        |
+| Test metadata schema                  | `just pod-security-lint`                             | Each `metadata.yml` matches the schema of the `minikube_test` role, also for a component with no test playbook.     | That the role honors a setting. The component tests prove that.                                                                                    |
 | Kustomize component tests             | `just kustomization-test <component>` or `just test` | The `minikube_test` role starts Minikube and applies a kustomization. Each test then checks its own component.      | A test for one component does not cover the others. Run `just test` for a change to the role.                                                      |
-| `minikube_test` options               | `just kustomization-test factorio`                   | The `factorio` test uses `enable_user_namespaces` and `enable_local_path_storage`.                                  | No test sets `minikube_test__minikube_nodes`. No test uses `enable_user_namespaces` without `enable_local_path_storage`.                           |
+| `minikube_test` options               | `just kustomization-test factorio`                   | The `factorio` test uses `userNamespaces` and `localPathStorage`.                                                   | No test sets `test.nodes`. No test uses `userNamespaces` without `localPathStorage`.                                                               |
 | `longhorn_allow_encrypted_trim`       | Manual: see "Check the Longhorn role"                | Only the lint and the format check read this role. Nothing automated proves its behavior.                           | The role needs a Longhorn cluster, encrypted volumes, SSH access to the nodes, and `cryptsetup`. A broken task shows only when a consumer runs it. |
 | Release validation for `ansible`      | `just release-please-validate ansible`               | The release commit passes `ansible-lint` and the component tests before the tag and the GitHub release exist.       | It runs after merge. A failure blocks the release only. It does not block the change.                                                              |
 | Collection build                      | Manual: see "Check the collection package"           | The collection archive has all needed files.                                                                        | No automation runs `ansible-galaxy collection build`. Commit `c305050` shows that an archive can miss a file while all checks pass.                |
@@ -139,7 +142,7 @@ The `kustomization-test` recipe needs Docker, Minikube, and the installed collec
 
 Warning: the role handlers run `minikube stop` and `minikube delete` on a Minikube profile.
 The role variable `minikube_test__profile` gives the profile name to the tasks and to the handlers.
-The profile name is the component directory name, or the value of `kubernetes_core_k8s__context` when it is set.
+The profile name is the component directory name.
 Do not use a profile name that you need to keep.
 
 ```sh
@@ -185,8 +188,6 @@ Check that each `BREAKING CHANGE` text tells a consumer what to change.
 
 ## Known gaps
 
-- The `minikube_test` role has no `README.md`.
-  The comments in `defaults/main.yml` are the only description of its options.
 - No test runs `longhorn_allow_encrypted_trim`.
 - No automation builds the collection archive or installs it from a tag.
 - The `exclude-paths` entry for `ansible/requirements.txt` in `release-please-config.json` has no effect.

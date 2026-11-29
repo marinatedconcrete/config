@@ -1,5 +1,64 @@
 ---
 # Define tasks for minikube_test.
+# The file lookup searches the role and playbook directories, not the working
+# directory.  The realpath filter makes the path absolute from the working
+# directory.
+- name: Find the metadata file of the test
+  ansible.builtin.set_fact:
+    minikube_test__metadata_path: "{{ minikube_test__test_dir | realpath }}/metadata.yml"
+- name: Check that the test has a metadata file
+  ansible.builtin.assert:
+    that:
+      - lookup('ansible.builtin.fileglob', minikube_test__metadata_path) | length > 0
+    fail_msg: "The test needs the file {{ minikube_test__metadata_path }}.  See the README of the minikube_test role for its format."
+    quiet: true
+- name: Read the metadata file of the test
+  ansible.builtin.set_fact:
+    minikube_test__metadata: "{{ lookup('ansible.builtin.file', minikube_test__metadata_path) | from_yaml }}"
+# The module message gives the schema path of each error, not the data path.
+# The rescue task adds the data path.
+- name: Check the metadata file against its schema
+  block:
+    - name: Validate the metadata file
+      ansible.utils.validate:
+        criteria: "{{ lookup('ansible.builtin.file', 'metadata.schema.json') | from_json }}"
+        data: "{{ minikube_test__metadata }}"
+        engine: ansible.utils.jsonschema
+  rescue:
+    - name: Report the errors of the metadata file
+      ansible.builtin.fail:
+        msg: |-
+          The file {{ minikube_test__metadata_path }} does not match the schema metadata.schema.json of the minikube_test role.
+          {% for error in ansible_failed_result.errors | default([]) %}
+          At {{ error.json_path }}: {{ error.message }}
+          {% else %}
+          {{ ansible_failed_result.msg }}
+          {% endfor %}
+          See the README of the minikube_test role for the format.
+- name: Set the test settings
+  ansible.builtin.set_fact:
+    minikube_test__pod_security_level: "{{ minikube_test__metadata.podSecurity.level }}"
+    minikube_test__settings: >-
+      {{ {'localPathStorage': false, 'nodes': 1, 'serverSideApply': false, 'userNamespaces': false}
+      | combine(minikube_test__metadata.test | default({})) }}
+- name: Render the kustomization
+  ansible.builtin.set_fact:
+    minikube_test__documents: "{{ lookup('kubernetes.core.kustomize', dir=minikube_test__test_dir) | from_yaml_all | select | list }}"
+- name: Set the Namespace of the test
+  ansible.builtin.set_fact:
+    minikube_test__namespace: >-
+      {{ (minikube_test__documents | selectattr('kind', 'equalto', 'Namespace') | first).metadata.name
+      if minikube_test__documents | selectattr('kind', 'equalto', 'Namespace') | length == 1 else '' }}
+- name: Check that the kustomization has one Namespace to label
+  ansible.builtin.assert:
+    that:
+      - minikube_test__documents | selectattr('kind', 'equalto', 'Namespace') | length == 1
+    fail_msg: The kustomization must hold exactly one Namespace for the Pod Security level.
+    quiet: true
+  when: minikube_test__pod_security_level != 'none'
+- name: Set the context of the test
+  ansible.builtin.set_fact:
+    minikube_test__context: "{{ minikube_test__profile }}"
 - name: Start minikube
   ansible.builtin.command:
     argv:
@@ -8,13 +67,13 @@
       - --interactive=false
       - "--profile={{ minikube_test__profile }}"
       - "--kubernetes-version={{ minikube_test__kubernetes_version }}"
-      - "--nodes={{ minikube_test__minikube_nodes }}"
+      - "--nodes={{ minikube_test__settings.nodes | int }}"
       - --cni=kindnet
       - --force
   changed_when: true
   notify: stop minikube
 - name: Remove the file mounts over /sys
-  when: minikube_test__enable_user_namespaces | bool
+  when: minikube_test__settings.userNamespaces
   ansible.builtin.command:
     argv:
       - minikube
@@ -27,7 +86,7 @@
         done'
   changed_when: true
 - name: Setup local path provisioner
-  when: minikube_test__enable_local_path_storage | bool
+  when: minikube_test__settings.localPathStorage
   block:
     - name: Enable local path provisioner
       ansible.builtin.command:
@@ -51,7 +110,7 @@
     # cannot mount a directory on the root filesystem of the node, because
     # that filesystem does not support idmapped mounts.
     - name: Store local path volumes under /var
-      when: minikube_test__enable_user_namespaces | bool
+      when: minikube_test__settings.userNamespaces
       block:
         - name: Set the local path to /var/local-path-provisioner
           kubernetes.core.k8s:
@@ -102,9 +161,38 @@
   kubernetes.core.k8s:
     apply: true
     context: "{{ minikube_test__profile }}"
-    definition: "{{ lookup('kubernetes.core.kustomize', dir=minikube_test__test_dir) }}"
-    server_side_apply: "{{ {'field_manager': 'minikube_test'} if minikube_test__server_side_apply | bool else omit }}"
+    definition: >-
+      {{ (minikube_test__documents | selectattr('kind', 'equalto', 'Namespace')
+      | map('combine', {'metadata': {'labels': minikube_test__namespace_labels}}, recursive=True) | list)
+      + (minikube_test__documents | rejectattr('kind', 'equalto', 'Namespace') | list) }}
+    server_side_apply: "{{ {'field_manager': 'minikube_test'} if minikube_test__settings.serverSideApply else omit }}"
   delay: 5
   register: minikube_test__apply
   retries: 3
   until: minikube_test__apply is succeeded
+  vars:
+    minikube_test__namespace_labels: >-
+      {{ {} if minikube_test__pod_security_level == 'none' else
+      {'pod-security.kubernetes.io/enforce': minikube_test__pod_security_level,
+      'pod-security.kubernetes.io/enforce-version': 'latest'} }}
+- name: Read the labeled namespaces
+  kubernetes.core.k8s_info:
+    api_version: v1
+    context: "{{ minikube_test__profile }}"
+    kind: Namespace
+    name: "{{ item.metadata.name }}"
+  loop: "{{ minikube_test__documents | selectattr('kind', 'equalto', 'Namespace') | list }}"
+  loop_control:
+    label: "{{ item.metadata.name }}"
+  register: minikube_test__namespaces
+  when: minikube_test__pod_security_level != 'none'
+- name: Check the Pod Security labels of the namespaces
+  ansible.builtin.assert:
+    that:
+      - (item.resources | first).metadata.labels['pod-security.kubernetes.io/enforce'] == minikube_test__pod_security_level
+      - (item.resources | first).metadata.labels['pod-security.kubernetes.io/enforce-version'] == 'latest'
+    quiet: true
+  loop: "{{ minikube_test__namespaces.results }}"
+  loop_control:
+    label: "{{ item.item.metadata.name }}"
+  when: minikube_test__pod_security_level != 'none'

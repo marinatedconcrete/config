@@ -12,6 +12,12 @@ The component has two more parts:
 1. A `Role` and a `RoleBinding` that let the `kube-vip` `ServiceAccount` read only the `Secret` named `wireguard`.
 2. An init container that checks that the node sets `net.ipv4.conf.all.src_valid_mark` and `net.ipv4.conf.all.route_localnet` to `1`.
 
+# Requirements
+
+Add these components to the same `kustomization.yml`:
+
+- [`priorityclass`](../priorityclass/README.md). The `DaemonSet` sets a `priorityClassName` that this component defines.
+
 # Metrics
 
 `kube-vip-wg-ds` supplies Prometheus metrics on port `2114`. All `DaemonSet` resources use the host network, so each `DaemonSet` uses a different port. The `kube-vip` component uses ports `2112` and `2113`.

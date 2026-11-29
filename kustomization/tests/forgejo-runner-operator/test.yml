@@ -49,13 +49,12 @@
   roles:
     - role: marinatedconcrete.config.minikube_test
       vars:
-        minikube_test__server_side_apply: true
         minikube_test__test_dir: kustomization/tests/forgejo-runner-operator
   tasks:
     - name: Get the CRDs
       kubernetes.core.k8s_info:
         api_version: apiextensions.k8s.io/v1
-        context: "{{ kubernetes_core_k8s__context }}"
+        context: "{{ minikube_test__context }}"
         kind: CustomResourceDefinition
         name: "{{ item }}.forgejo.tswn.us"
       loop:
@@ -73,10 +72,10 @@
     - name: Get the webhook Service
       kubernetes.core.k8s_info:
         api_version: v1
-        context: "{{ kubernetes_core_k8s__context }}"
+        context: "{{ minikube_test__context }}"
         kind: Service
         name: webhook-service
-        namespace: "{{ test_namespace }}"
+        namespace: "{{ minikube_test__namespace }}"
       register: webhook_service
     - name: Check that the webhook Service selects the manager Deployment
       ansible.builtin.assert:
@@ -88,6 +87,3 @@
         deployment_selector:
           app.kubernetes.io/component: controller-manager
           app.kubernetes.io/name: forgejo-runner-operator
-  vars:
-    kubernetes_core_k8s__context: forgejo-runner-operator
-    test_namespace: "{{ (lookup('file', 'kustomization.yml') | from_yaml).namespace }}"

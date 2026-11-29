@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../ansible/roles/minikube_test/files/metadata.schema.json
+---
+podSecurity:
+  level: baseline
+  reason: The paperless container adds the CHOWN, SETGID, and SETUID capabilities. The samba container adds the SETGID and SETUID capabilities.
+requires:
+  - priorityclass
+  - redis
+test:
+  localPathStorage: true
+  userNamespaces: true

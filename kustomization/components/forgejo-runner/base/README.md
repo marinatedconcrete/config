@@ -15,7 +15,7 @@ Use it with at least one runner worker part.
 
 # Requirements
 
-- The runner operator, in the namespace `forgejo-runner-operator`.
+- The runner operator, `forgejo-runner/operator`, in the namespace `forgejo-runner-operator`.
 - A `ServiceAccount` named `forgejo-job` in the namespace. The worker `Pod` objects use it.
   The `Pod` objects do not mount its token.
 - A DNS resolver for the job `Pod` objects that your site controls. See [Site ConfigMap](#site-configmap) for why.

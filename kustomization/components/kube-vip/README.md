@@ -8,6 +8,12 @@ This component installs [kube-vip](https://kube-vip.io/) as two `DaemonSet` reso
 1. One for the control plane.
 2. One for the ingress IP addresses of all services.
 
+# Requirements
+
+Add these components to the same `kustomization.yml`:
+
+- [`priorityclass`](../priorityclass/README.md). The `DaemonSet` for services sets a `priorityClassName` that this component defines.
+
 # Metrics
 
 Each `DaemonSet` supplies Prometheus metrics on a different port. Both `DaemonSet` resources use the host network, and a control plane node runs both.

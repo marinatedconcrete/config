@@ -6,6 +6,12 @@
 
 This component installs the [Open Factorio Server Manager](https://github.com/OpenFactorioServerManager/factorio-server-manager).
 
+# Requirements
+
+Add these components to the same `kustomization.yml`:
+
+- [`priorityclass`](../priorityclass/README.md). The `Pod` sets a `priorityClassName` that this component defines.
+
 # Examples
 
 Replace `{version}` with the version that you want to use.

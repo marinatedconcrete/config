@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../ansible/roles/minikube_test/files/metadata.schema.json
+---
+podSecurity:
+  level: privileged
+  reason: The workflow container adds the SYS_ADMIN and SYS_CHROOT capabilities, and runs as root in a user namespace.
+requires:
+  - forgejo-runner/base
+  - forgejo-runner/operator
+  - priorityclass
+test:
+  serverSideApply: true

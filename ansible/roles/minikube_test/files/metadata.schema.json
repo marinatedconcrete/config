@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The metadata.yml file of a kustomization test.",
+  "properties": {
+    "podSecurity": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "level": { "enum": ["baseline", "privileged"] } },
+            "required": ["level"]
+          },
+          "then": { "required": ["reason"] }
+        },
+        {
+          "if": {
+            "properties": { "level": { "enum": ["none", "restricted"] } },
+            "required": ["level"]
+          },
+          "then": { "properties": { "reason": false } }
+        }
+      ],
+      "description": "The Pod Security level of the test.",
+      "properties": {
+        "level": {
+          "description": "The enforce level of the Namespace.  The level none sets no label.",
+          "enum": ["baseline", "none", "privileged", "restricted"]
+        },
+        "reason": {
+          "description": "Why the level is not restricted.  Required for baseline and privileged.  Not allowed for none and restricted.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": ["level"],
+      "type": "object"
+    },
+    "requires": {
+      "description": "The components that a consumer must also include.",
+      "items": { "minLength": 1, "type": "string" },
+      "type": "array"
+    },
+    "test": {
+      "additionalProperties": false,
+      "description": "The settings of the test runner.",
+      "properties": {
+        "localPathStorage": {
+          "default": false,
+          "description": "Enable local path storage.",
+          "type": "boolean"
+        },
+        "nodes": {
+          "default": 1,
+          "description": "The number of nodes that Minikube starts.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "serverSideApply": {
+          "default": false,
+          "description": "Apply the kustomization with server-side apply.",
+          "type": "boolean"
+        },
+        "userNamespaces": {
+          "default": false,
+          "description": "Prepare the node for a Pod with hostUsers set to false.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "required": ["podSecurity"],
+  "title": "Metadata of a kustomization test",
+  "type": "object"
+}

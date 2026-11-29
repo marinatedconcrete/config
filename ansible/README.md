@@ -6,7 +6,9 @@ This collection holds Ansible roles for the Marinated Concrete home infrastructu
 
 - `ansible-core` 2.19.3 or later.
 - The [`kubernetes.core`](https://galaxy.ansible.com/ui/repo/published/kubernetes/core/) collection, version 2.0.0 or later. `ansible-galaxy` installs it with this collection.
+- The [`ansible.utils`](https://galaxy.ansible.com/ui/repo/published/ansible/utils/) collection, version 6.1.1 or later. `ansible-galaxy` installs it with this collection. The `minikube_test` role uses it.
 - The [`kubernetes`](https://pypi.org/project/kubernetes/) Python package on the control node. The `kubernetes.core` collection uses it.
+- The [`jsonschema`](https://pypi.org/project/jsonschema/) Python package on the control node. The `minikube_test` role uses it through `ansible.utils`.
 
 ## Installation
 
@@ -43,9 +45,8 @@ See the [role README](roles/longhorn_allow_encrypted_trim/README.md) for the req
 
 This role starts a Minikube cluster and applies a kustomization to it.
 The Kustomize component tests in this repository use this role.
-Options can enable local path storage and prepare the node for a `Pod` with `hostUsers: false`.
-At the end of the play, the role stops and deletes the Minikube profile.
-See [`defaults/main.yml`](roles/minikube_test/defaults/main.yml) for the options.
+It reads the settings of the test from a `metadata.yml` file in the test directory.
+See the [role README](roles/minikube_test/README.md) for the variables, the `metadata.yml` format, the facts that the role sets, and an example playbook.
 
 ## License
 
