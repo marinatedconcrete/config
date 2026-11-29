@@ -22,6 +22,8 @@ Thus a `docs` change to a component `README.md` makes a release of that componen
 
 One squash commit makes a release of each package that it touches. The `chore` commit of #1108 touched five packages, and Release Please opened five release pull requests (#1109 to #1113).
 
+A breaking change in the squash commit makes a major release of each of these packages. See [breaking-change-reaches-every-touched-package.md](breaking-change-reaches-every-touched-package.md).
+
 If one part of a change must not make a release, put that part in its own pull request with a type that makes no release. #1176 is a `refactor` that was split out of a `feat(ci)` pull request. Without the split, the `feat` commit would have made a minor release of `image-release-notes` with a wrong note.
 
 For the rules about type, scope, and the squash commit body, see [the review prompt](../../.github/prompts/review.md). For release pull requests, see [the Release Please skill](../../skills/release-please-pr.md).

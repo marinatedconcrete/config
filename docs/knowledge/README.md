@@ -15,6 +15,7 @@ scope:
 
 Each file in this directory is one knowledge entry for agents. The format is the [Hive knowledge entry format](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-entries.md). This index has `state: draft`, so Hive does not put it in the primer.
 
+- [breaking-change-reaches-every-touched-package.md](breaking-change-reaches-every-touched-package.md): A `!` or `BREAKING CHANGE:` in a squash commit makes a major release of each package that the commit touches. How to prevent it and how to recover.
 - [component-tests-on-github-runners.md](component-tests-on-github-runners.md): Remove the host Mosquitto AppArmor profile in each job that runs component tests on a GitHub runner.
 - [devcontainer-git-worktrees.md](devcontainer-git-worktrees.md): Git and the recipes that use git fail in a devcontainer that you open on a git worktree.
 - [kcov-shell-coverage.md](kcov-shell-coverage.md): kcov drops script lines after a quoted string inside `"$(...)"`. Put a `jq` program in a `.jq` file.
