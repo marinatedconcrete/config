@@ -124,6 +124,7 @@ test_metadata_problems() {
   metadata_case 'a string for nodes' 'podSecurity:\n  level: restricted\ntest:\n  nodes: two\n' "At test.nodes: 'two' is not of type 'integer'"
   metadata_case 'a boolean for nodes' 'podSecurity:\n  level: restricted\ntest:\n  nodes: true\n' 'At test.nodes: True is not of type'
   metadata_case 'a fraction for nodes' 'podSecurity:\n  level: restricted\ntest:\n  nodes: 1.5\n' 'At test.nodes: 1.5 is not of type'
+  metadata_case 'a whole number written as a float for nodes' 'podSecurity:\n  level: restricted\ntest:\n  nodes: 2.0\n'
   metadata_case 'a requires map' 'podSecurity:\n  level: none\nrequires:\n  typo: b\n' "At requires: {'typo': 'b'} is not of type 'array'"
   metadata_case 'a requires string' 'podSecurity:\n  level: none\nrequires: b\n' "At requires: 'b' is not of type 'array'"
   metadata_case 'requires false' 'podSecurity:\n  level: none\nrequires: false\n' "At requires: False is not of type 'array'"

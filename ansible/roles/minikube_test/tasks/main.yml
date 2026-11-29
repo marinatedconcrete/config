@@ -46,8 +46,9 @@
     minikube_test__documents: "{{ lookup('kubernetes.core.kustomize', dir=minikube_test__test_dir) | from_yaml_all | select | list }}"
 - name: Set the Namespace of the test
   ansible.builtin.set_fact:
-    minikube_test__namespace: "{{ (minikube_test__documents | selectattr('kind', 'equalto', 'Namespace') | first).metadata.name }}"
-  when: minikube_test__documents | selectattr('kind', 'equalto', 'Namespace') | length == 1
+    minikube_test__namespace: >-
+      {{ (minikube_test__documents | selectattr('kind', 'equalto', 'Namespace') | first).metadata.name
+      if minikube_test__documents | selectattr('kind', 'equalto', 'Namespace') | length == 1 else '' }}
 - name: Check that the kustomization has one Namespace to label
   ansible.builtin.assert:
     that:
@@ -66,7 +67,7 @@
       - --interactive=false
       - "--profile={{ minikube_test__profile }}"
       - "--kubernetes-version={{ minikube_test__kubernetes_version }}"
-      - "--nodes={{ minikube_test__settings.nodes }}"
+      - "--nodes={{ minikube_test__settings.nodes | int }}"
       - --cni=kindnet
       - --force
   changed_when: true

@@ -79,7 +79,8 @@ The role renders the kustomization before it starts Minikube.
 When `podSecurity.level` is not `none`, the kustomization must hold exactly one `Namespace`, or the role fails.
 The role labels this `Namespace`.
 When `podSecurity.level` is `none`, the role labels no `Namespace`.
-It sets `minikube_test__namespace` only if the kustomization holds exactly one `Namespace`.
+It sets `minikube_test__namespace` to the name of that `Namespace` when the kustomization holds exactly one, and to an empty string otherwise.
+It sets the fact on each run, so a test does not get the value of an earlier test on the same host.
 
 ## Example playbook
 
