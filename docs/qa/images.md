@@ -13,6 +13,7 @@ Each image has its own directory, README, and workflow.
 | ----------------------- | --------------- | --------------------------- |
 | `buildah-action-runner` | `Containerfile` | release-please              |
 | `devcontainer-base`     | `Containerfile` | CalVer, from the workflow   |
+| `e2fsprogs`             | `Containerfile` | release-please              |
 | `github-runner-ci`      | `Containerfile` | release-please              |
 | `kairos-fedora`         | `Containerfile` | release-please              |
 | `vscode-ssh-server`     | `Dockerfile`    | release-please (prerelease) |
@@ -34,7 +35,7 @@ The release job creates a draft release and adds the notes and the SBOM to it.
 Then the job publishes the draft, because GitHub locks the assets of an immutable release at publication.
 A retry of an older draft can run after a newer release is published.
 Then `.github/scripts/publish-draft-release.sh` uses `release-latest.sh` to set `--latest=false`. The older release then does not become the Latest release.
-The other four images get a release from a release-please pull request.
+The other five images get a release from a release-please pull request.
 See [release tooling](release-tooling.md) for the release-please mechanics.
 
 ## Review checklist
@@ -56,8 +57,8 @@ Apply each item that fits the change.
 - `buildah-action-runner` runs no `dnf upgrade`.
   The base image pin must stay in effect.
 - The `Containerfile` has no duplicate `LABEL` keys.
-  `buildah-action-runner`, `github-runner-ci`, and `kairos-fedora` set `org.opencontainers.image.title` in the `Containerfile`.
-  All three also set `org.opencontainers.image.description`.
+  `buildah-action-runner`, `e2fsprogs`, `github-runner-ci`, and `kairos-fedora` set `org.opencontainers.image.title` in the `Containerfile`.
+  All four also set `org.opencontainers.image.description`.
   `devcontainer-base` and `vscode-ssh-server` set no `LABEL`.
   The workflows of all images except `devcontainer-base` add labels with `docker/metadata-action`.
 
@@ -72,6 +73,7 @@ For an image, check these items.
   `vscode-ssh-server` ends as user `dev` (UID 1000).
   `devcontainer-base` ends as user `vscode`.
   `kairos-fedora` is an operating system image, so it has no `USER` instruction.
+  `e2fsprogs` runs as `root`, to format a file on a volume that `root` owns.
 - The change adds no secret, token, or key to an image layer, a build argument, or a script.
   The `ARG USERNAME` in `devcontainer-base` has a `hadolint ignore=DL3064` comment, because it is a local account name.
 - The change does not widen privilege.
@@ -144,6 +146,7 @@ Read `.github/workflows` to see which checks run on a pull request.
 | `buildah-action-runner` build       | manual                                          | The image builds. `buildah`, `curl`, `jq`, and `node` run.                                                                                   | The test does not run a `buildah build`. A fork pull request does not push the image.                                            |
 | `github-runner-ci` build            | manual                                          | The image builds. The user is `1001:1001`. The home directories are writable. `brew`, `git`, `just`, `jq`, `rg`, `shellcheck`, and `yq` run. | The test does not check the other installed packages.                                                                            |
 | `github-runner-ci` job container    | manual                                          | A GitHub Actions job runs in the pushed image. The workspace is writable and `brew install` works.                                           | It runs only when the workflow pushes the image. A fork pull request skips it. It does not use an ARC runner.                    |
+| `e2fsprogs` build                   | manual                                          | The image builds. `mkfs.ext4` makes a file system with no journal. `dumpe2fs` shows the `extent` feature and no `has_journal`.               | The test does not mount the file system or run in the `forgejo-runner` component.                                                |
 | `kairos-fedora` build               | manual                                          | The image builds and `kairos-init validate` passes                                                                                           | None known.                                                                                                                      |
 | `kairos-fedora` boot and install    | `just e2e-kairos-fedora`                        | The ISO installs through the WebUI. The installed system reboots. SSH works. The hostname is correct. The `k3s` node is `Ready`.             | It runs in one virtual machine setup. It does not cover real hardware, an upgrade, or Longhorn, `iscsid`, and firewall behavior. |
 | `vscode-ssh-server` build           | manual                                          | The image builds. `/init.sh` and `sshd` are executable. User `dev` exists.                                                                   | No test starts `sshd` or opens an SSH connection.                                                                                |

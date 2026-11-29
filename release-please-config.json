@@ -58,6 +58,12 @@
       "release-type": "simple",
       "tag-separator": "-"
     },
+    "images/e2fsprogs": {
+      "include-v-in-tag": false,
+      "package-name": "e2fsprogs",
+      "release-type": "simple",
+      "tag-separator": "-"
+    },
     "images/github-runner-ci": {
       "include-v-in-tag": false,
       "package-name": "github-runner-ci",

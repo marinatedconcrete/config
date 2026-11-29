@@ -11,6 +11,7 @@ export function classifyReleasePath(path) {
   const kind = project.startsWith("kustomize-")
     ? "component"
     : [
+          "e2fsprogs",
           "kairos-fedora",
           "buildah-action-runner",
           "github-runner-ci",

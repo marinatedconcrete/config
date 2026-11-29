@@ -87,6 +87,12 @@
       "matchPackageNames": ["marinatedconcrete/config"]
     },
     {
+      "groupName": "marinatedconcrete e2fsprogs Image",
+      "groupSlug": "marinatedconcrete-e2fsprogs",
+      "matchCurrentValue": "e2fsprogs-**",
+      "matchPackageNames": ["marinatedconcrete/config"]
+    },
+    {
       "groupName": "marinatedconcrete Kairos Fedora Image",
       "groupSlug": "marinatedconcrete-kairos-fedora",
       "matchCurrentValue": "kairos-fedora-**",
