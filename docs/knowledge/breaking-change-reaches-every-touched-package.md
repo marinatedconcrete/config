@@ -21,7 +21,9 @@ Release Please proposed a major release for each of the six components, for exam
 `exclude-paths` in `release-please-config.json` does not prevent this.
 It matches directories only, with the prefix `<path>/`, so it cannot match one file.
 It skips a commit only when each file that the commit changes in the package is in an excluded directory.
-To exclude a component `README.md`, you would exclude all documentation commits of that component.
+A component `README.md` is at the top of the component directory.
+To exclude it, you must exclude that directory, which is the whole package.
+Then Release Please skips every commit to the component, also each code fix.
 
 ## Prevent it
 
