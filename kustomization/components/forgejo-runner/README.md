@@ -35,3 +35,15 @@ components:
 
 The worker parts read the site `ConfigMap`.
 See the [base](base/README.md) for its format.
+
+## Upgrade
+
+Sync the runner namespaces, which hold the connection managers, before or with the operator.
+The new operator does not make the job executor `Pod` again, and an old connection manager needs it.
+
+A connection manager of v0.8.0 removes the job executor `Pod` of each `Worker` that it serves.
+A connection manager of v0.7.0 still needs that `Pod`.
+Thus managers of the two versions must never serve the same `Worker`, also for a short time during the rollout.
+A sync of the namespace does not make that true, because the managers do not restart at the same time.
+If two `Connection` objects share a `Worker`, give each `Connection` its own `Worker` before the upgrade.
+See the [migration notes of the operator](https://code.tswn.us/marinatedconcrete/forgejo-runner-operator/pulls/299).

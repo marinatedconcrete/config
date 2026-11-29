@@ -27,7 +27,7 @@
         fail_msg: "The operator release pins differ: {{ release_pins | to_json }}"
         quiet: true
         that:
-          - release_pins | length == 7
+          - release_pins | length == 4
           - release_pins | unique | length == 1
       vars:
         kustomizations: >-

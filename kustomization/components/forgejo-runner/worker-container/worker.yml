@@ -13,8 +13,6 @@ spec:
     - end: 65535
       start: 1
   fetchTimeout: 30s
-  jobExecutor:
-    image: job-executor:latest
   jobTimeout: 1h
   maxCapacity: 2
   minCapacity: 0

@@ -84,7 +84,6 @@
       "matchPackageNames": [
         "marinatedconcrete/forgejo-runner-operator",
         "code.tswn.us/marinatedconcrete/forgejo-runner-operator/connection-manager",
-        "code.tswn.us/marinatedconcrete/forgejo-runner-operator/job-executor",
         "code.tswn.us/marinatedconcrete/forgejo-runner-operator/operator"
       ]
     },
