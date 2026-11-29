@@ -506,11 +506,14 @@ test("wrapper: a root path with a space and a quote still matches", () => {
 
 const asRoot = process.getuid?.() === 0;
 
+// The stub has no bash, so it starts through /usr/bin/env bash. A stub
+// directory therefore needs bash on PATH after it, which a whole process
+// environment supplies. A PATH of only the stub directory does not.
 function stubKcov(dir, coveredFile) {
   const kcov = path.join(dir, "kcov");
   writeFileSync(
     kcov,
-    `#!${REAL_BASH}
+    `#!/usr/bin/env bash
 if [[ $1 == --merge ]]; then
   mkdir -p "$2/kcov-merged"
   touch "$2/kcov-merged/index.html"
@@ -523,6 +526,12 @@ exec ${REAL_BASH} "$@"
 `,
   );
   chmodSync(kcov, 0o755);
+}
+
+// The PATH of the missing-kcov case holds no kcov. A stub directory holds a
+// kcov file, so it cannot stand in for a machine without kcov.
+function checkNoKcov(dir) {
+  assert.equal(findOnPath("kcov", dir), null);
 }
 
 function withSentinels(parent) {
@@ -710,8 +719,11 @@ test("prepareKcov returns an error and makes no directory when kcov, bash, or a 
   const dir = tempDir("prepare-miss-");
   try {
     const parent = path.join(dir, "keep");
+    const empty = path.join(dir, "empty");
+    mkdirSync(empty);
+    checkNoKcov(empty);
     const noKcov = prepareKcov(dir, { minFoundLines: { "s.sh": 1 } }, parent, {
-      pathEnv: "/usr/bin",
+      pathEnv: empty,
       uid: 1000,
     });
     assert.match(noKcov.error, /kcov is not on PATH/);
@@ -971,12 +983,15 @@ test("main returns 2 and prints the usage when an option has no value", () => {
 test("main returns 1 without a badge when kcov is not on PATH", () => {
   const { dir, root } = makeRepo(goodThresholds());
   const badges = path.join(dir, "badges");
+  const empty = path.join(dir, "empty");
+  mkdirSync(empty);
+  checkNoKcov(empty);
   try {
     const code = asStandaloneGate(() =>
       main({
         root,
         argv: ["node", "gate.mjs", "--badge-dir", badges],
-        pathEnv: "/usr/bin",
+        pathEnv: empty,
         uid: 1000,
       }),
     );
@@ -994,11 +1009,15 @@ test("main returns 1 when a Node test fails", () => {
       path.join(root, "node/broken.test.mjs"),
       'import test from "node:test";\ntest("broken", () => {\n  throw new Error("red");\n});\n',
     );
+    // A working kcov, so the Node failure is the only failure.
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
     const code = asStandaloneGate(() =>
       main({
         root,
         argv: ["node", "gate.mjs", "--badge-dir", path.join(dir, "badges")],
-        pathEnv: "/usr/bin",
+        pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
         uid: 1000,
       }),
     );
