@@ -402,6 +402,29 @@ test("addCounts adds the found and hit counts of each part", () => {
 
 const REAL_BASH = existsSync("/usr/bin/bash") ? "/usr/bin/bash" : "/bin/bash";
 
+// A directory that holds bash and no kcov. The CI job installs kcov in
+// /usr/bin, so a fixed path cannot stand for a missing kcov.
+function bashOnlyPath(dir) {
+  const bin = path.join(dir, "bash-only");
+  mkdirSync(bin, { recursive: true });
+  symlinkSync(REAL_BASH, path.join(bin, "bash"));
+  return bin;
+}
+
+// A kcov stub that runs the measured script in bash. The Node test failure
+// case needs this stub. Otherwise a missing kcov also makes the test pass.
+function stubKcovScript(dir) {
+  const kcov = path.join(dir, "kcov");
+  writeFileSync(
+    kcov,
+    `#!${REAL_BASH}
+shift 3
+exec ${REAL_BASH} "$@"
+`,
+  );
+  chmodSync(kcov, 0o755);
+}
+
 function runWrapper({ rootName = "repo", args, env = {} }) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "kcov-wrapper-"));
   const root = path.join(dir, rootName);
@@ -711,7 +734,7 @@ test("prepareKcov returns an error and makes no directory when kcov, bash, or a 
   try {
     const parent = path.join(dir, "keep");
     const noKcov = prepareKcov(dir, { minFoundLines: { "s.sh": 1 } }, parent, {
-      pathEnv: "/usr/bin",
+      pathEnv: bashOnlyPath(dir),
       uid: 1000,
     });
     assert.match(noKcov.error, /kcov is not on PATH/);
@@ -976,7 +999,7 @@ test("main returns 1 without a badge when kcov is not on PATH", () => {
       main({
         root,
         argv: ["node", "gate.mjs", "--badge-dir", badges],
-        pathEnv: "/usr/bin",
+        pathEnv: bashOnlyPath(dir),
         uid: 1000,
       }),
     );
@@ -994,11 +1017,14 @@ test("main returns 1 when a Node test fails", () => {
       path.join(root, "node/broken.test.mjs"),
       'import test from "node:test";\ntest("broken", () => {\n  throw new Error("red");\n});\n',
     );
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcovScript(stub);
     const code = asStandaloneGate(() =>
       main({
         root,
         argv: ["node", "gate.mjs", "--badge-dir", path.join(dir, "badges")],
-        pathEnv: "/usr/bin",
+        pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
         uid: 1000,
       }),
     );
