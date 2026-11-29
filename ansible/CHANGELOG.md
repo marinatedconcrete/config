@@ -1,5 +1,29 @@
 # Changelog
 
+## [3.0.0](https://github.com/marinatedconcrete/config/compare/ansible-collection@v2.0.0...ansible-collection@v3.0.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ansible:** the `minikube_test` role reads `<test_dir>/metadata.yml`, and the file is required. The variables `minikube_test__enable_local_path_storage`, `minikube_test__enable_user_namespaces`, `minikube_test__minikube_nodes`, and `minikube_test__server_side_apply` are gone; set them under the `test` key of the file. The role names the Minikube profile after the test directory and ignores `kubernetes_core_k8s__context`; use `minikube_test__context` and `minikube_test__namespace`. The collection needs the `ansible.utils` collection and the `jsonschema` Python package.
+
+### Features
+
+* **ansible:** read the test settings from metadata.yml in the test directory ([#1216](https://github.com/marinatedconcrete/config/issues/1216)) ([5a218e7](https://github.com/marinatedconcrete/config/commit/5a218e767cf988263f2d49ca1754606120faf69e))
+* prepare the checks for components that hold a Forgejo runner Worker ([#1209](https://github.com/marinatedconcrete/config/issues/1209)) ([90b141c](https://github.com/marinatedconcrete/config/commit/90b141c542add9fac0113b1c4f3da668d954df3f))
+
+
+### Bug Fixes
+
+* **ansible:** correct collection metadata, packaging, and minikube nodes ([#1122](https://github.com/marinatedconcrete/config/issues/1122)) ([73f346b](https://github.com/marinatedconcrete/config/commit/73f346b07c17821269601dde9cf6755d12e5bb20))
+* **ansible:** stop and delete the profile that minikube_test starts ([#1137](https://github.com/marinatedconcrete/config/issues/1137)) ([902fd4d](https://github.com/marinatedconcrete/config/commit/902fd4df6e2f8eae15bf36faed99c2ca625abf04))
+
+
+### Other Changes
+
+* **package:** update dependency ansible-lint to v26.11.1 ([bbe3555](https://github.com/marinatedconcrete/config/commit/bbe3555550fa466b6ae19bcac48b2bc607ef9716))
+* **prettier:** format nested files with Prettier ([#1108](https://github.com/marinatedconcrete/config/issues/1108)) ([c6b6286](https://github.com/marinatedconcrete/config/commit/c6b6286db17cf2ab50a72158933351b8859fc4d9)), closes [#1086](https://github.com/marinatedconcrete/config/issues/1086)
+
 ## [2.0.0](https://github.com/marinatedconcrete/config/compare/ansible-collection@v1.6.1...ansible-collection@v2.0.0) (2026-11-22)
 
 
