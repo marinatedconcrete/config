@@ -35,3 +35,8 @@ components:
 
 The worker parts read the site `ConfigMap`.
 See the [base](base/README.md) for its format.
+
+## Upgrade
+
+Sync the runner namespaces, which hold the connection managers, before or with the operator.
+The new operator does not make the job executor `Pod` again, and an old connection manager needs it.

@@ -14,8 +14,6 @@ spec:
       start: 0
   allowPrivilegedJobContainers: true
   fetchTimeout: 30s
-  jobExecutor:
-    image: job-executor:latest
   jobTimeout: 45m
   maxCapacity: 2
   minCapacity: 0
