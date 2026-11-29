@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.10.0](https://github.com/marinatedconcrete/config/compare/renovate-config-2.9.0...renovate-config-2.10.0) (2026-11-29)
+
+
+### Features
+
+* **docker-hub-proxy:** add a Docker Hub pull-through cache ([#1212](https://github.com/marinatedconcrete/config/issues/1212)) ([ddee9f9](https://github.com/marinatedconcrete/config/commit/ddee9f922d5c5106ff67f1199994c33f4ef4f651))
+* **forgejo-runner:** add the Forgejo runner components ([#1210](https://github.com/marinatedconcrete/config/issues/1210)) ([2b3829b](https://github.com/marinatedconcrete/config/commit/2b3829bbc46ca722240a5a13911e927c43cd6418))
+* **renovate:** pin GitHub Actions to full versions ([#1148](https://github.com/marinatedconcrete/config/issues/1148)) ([3f5bb1e](https://github.com/marinatedconcrete/config/commit/3f5bb1e5259f34a54d9dd610757c94d45e1dbc43))
+
+
+### Bug Fixes
+
+* **renovate:** group Pod Security component releases in the shared preset ([0763525](https://github.com/marinatedconcrete/config/commit/076352595318a9b0178b74610cc43f0e7a7b84ea))
+
 ## [2.9.0](https://github.com/marinatedconcrete/config/compare/renovate-config-2.8.0...renovate-config-2.9.0) (2026-11-08)
 
 
