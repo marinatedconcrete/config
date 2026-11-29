@@ -143,6 +143,15 @@ jobs:
       version: ${{ fromJson(inputs.candidate).version }}
     secrets: inherit
 
+  e2fsprogs:
+    needs: recover
+    if: needs.recover.outputs.recovered == 'false' && fromJson(inputs.candidate).project == 'e2fsprogs'
+    uses: ./.github/workflows/image-e2fsprogs.yml
+    with:
+      sha: ${{ fromJson(inputs.candidate).sha }}
+      version: ${{ fromJson(inputs.candidate).version }}
+    secrets: inherit
+
   vscode-ssh-server:
     needs: recover
     if: needs.recover.outputs.recovered == 'false' && fromJson(inputs.candidate).project == 'vscode-ssh-server'
@@ -162,12 +171,14 @@ jobs:
         buildah-action-runner,
         github-runner-ci,
         vscode-ssh-server,
+        e2fsprogs,
       ]
     if: >-
       always() && !cancelled() && needs.recover.outputs.recovered == 'false' &&
       (needs.component.result == 'success' || needs.source.result == 'success' ||
       needs.kairos-fedora.result == 'success' || needs.buildah-action-runner.result == 'success' ||
-      needs.github-runner-ci.result == 'success' || needs.vscode-ssh-server.result == 'success') &&
+      needs.github-runner-ci.result == 'success' || needs.vscode-ssh-server.result == 'success' ||
+      needs.e2fsprogs.result == 'success') &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     steps:
@@ -204,6 +215,6 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           CANDIDATE: ${{ inputs.candidate }}
-          IMAGE_DIGEST: ${{ needs.kairos-fedora.outputs.digest || needs.buildah-action-runner.outputs.digest || needs.github-runner-ci.outputs.digest || needs.vscode-ssh-server.outputs.digest }}
+          IMAGE_DIGEST: ${{ needs.kairos-fedora.outputs.digest || needs.buildah-action-runner.outputs.digest || needs.github-runner-ci.outputs.digest || needs.vscode-ssh-server.outputs.digest || needs.e2fsprogs.outputs.digest }}
           IMAGE_NOTES: ${{ (needs.kairos-fedora.outputs.release-notes-artifact || needs.github-runner-ci.outputs.release-notes-artifact) != '' }}
         run: node .github/release/publish-cli.mjs

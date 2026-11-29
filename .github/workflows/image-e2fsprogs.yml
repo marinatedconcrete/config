@@ -1,0 +1,111 @@
+---
+name: Build e2fsprogs Image
+
+on: # yamllint disable-line rule:truthy
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/image-e2fsprogs.yml
+      - images/e2fsprogs/**
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/image-e2fsprogs.yml
+      - images/e2fsprogs/**
+  workflow_call:
+    inputs:
+      sha:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+    outputs:
+      digest:
+        value: ${{ jobs.publish-candidate.outputs.digest }}
+
+jobs:
+  build-container:
+    if: inputs.sha == ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compute Version Tag
+        env:
+          BRANCH: ${{ github.event_name != 'pull_request' && format('{0}.{1}.{2}', github.run_id, github.run_number, github.run_attempt) || format('{0}-pr', github.event.number) }}
+        id: version_tag
+        run: echo "tag=$BRANCH" >> "$GITHUB_OUTPUT"
+      - name: Generate Metadata
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        id: metadata
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/e2fsprogs
+      - name: Build Image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          build-args: |
+            VERSION=${{ steps.version_tag.outputs.tag }}
+          context: images/e2fsprogs
+          file: images/e2fsprogs/Containerfile
+          labels: |
+            ${{ steps.metadata.outputs.labels }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.metadata.outputs.version }}
+          load: true
+          push: false
+          tags: ghcr.io/${{ github.repository_owner }}/e2fsprogs:${{ steps.version_tag.outputs.tag }}
+      - name: Smoke Test Image
+        run: images/e2fsprogs/smoke-test.sh ghcr.io/${{ github.repository_owner }}/e2fsprogs:${{ steps.version_tag.outputs.tag }}
+
+  publish-candidate:
+    if: inputs.sha != ''
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Compute Version Tag
+        env:
+          BRANCH: ${{ format('candidate-{0}-{1}-{2}', inputs.sha, github.run_id, github.run_attempt) }}
+        id: version_tag
+        run: echo "tag=$BRANCH" >> "$GITHUB_OUTPUT"
+      - name: Generate Metadata
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        id: metadata
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/e2fsprogs
+      - name: Build Image
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          build-args: |
+            VERSION=${{ inputs.version }}
+          context: images/e2fsprogs
+          file: images/e2fsprogs/Containerfile
+          labels: |
+            ${{ steps.metadata.outputs.labels }}
+            org.opencontainers.image.revision=${{ inputs.sha }}
+            org.opencontainers.image.version=${{ inputs.version }}
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/e2fsprogs:${{ steps.version_tag.outputs.tag }}
+      - name: Smoke Test Image
+        run: images/e2fsprogs/smoke-test.sh ghcr.io/${{ github.repository_owner }}/e2fsprogs@${{ steps.build.outputs.digest }}

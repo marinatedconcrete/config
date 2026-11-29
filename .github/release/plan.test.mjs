@@ -111,6 +111,7 @@ test("an older PR keeps its version when newer releases exist", async () => {
 });
 
 for (const [project, version, prerelease] of [
+  ["e2fsprogs", "0.1.0", false],
   ["kairos-fedora", "0.10.0", false],
   ["vscode-ssh-server", "0.1.6", true],
 ]) {
