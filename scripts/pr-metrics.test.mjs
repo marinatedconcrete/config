@@ -282,14 +282,15 @@ test("the script writes the summary file and exits 0", () => {
     const stub = path.join(dir, "stub");
     mkdirSync(stub, { recursive: true });
     const gh = path.join(stub, "gh");
-    writeFileSync(
-      gh,
-      `#!/bin/bash\ncat ${JSON.stringify(path.join(dir, "prs.json"))}\n`,
-    );
+    // The stub reads the fixture path from PR_METRICS_FIXTURE, so no path
+    // goes into the Bash source. A path inside double quotes would still
+    // expand "$" and other characters.
+    writeFileSync(gh, `#!/bin/bash\ncat -- "$PR_METRICS_FIXTURE"\n`);
     // execFile runs the stub only when the file is executable.
     chmodSync(gh, 0o755);
+    const fixture = path.join(dir, "prs.json");
     writeFileSync(
-      path.join(dir, "prs.json"),
+      fixture,
       JSON.stringify([pr("MERGED", "2026-06-01T00:00:00Z", HIVE_PR_LABELS[0])]),
     );
     const summary = path.join(dir, "summary.md");
@@ -298,7 +299,11 @@ test("the script writes the summary file and exits 0", () => {
       [modulePath, "--window-days", "7", "--summary-file", summary],
       {
         encoding: "utf8",
-        env: { ...process.env, PATH: `${stub}:${process.env.PATH}` },
+        env: {
+          ...process.env,
+          PATH: `${stub}:${process.env.PATH}`,
+          PR_METRICS_FIXTURE: fixture,
+        },
       },
     );
     assert.equal(result.status, 0, result.stderr);
