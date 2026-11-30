@@ -121,8 +121,9 @@ export function configProblems({ config, manifest, schema, exists }) {
     ["release-please-config.json", paths],
     [".release-please-manifest.json", Object.keys(manifest)],
   ]) {
-    const sorted = [...keys].sort();
-    const index = keys.findIndex((key, position) => key !== sorted[position]);
+    const index = keys.findIndex(
+      (key, position) => position && keys[position - 1] > key,
+    );
     if (index !== -1)
       problems.push(
         `${file}: ${keys[index]} is out of order; sort the package paths (rule: order)`,
@@ -165,7 +166,7 @@ test("a package out of order is reported", () => {
   const { ansible, ...rest } = input.config.packages;
   input.config.packages = { ...rest, ansible };
   assert.deepEqual(configProblems(input), [
-    "release-please-config.json: images/buildah-action-runner is out of order; sort the package paths (rule: order)",
+    "release-please-config.json: ansible is out of order; sort the package paths (rule: order)",
   ]);
 });
 
@@ -174,7 +175,21 @@ test("a manifest entry out of order is reported", () => {
   const { ansible, ...rest } = input.manifest;
   input.manifest = { ...rest, ansible };
   assert.deepEqual(configProblems(input), [
-    ".release-please-manifest.json: images/buildah-action-runner is out of order; sort the package paths (rule: order)",
+    ".release-please-manifest.json: ansible is out of order; sort the package paths (rule: order)",
+  ]);
+});
+
+test("an entry that is out of order in the middle of the list is the reported path", () => {
+  const input = real();
+  const keys = Object.keys(input.config.packages);
+  const moved = keys[keys.length - 2];
+  input.config.packages = Object.fromEntries([
+    ...Object.entries(input.config.packages).slice(0, keys.length - 2),
+    [keys[keys.length - 1], input.config.packages[keys[keys.length - 1]]],
+    [moved, input.config.packages[moved]],
+  ]);
+  assert.deepEqual(configProblems(input), [
+    `release-please-config.json: ${moved} is out of order; sort the package paths (rule: order)`,
   ]);
 });
 
