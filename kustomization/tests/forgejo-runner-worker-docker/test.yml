@@ -16,7 +16,22 @@
           - "pod_spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms == [{'matchExpressions': [{'key': 'node-role.kubernetes.io/control-plane', 'operator': 'DoesNotExist'}]}]"
           - (pod_spec.volumes | selectattr('name', 'equalto', 'scratch') | first).ephemeral.volumeClaimTemplate.spec.storageClassName == 'standard'
           - pod_spec.runtimeClassName == 'kata-qemu-runtime-rs'
+          - pod_spec.initContainers | map(attribute='name') | list == ['format-scratch']
+          - format_scratch.image is match('^ghcr\\.io/marinatedconcrete/e2fsprogs:[0-9.]+@sha256:[0-9a-f]{64}$')
+          - format_scratch.volumeMounts | selectattr('name', 'equalto', 'scratch') | map(attribute='mountPath') | list == ['/mnt/scratch']
+          - format_scratch.command | join(' ') is search('mkfs\\.ext4 .*\\^has_journal .*/mnt/scratch/dind-disk\\.img')
+          - format_scratch.securityContext.allowPrivilegeEscalation == false
+          - format_scratch.securityContext.capabilities.drop == ['ALL']
+          - format_scratch.securityContext.runAsNonRoot == true
+          - format_scratch.securityContext.runAsUser != 0
+          - format_scratch.securityContext.seccompProfile.type == 'RuntimeDefault'
+          - format_scratch.securityContext.privileged is not defined or format_scratch.securityContext.privileged == false
+          - pod_spec.securityContext.fsGroup == format_scratch.securityContext.runAsGroup
+          - entrypoint is not search('mkfs')
+          - entrypoint is search('mount -o loop,noatime ')
       vars:
+        entrypoint: "{{ (resources | selectattr('kind', 'equalto', 'ConfigMap') | selectattr('metadata.name', 'match', '^docker-entrypoint-configmap-') | first).data['entrypoint.sh'] }}"
+        format_scratch: "{{ pod_spec.initContainers | first }}"
         pod_spec: "{{ (resources | selectattr('kind', 'equalto', 'Worker') | selectattr('metadata.name', 'equalto', 'docker') | first).spec.podTemplate.spec }}"
         rendered: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir) }}"
         resources: "{{ rendered | from_yaml_all }}"
