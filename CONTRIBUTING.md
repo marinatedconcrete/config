@@ -8,9 +8,14 @@ See the [README](README.md) for the list of parts.
 
 You need a Docker engine (Docker Engine or Docker Desktop) and one client: the VS Code Dev Containers extension, or the dev container CLI. The devcontainer runs Docker-in-Docker with `privileged: true`, so a Docker engine is mandatory.
 
-For the VS Code path, install the Dev Containers extension (`ms-vscode-remote.remote-containers`) and run `Dev Containers: Reopen in Container` from the command palette. The extension talks to Docker through the local Docker engine.
+For the VS Code path, install the Dev Containers extension (`ms-vscode-remote.remote-containers`).
+Run `Dev Containers: Reopen in Container` from the command palette.
+The extension talks to Docker through the local Docker engine.
 
-For the terminal path, the host needs Node.js 20 or newer, because the CLI requires it (`npm view @devcontainers/cli engines` gives `node: >=20.0.0`). The repository's `post-create-command.sh` runs `npm` inside the container, not on the host, so the host Node version does not need to match the container's Node 26. Install the CLI with `npm install -g @devcontainers/cli`. Run `devcontainer up --workspace-folder .` from the repository root. Run a recipe with `devcontainer exec --workspace-folder . just check-format`.
+Install Node.js 20 or newer and npm on the host. The CLI requires Node.js 20 or newer (`npm view @devcontainers/cli engines` gives `node: >=20.0.0`).
+Install the CLI with `npm install -g @devcontainers/cli`.
+Run `devcontainer up --workspace-folder .` from the repository root.
+Run a recipe with `devcontainer exec --workspace-folder . just check-format`.
 
 The host does not need pnpm, `just`, Minikube, kcov, or `ansible-lint`. The container supplies them. Run `just lint` or `just test` only after the container starts, because the container supplies the tools.
 
