@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -45,6 +46,7 @@ case "$1 $2" in
     ;;
 "release download")
     tag="$3"
+    printf '%s\n' "$tag" >> "$STUB_DIR/download-calls"
     dir=""
     pattern=""
     shift 3
@@ -218,6 +220,12 @@ test("the first release gives an empty tag and downloads nothing", () => {
     ]);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout.trim(), "");
+    const downloadCalls = existsSync(join(env.dir, "download-calls"))
+      ? readFileSync(join(env.dir, "download-calls"), "utf8")
+          .split("\n")
+          .filter(Boolean)
+      : [];
+    assert.deepEqual(downloadCalls, []);
   } finally {
     rmSync(env.dir, { recursive: true, force: true });
   }
