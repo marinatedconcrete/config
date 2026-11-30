@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.0.0...kustomize-forgejo-runner@v1.0.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **forgejo-runner:** format the docker scratch file in an init container ([#1234](https://github.com/marinatedconcrete/config/issues/1234)) ([6b06e90](https://github.com/marinatedconcrete/config/commit/6b06e9057a0e2dfdda15f9456a5ee6dc8f0b56a3))
+
 ## 1.0.0 (2026-11-29)
 
 
