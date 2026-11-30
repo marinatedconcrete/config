@@ -88,7 +88,6 @@ jobs:
           - forgejo-runner-worker-docker
           - kube-vip
           - kube-vip-wireguard
-          - authelia
           - mosquitto
           - paperless
           - pod-security-audit-warn-baseline
