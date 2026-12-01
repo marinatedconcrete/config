@@ -1,5 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   UnknownStageError,
   baseImage,
@@ -484,4 +489,74 @@ FROM fedora:45 AS fine
 `;
   assert.deepEqual(containerfileImages(text, "fine"), [row("fedora", "45")]);
   assert.throws(() => containerfileImages(text, "broken"));
+});
+
+const CLI = fileURLToPath(new URL("image-references.mjs", import.meta.url));
+
+function cli(args) {
+  return spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8" });
+}
+
+function fixture(t, name, text) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "image-references-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, name);
+  writeFileSync(file, text);
+  return file;
+}
+
+test("the command line prints a row for each image and exits 0", (t) => {
+  const file = fixture(
+    t,
+    "Containerfile",
+    "FROM ghcr.io/team/tool:1.2.3 AS tool\nFROM fedora:44\nCOPY --from=tool /a /b\n",
+  );
+  const result = cli([file]);
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, "fedora\t44\nghcr.io/team/tool\t1.2.3\n");
+  assert.equal(result.stderr, "");
+});
+
+test("the command line reads the target stage from the second argument", (t) => {
+  const file = fixture(
+    t,
+    "Containerfile",
+    "FROM fedora:44 AS first\nFROM ghcr.io/team/tool:1.2.3 AS second\n",
+  );
+  const all = cli([file]);
+  const first = cli([file, "first"]);
+  assert.equal(all.stdout, "ghcr.io/team/tool\t1.2.3\n");
+  assert.equal(first.status, 0);
+  assert.equal(first.stdout, "fedora\t44\n");
+});
+
+test("the command line reports an unknown stage and exits 1", (t) => {
+  const file = fixture(t, "Containerfile", "FROM fedora:44 AS first\n");
+  const result = cli([file, "nope"]);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr, /ERROR: .*: no stage named nope/);
+});
+
+test("the command line reports an unresolved ARG with its line and exits 1", (t) => {
+  const file = fixture(
+    t,
+    "Containerfile",
+    "ARG TAG\nFROM ghcr.io/team/tool:${TAG} AS tool\nFROM fedora:44\nCOPY --from=tool /a /b\n",
+  );
+  const result = cli([file]);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.match(
+    result.stderr,
+    /ERROR: line 2 of .*: the reference ghcr\.io\/team\/tool:\$\{TAG\} has an unresolved ARG/,
+  );
+});
+
+test("the command line stops with the Node.js error and no ERROR line", (t) => {
+  const file = fixture(t, "Containerfile", "FROM fedora:44\n");
+  const result = cli([path.dirname(file)]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /EISDIR/);
+  assert.doesNotMatch(result.stderr, /^ERROR:/m);
 });
