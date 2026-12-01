@@ -112,7 +112,7 @@ export function parseMatrixEntries(workflowText) {
   return entries;
 }
 
-function listComponents(root) {
+export function listComponents(root) {
   const base = path.join(root, COMPONENTS_DIR);
   return readdirSync(base, { recursive: true })
     .map(String)
@@ -121,7 +121,7 @@ function listComponents(root) {
     .sort();
 }
 
-function listTestDirs(root) {
+export function listTestDirs(root) {
   const base = path.join(root, TESTS_DIR);
   return readdirSync(base, { withFileTypes: true })
     .filter(
@@ -275,7 +275,7 @@ export function badgeFiles({ node, shell }) {
   };
 }
 
-function nodeCoverageArgs(suite, lcovFile) {
+export function nodeCoverageArgs(suite, lcovFile) {
   return [
     "--test",
     "--experimental-test-coverage",
@@ -297,7 +297,7 @@ function nodeCoverageArgs(suite, lcovFile) {
   ];
 }
 
-function findOnPath(name, pathEnv) {
+export function findOnPath(name, pathEnv) {
   for (const dir of pathEnv.split(path.delimiter)) {
     if (!dir) continue;
     const candidate = path.join(dir, name);
@@ -309,9 +309,15 @@ function findOnPath(name, pathEnv) {
   return null;
 }
 
-export function prepareKcov(root, shell, parentDir) {
-  const kcov = findOnPath("kcov", process.env.PATH ?? "");
-  const bash = findOnPath("bash", process.env.PATH ?? "");
+// The options give a test its own PATH and user ID.
+export function prepareKcov(
+  root,
+  shell,
+  parentDir,
+  { pathEnv = process.env.PATH ?? "", uid = process.getuid?.() } = {},
+) {
+  const kcov = findOnPath("kcov", pathEnv);
+  const bash = findOnPath("bash", pathEnv);
   if (!kcov) {
     return {
       error:
@@ -319,7 +325,7 @@ export function prepareKcov(root, shell, parentDir) {
     };
   }
   if (!bash) return { error: "bash is not on PATH." };
-  if (process.getuid?.() === 0) {
+  if (uid === 0) {
     return {
       error:
         "kcov cannot trace bash as root. Run the gate as a user that is not root.",
@@ -355,7 +361,7 @@ export function prepareKcov(root, shell, parentDir) {
   };
 }
 
-function runShellTests(root, tests, env) {
+export function runShellTests(root, tests, env) {
   return tests.flatMap((test) => {
     console.log(`\n== Shell test: ${test}`);
     const result = spawnSync("bash", [path.join(root, test)], {
@@ -369,7 +375,7 @@ function runShellTests(root, tests, env) {
   });
 }
 
-function mergeKcov({ kcov, kcovDir, runsDir }, root) {
+export function mergeKcov({ kcov, kcovDir, runsDir }, root) {
   const runs = readdirSync(runsDir).map((name) => path.join(runsDir, name));
   if (runs.length === 0) {
     throw new Error(
@@ -391,7 +397,7 @@ function mergeKcov({ kcov, kcovDir, runsDir }, root) {
   );
 }
 
-function runNodeSuite(root, suite, lcovFile, env) {
+export function runNodeSuite(root, suite, lcovFile, env) {
   console.log(`\n== Node coverage: ${suite.name} (${suite.directory})`);
   const result = spawnSync(
     process.execPath,
@@ -415,22 +421,36 @@ const USAGE = `Usage: node scripts/coverage-gate.mjs [--badge-dir DIR] [--kcov-d
   --badge-dir DIR  Write the badge files in DIR when every check passes.
   --kcov-dir DIR   Keep the kcov output and the HTML report in a new directory in DIR.`;
 
-function optionValue(name) {
-  const index = process.argv.indexOf(name);
+export class UsageError extends Error {}
+
+export function optionValue(name, argv = process.argv) {
+  const index = argv.indexOf(name);
   if (index === -1) return null;
-  const value = process.argv[index + 1];
-  if (!value) {
-    console.error(USAGE);
-    process.exit(2);
-  }
+  const value = argv[index + 1];
+  if (!value) throw new UsageError(USAGE);
   return value;
 }
 
-function main() {
-  const badgeDir = optionValue("--badge-dir");
-  const keepDir = optionValue("--kcov-dir");
+// Run the gate. Return the exit code. The options let a test use a temporary
+// repository root and its own PATH and user ID.
+export function main({
+  root = repoRoot,
+  argv = process.argv,
+  pathEnv = process.env.PATH ?? "",
+  uid = process.getuid?.(),
+} = {}) {
+  let badgeDir;
+  let keepDir;
+  try {
+    badgeDir = optionValue("--badge-dir", argv);
+    keepDir = optionValue("--kcov-dir", argv);
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    console.error(error.message);
+    return 2;
+  }
   const thresholds = JSON.parse(
-    readFileSync(path.join(repoRoot, ".coverage-thresholds.json"), "utf8"),
+    readFileSync(path.join(root, ".coverage-thresholds.json"), "utf8"),
   );
   const lcovDir = badgeDir
     ? mkdtempSync(path.join(os.tmpdir(), "lcov-"))
@@ -440,9 +460,10 @@ function main() {
   let shellFiles = [];
 
   const kcov = prepareKcov(
-    repoRoot,
+    root,
     thresholds.shell,
     keepDir ? path.resolve(keepDir) : os.tmpdir(),
+    { pathEnv, uid },
   );
   if (kcov.error) errors.push(kcov.error);
   errors.push(
@@ -451,15 +472,15 @@ function main() {
         ? path.join(lcovDir, `${index}.info`)
         : undefined;
       if (lcovFile) lcovFiles.push(lcovFile);
-      return runNodeSuite(repoRoot, suite, lcovFile, kcov.env);
+      return runNodeSuite(root, suite, lcovFile, kcov.env);
     }),
   );
 
   if (!kcov.error) {
-    errors.push(...runShellTests(repoRoot, thresholds.shell.tests, kcov.env));
+    errors.push(...runShellTests(root, thresholds.shell.tests, kcov.env));
     console.log("\n== Shell coverage");
     try {
-      shellFiles = mergeKcov(kcov, repoRoot);
+      shellFiles = mergeKcov(kcov, root);
       const shell = { files: shellFiles, ...thresholds.shell };
       console.log(formatShellReport(shell));
       errors.push(...checkShellCoverage(shell));
@@ -480,10 +501,10 @@ function main() {
   try {
     errors.push(
       ...checkComponents({
-        components: listComponents(repoRoot),
-        testDirs: listTestDirs(repoRoot),
+        components: listComponents(root),
+        testDirs: listTestDirs(root),
         matrixEntries: parseMatrixEntries(
-          readFileSync(path.join(repoRoot, CI_WORKFLOW), "utf8"),
+          readFileSync(path.join(root, CI_WORKFLOW), "utf8"),
         ),
         allowlist: thresholds.components.allowlist.map((entry) => entry.name),
       }),
@@ -496,7 +517,7 @@ function main() {
     console.error("\nCoverage gate failed:");
     for (const error of errors) console.error(`- ${error}`);
     if (lcovDir) rmSync(lcovDir, { recursive: true });
-    process.exit(1);
+    return 1;
   }
   if (badgeDir) {
     const badges = badgeFiles({
@@ -512,6 +533,10 @@ function main() {
     rmSync(lcovDir, { recursive: true });
   }
   console.log("\nCoverage gate passed.");
+  return 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+// Set the exit code and let the process exit, so the output is flushed.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  process.exitCode = main();
+}
