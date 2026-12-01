@@ -14,6 +14,14 @@ AUTHORIZED_KEYS_PATH=/home/dev/.ssh/authorized_keys
 if [ ! -f $AUTHORIZED_KEYS_PATH ]; then
     echo "No authorized keys found. Grabbing new keys from $AUTHORIZED_KEYS_URL"
     curl --location --fail "$AUTHORIZED_KEYS_URL" -o $AUTHORIZED_KEYS_PATH
+    if [ -n "${AUTHORIZED_KEYS_SHA256:-}" ]; then
+        computed="$(sha256sum $AUTHORIZED_KEYS_PATH | cut -d ' ' -f 1)"
+        if [ "$computed" != "$AUTHORIZED_KEYS_SHA256" ]; then
+            echo "Authorized keys hash mismatch: expected $AUTHORIZED_KEYS_SHA256, got $computed" >&2
+            rm -f $AUTHORIZED_KEYS_PATH
+            exit 1
+        fi
+    fi
     chmod 600 $AUTHORIZED_KEYS_PATH
 else
     echo "Authorized keys already present. Skipping download."
