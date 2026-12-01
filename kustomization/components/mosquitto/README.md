@@ -48,7 +48,8 @@ resources:
 
 This secret contains the login credentials for the `password.conf` file in the container.
 Each key is a username, and its value is a password.
-The setup script hashes each password and adds the result to `password.conf`.
+The setup script hashes each password and writes them to `password.conf`.
+It rebuilds that file on each start, so a user that is removed from the secret does not remain in the file.
 
 ```yaml
 apiVersion: v1

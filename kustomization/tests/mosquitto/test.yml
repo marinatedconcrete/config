@@ -31,3 +31,91 @@
         that:
           - endpoints.resources | length | bool # Check that an endpoint exists.
           - (endpoints.resources | first).subsets | length | bool
+    - name: Get the pod of the deployment
+      kubernetes.core.k8s_info:
+        api_version: v1
+        context: "{{ minikube_test__context }}"
+        kind: Pod
+        label_selectors:
+          - app.kubernetes.io/name=mosquitto
+        namespace: "{{ minikube_test__namespace }}"
+      register: mosquitto_pod
+    - name: Put a user on the PVC that the Secret does not hold
+      kubernetes.core.k8s_exec:
+        command: >-
+          sh -c 'mosquitto_passwd -b /mosquitto/data/password.conf stale-user stale-password'
+        container: mosquitto
+        context: "{{ minikube_test__context }}"
+        namespace: "{{ minikube_test__namespace }}"
+        pod: "{{ (mosquitto_pod.resources | first).metadata.name }}"
+      changed_when: false
+      failed_when: stale_user_exec.rc != 0
+      register: stale_user_exec
+    - name: Check that the stale user is in the file
+      kubernetes.core.k8s_exec:
+        command: >-
+          sh -c 'test -f /mosquitto/data/password.conf &&
+          test "$(grep -c ^stale-user: /mosquitto/data/password.conf)" -eq 1'
+        container: mosquitto
+        context: "{{ minikube_test__context }}"
+        namespace: "{{ minikube_test__namespace }}"
+        pod: "{{ (mosquitto_pod.resources | first).metadata.name }}"
+      changed_when: false
+      failed_when: stale_user_check.rc != 0
+      register: stale_user_check
+    - name: Replace the pod
+      kubernetes.core.k8s:
+        api_version: v1
+        context: "{{ minikube_test__context }}"
+        delete_all: true
+        kind: Pod
+        label_selectors:
+          - app.kubernetes.io/name=mosquitto
+        namespace: "{{ minikube_test__namespace }}"
+        state: absent
+        wait: true
+    - name: Wait for the new deployment to be ready
+      kubernetes.core.k8s:
+        api_version: apps/v1
+        context: "{{ minikube_test__context }}"
+        kind: Deployment
+        name: mosquitto-deployment
+        namespace: "{{ minikube_test__namespace }}"
+        state: present
+        wait: true
+        wait_timeout: 300 # 5 minutes.
+      changed_when: false
+    - name: Get the pod of the new deployment
+      kubernetes.core.k8s_info:
+        api_version: v1
+        context: "{{ minikube_test__context }}"
+        kind: Pod
+        label_selectors:
+          - app.kubernetes.io/name=mosquitto
+        namespace: "{{ minikube_test__namespace }}"
+      register: mosquitto_pod
+      changed_when: false
+    - name: Check that the stale user is gone
+      kubernetes.core.k8s_exec:
+        command: >-
+          sh -c 'test -f /mosquitto/data/password.conf &&
+          test -z "$(grep -E ^stale-user: /mosquitto/data/password.conf)"'
+        container: mosquitto
+        context: "{{ minikube_test__context }}"
+        namespace: "{{ minikube_test__namespace }}"
+        pod: "{{ (mosquitto_pod.resources | first).metadata.name }}"
+      changed_when: false
+      failed_when: stale_user_gone_check.rc != 0
+      register: stale_user_gone_check
+    - name: Check that the replacement Pod retains a user from the Secret
+      kubernetes.core.k8s_exec:
+        command: >-
+          sh -c 'test -f /mosquitto/data/password.conf &&
+          test "$(grep -c ^someuser: /mosquitto/data/password.conf)" -eq 1'
+        container: mosquitto
+        context: "{{ minikube_test__context }}"
+        namespace: "{{ minikube_test__namespace }}"
+        pod: "{{ (mosquitto_pod.resources | first).metadata.name }}"
+      changed_when: false
+      failed_when: secret_user_check.rc != 0
+      register: secret_user_check
