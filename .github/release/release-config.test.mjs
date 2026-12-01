@@ -181,15 +181,19 @@ test("a manifest entry out of order is reported", () => {
 
 test("an entry that is out of order in the middle of the list is the reported path", () => {
   const input = real();
-  const keys = Object.keys(input.config.packages);
-  const moved = keys[keys.length - 2];
-  input.config.packages = Object.fromEntries([
-    ...Object.entries(input.config.packages).slice(0, keys.length - 2),
-    [keys[keys.length - 1], input.config.packages[keys[keys.length - 1]]],
-    [moved, input.config.packages[moved]],
-  ]);
+  const entries = Object.entries(input.config.packages);
+  // Swap two adjacent keys in the middle of the list and leave sorted keys
+  // after them, so a guard that checks only the last pair would pass.
+  const middle = Math.floor(entries.length / 2);
+  [entries[middle], entries[middle + 1]] = [
+    entries[middle + 1],
+    entries[middle],
+  ];
+  const smaller = entries[middle + 1][0];
+  assert.ok(entries.length - middle - 2 > 0);
+  input.config.packages = Object.fromEntries(entries);
   assert.deepEqual(configProblems(input), [
-    `release-please-config.json: ${moved} is out of order; sort the package paths (rule: order)`,
+    `release-please-config.json: ${smaller} is out of order; sort the package paths (rule: order)`,
   ]);
 });
 
