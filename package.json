@@ -1,7 +1,7 @@
 {
   "devDependencies": {
     "prettier": "3.10.1",
-    "renovate": "44.264.1"
+    "renovate": "45.4.0"
   },
   "packageManager": "pnpm@10.34.9",
   "scripts": {
