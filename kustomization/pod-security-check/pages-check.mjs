@@ -108,6 +108,24 @@ function readTable(markdown, heading) {
   );
 }
 
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Does this line name this component? A name matches only as a whole:
+// inside backticks, or between characters that are not word, slash, or
+// hyphen. A leaf that is a substring of a longer name, such as "kube-vip"
+// inside "kube-vip-wireguard", does not match.
+export function namesComponent(line, component) {
+  const leaf = component.split("/").pop();
+  const backtick = "\x60";
+  const fullRe = new RegExp(`${backtick}${escapeRegExp(component)}${backtick}`);
+  const leafBacktickRe = new RegExp(`${backtick}${escapeRegExp(leaf)}${backtick}`);
+  if (fullRe.test(line) || leafBacktickRe.test(line)) return true;
+  const leafWordRe = new RegExp(`(?<![\\w/-])${escapeRegExp(leaf)}(?![\\w/-])`);
+  return leafWordRe.test(line);
+}
+
 function firstBacktick(cell) {
   const match = /`([^`]+)`/.exec(cell ?? "");
   return match ? match[1] : (cell ?? "").trim();
@@ -231,7 +249,7 @@ export function checkQaPage(markdown, levels) {
   const privileged = privilegedComponents(levels);
   const lines = markdown.split("\n");
   for (const component of privileged) {
-    if (!lines.some((line) => line.includes(component))) {
+    if (!lines.some((line) => namesComponent(line, component))) {
       problems.push(
         `${component}: the QA page does not name this privileged component`,
       );
@@ -240,8 +258,7 @@ export function checkQaPage(markdown, levels) {
   for (const line of lines) {
     if (!line.includes("Only") || !line.includes("privileged")) continue;
     for (const component of privileged) {
-      const leaf = component.split("/").pop();
-      if (!line.includes(leaf)) {
+      if (!namesComponent(line, component)) {
         problems.push(`\`${line.trim()}\` does not name ${component}`);
       }
     }
@@ -259,11 +276,11 @@ export function checkRiskPage(markdown, levels) {
   // same treatment.
   // A High row must name the privileged Forgejo parts. The map has a
   // kube-vip High row today; the Forgejo parts need the same treatment.
-  const forgejoLeaves = privileged
-    .filter((component) => component.includes("forgejo-runner"))
-    .map((component) => component.split("/").pop());
+  const forgejoComponents = privileged.filter((component) =>
+    component.includes("forgejo-runner"),
+  );
   const forgejoHigh = highRows.find((line) =>
-    forgejoLeaves.every((leaf) => line.includes(leaf)),
+    forgejoComponents.every((component) => namesComponent(line, component)),
   );
   if (!forgejoHigh) {
     problems.push(
@@ -271,8 +288,7 @@ export function checkRiskPage(markdown, levels) {
     );
   }
   for (const component of privileged) {
-    const leaf = component.split("/").pop();
-    if (!markdown.includes(leaf)) {
+    if (!namesComponent(markdown, component)) {
       problems.push(
         `${component}: the risk tier page does not name this privileged component`,
       );

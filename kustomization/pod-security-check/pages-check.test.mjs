@@ -100,6 +100,28 @@ test("a page that names a privileged set and misses a member fails", () => {
   );
 });
 
+test("overlapping names: a privileged-set sentence that names only the longer name fails", () => {
+  const qa = qaPage(
+    [
+      "| `kube-vip` | `kustomize-kube-vip` | privileged | `kube-vip` |",
+      "| `kube-vip-wireguard` | `kustomize-kube-vip-wireguard` | privileged | `kube-vip-wireguard` |",
+      "| `forgejo-runner/worker-buildah` | `kustomize-forgejo-runner` | privileged | `forgejo-runner-worker-buildah` |",
+      "| `forgejo-runner/worker-docker` | `kustomize-forgejo-runner` | privileged | `forgejo-runner-worker-docker` |",
+      "| `redis` | none | restricted | `none` |",
+    ],
+    "- Only `kube-vip-wireguard`, `forgejo-runner/worker-buildah`, and `forgejo-runner/worker-docker` run at the privileged level.",
+  );
+  const risk = riskPage([
+    "| [`kube-vip`](x) and [`kube-vip-wireguard`](y) | High | They run DaemonSets at the privileged level. |",
+    "| [`forgejo-runner/worker-buildah`](z) and [`forgejo-runner/worker-docker`](w) | High | They run privileged job containers. |",
+  ]);
+  const problems = checkPages(qa, risk, levels());
+  assert.ok(
+    problems.some((p) => p.includes("does not name kube-vip")),
+    `expected the privileged-set sentence to be rejected for missing kube-vip, got: ${problems.join(" | ")}`,
+  );
+});
+
 test("a table row that says not applicable for a group with levels fails", () => {
   const qa = qaPage([
     "| `kube-vip` | `kustomize-kube-vip` | privileged | `kube-vip` |",
