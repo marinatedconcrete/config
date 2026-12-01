@@ -6,5 +6,6 @@ components:
   - ../../components/forgejo-runner/operator
 namespace: forgejo-runner-operator
 resources:
-  - https://github.com/cert-manager/cert-manager/releases/download/v1.21.3/cert-manager.crds.yaml
+  # The copy removes a build-time remote fetch. See cert-manager.crds.yaml.
+  - cert-manager.crds.yaml
   - namespace.yml
