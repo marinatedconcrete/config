@@ -3,13 +3,15 @@
 default:
     @just --list
 
-# Check the file format.
+# Check the file format and the Pod Security claims in the QA and risk pages.
 [group('format')]
 check-format:
     #!/usr/bin/env bash
     set -euo pipefail
     just --unstable --fmt --check -f justfile
     pnpm exec prettier --no-error-on-unmatched-pattern --check '**/*.md' '**/*.yml' '**/*.yaml' '**/*.json' '**/*.mjs'
+    node --test kustomization/pod-security-check/pages-check.test.mjs
+    node kustomization/pod-security-check/pages-check.mjs
 
 # Generate the kube-vip manifests.
 [group('codegen')]
