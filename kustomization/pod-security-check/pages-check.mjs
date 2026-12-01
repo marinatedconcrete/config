@@ -120,7 +120,9 @@ export function namesComponent(line, component) {
   const leaf = component.split("/").pop();
   const backtick = "\x60";
   const fullRe = new RegExp(`${backtick}${escapeRegExp(component)}${backtick}`);
-  const leafBacktickRe = new RegExp(`${backtick}${escapeRegExp(leaf)}${backtick}`);
+  const leafBacktickRe = new RegExp(
+    `${backtick}${escapeRegExp(leaf)}${backtick}`,
+  );
   if (fullRe.test(line) || leafBacktickRe.test(line)) return true;
   const leafWordRe = new RegExp(`(?<![\\w/-])${escapeRegExp(leaf)}(?![\\w/-])`);
   return leafWordRe.test(line);
