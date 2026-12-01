@@ -6,6 +6,19 @@ See the [README](README.md) for the list of parts.
 
 ## Set up
 
+You need a Docker engine (Docker Engine or Docker Desktop) and one client: the VS Code Dev Containers extension, or the dev container CLI. The devcontainer runs Docker-in-Docker with `privileged: true`, so a Docker engine is mandatory.
+
+For the VS Code path, install the Dev Containers extension (`ms-vscode-remote.remote-containers`).
+Run `Dev Containers: Reopen in Container` from the command palette.
+The extension talks to Docker through the local Docker engine.
+
+Install Node.js 20 or newer and npm on the host. The CLI requires Node.js 20 or newer (`npm view @devcontainers/cli engines` gives `node: >=20.0.0`).
+Install the CLI with `npm install -g @devcontainers/cli`.
+Run `devcontainer up --workspace-folder .` from the repository root.
+Run a recipe with `devcontainer exec --workspace-folder . just check-format`.
+
+The host does not need pnpm, `just`, Minikube, kcov, or `ansible-lint`. The container supplies them. Run `just lint` or `just test` only after the container starts, because the container supplies the tools.
+
 - Use the devcontainer in `.devcontainer/`. It runs `.devcontainer/post-create-command.sh` when it creates the container. That script installs the package manager, the dependencies, and the Ansible collection.
 - Run `pnpm install --frozen-lockfile` again after a change to `pnpm-lock.yaml`. The script runs only when the container is created.
 - Run `just` to list the recipes.
