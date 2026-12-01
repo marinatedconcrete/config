@@ -10,3 +10,6 @@ ansible/.ansible
 
 # pnpm generates this lock file.
 pnpm-lock.yaml
+
+# The operator test keeps a third-party copy. Its payload must stay byte-identical.
+kustomization/tests/forgejo-runner-operator/cert-manager.crds.yaml
