@@ -287,7 +287,7 @@ rm -rf "${work}/log"
 mkdir -p "${work}/log"
 rm -f "${work}/ssh/authorized_keys" "${work}/ssh/authorized_keys.tmp.*"
 printf 'ssh-ed25519 pre-provisioned key\n' > "${work}/ssh/authorized_keys"
-FAKE_LOG="${work}/log" FAKE_FIXTURES="${work}/fixtures" FAKE_CURL_INTERRUPT= \
+FAKE_LOG="${work}/log" FAKE_FIXTURES="${work}/fixtures" FAKE_CURL_INTERRUPT="" \
   PATH="${work}/bin:${PATH}" \
   AUTHORIZED_KEYS_URL="http://auth.test/keys.txt" \
   AUTHORIZED_KEYS_SHA256="${good_hash}" \

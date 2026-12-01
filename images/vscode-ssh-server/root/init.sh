@@ -16,7 +16,7 @@ if [ ! -f $AUTHORIZED_KEYS_PATH ]; then
     # Download to a temporary file in the same directory, verify it, set its
     # permissions, then rename it into place. An interrupted startup leaves no
     # partial file at the destination, so a restart can retry the download.
-    AUTHORIZED_KEYS_TMP="${AUTHORIZED_KEYS_PATH}.tmp.$$"
+    AUTHORIZED_KEYS_TMP="$(mktemp "${AUTHORIZED_KEYS_PATH}.tmp.XXXXXXXXXX")"
     trap 'rm -f "${AUTHORIZED_KEYS_TMP}"' EXIT
     curl --location --fail "$AUTHORIZED_KEYS_URL" -o "$AUTHORIZED_KEYS_TMP"
     if [ -n "${AUTHORIZED_KEYS_SHA256:-}" ]; then
