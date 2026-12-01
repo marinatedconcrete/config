@@ -88,7 +88,7 @@ export function renderSummary(
   ].join("\n");
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const options = { windowDays: DEFAULT_WINDOW_DAYS, summaryFile: undefined };
   for (let i = 0; i < argv.length; i += 2) {
     if (argv[i] === "--window-days") options.windowDays = Number(argv[i + 1]);
@@ -101,8 +101,9 @@ function parseArgs(argv) {
   return options;
 }
 
-async function listPullRequests() {
-  const { stdout } = await promisify(execFile)(
+// Run gh and read the pull requests. The runner lets a test use a fake gh.
+export async function listPullRequests(runner = promisify(execFile)) {
+  const { stdout } = await runner(
     "gh",
     [
       "pr",
@@ -119,13 +120,21 @@ async function listPullRequests() {
   return JSON.parse(stdout);
 }
 
-async function main() {
-  const { windowDays, summaryFile } = parseArgs(process.argv.slice(2));
+// Report the summary and write the file. The options let a test replace the
+// argument list, the clock, the gh runner, the output, and the append.
+export async function main({
+  argv = process.argv.slice(2),
+  now = new Date(),
+  runner = promisify(execFile),
+  log = console.log,
+  write = appendFile,
+} = {}) {
+  const { windowDays, summaryFile } = parseArgs(argv);
   const markdown = renderSummary(
-    summarize(await listPullRequests(), { now: new Date(), windowDays }),
+    summarize(await listPullRequests(runner), { now, windowDays }),
   );
-  console.log(markdown);
-  if (summaryFile) await appendFile(summaryFile, markdown);
+  log(markdown);
+  if (summaryFile) await write(summaryFile, markdown);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

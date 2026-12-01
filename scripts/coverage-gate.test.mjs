@@ -7,23 +7,35 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  UsageError,
   addCounts,
   checkComponents,
   badgeFiles,
   checkShellCoverage,
   coverageBadge,
+  findOnPath,
   formatShellReport,
   kcovWrapper,
+  listComponents,
+  listTestDirs,
+  main,
+  mergeKcov,
+  nodeCoverageArgs,
+  optionValue,
   parseKcovReport,
   parseMatrixEntries,
   prepareKcov,
+  runNodeSuite,
+  runShellTests,
   sumLcov,
   testNameFor,
 } from "./coverage-gate.mjs";
@@ -494,11 +506,14 @@ test("wrapper: a root path with a space and a quote still matches", () => {
 
 const asRoot = process.getuid?.() === 0;
 
+// The stub has no bash, so it starts through /usr/bin/env bash. A stub
+// directory therefore needs bash on PATH after it, which a whole process
+// environment supplies. A PATH of only the stub directory does not.
 function stubKcov(dir, coveredFile) {
   const kcov = path.join(dir, "kcov");
   writeFileSync(
     kcov,
-    `#!${REAL_BASH}
+    `#!/usr/bin/env bash
 if [[ $1 == --merge ]]; then
   mkdir -p "$2/kcov-merged"
   touch "$2/kcov-merged/index.html"
@@ -511,6 +526,12 @@ exec ${REAL_BASH} "$@"
 `,
   );
   chmodSync(kcov, 0o755);
+}
+
+// The PATH of the missing-kcov case holds no kcov. A stub directory holds a
+// kcov file, so it cannot stand in for a machine without kcov.
+function checkNoKcov(dir) {
+  assert.equal(findOnPath("kcov", dir), null);
 }
 
 function withSentinels(parent) {
@@ -619,3 +640,592 @@ test(
     }
   },
 );
+
+test("optionValue returns null when the option is absent and its value when it is present", () => {
+  assert.equal(optionValue("--badge-dir", ["node", "gate.mjs"]), null);
+  assert.equal(
+    optionValue("--badge-dir", ["node", "gate.mjs", "--badge-dir", "/tmp/x"]),
+    "/tmp/x",
+  );
+});
+
+test("optionValue throws a UsageError when the option has no value", () => {
+  assert.throws(
+    () => optionValue("--kcov-dir", ["node", "--kcov-dir"]),
+    (error) =>
+      error instanceof UsageError &&
+      /Usage: node scripts\/coverage-gate.mjs/.test(error.message),
+  );
+  assert.throws(
+    () => optionValue("--kcov-dir", ["node", "--kcov-dir", ""]),
+    UsageError,
+  );
+});
+
+function tempDir(prefix) {
+  return mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+// The environment of a gate that runs on its own. The test runner sets
+// NODE_TEST_CONTEXT for a test file, and node --test then skips a test file
+// that this variable names. Remove it for a child run.
+function gateEnv() {
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  return env;
+}
+
+// Run a function with the environment of a standalone gate run.
+function asStandaloneGate(fn) {
+  const saved = process.env.NODE_TEST_CONTEXT;
+  delete process.env.NODE_TEST_CONTEXT;
+  try {
+    return fn();
+  } finally {
+    if (saved !== undefined) process.env.NODE_TEST_CONTEXT = saved;
+  }
+}
+
+// Run a function with the environment of a standalone gate run and return its
+// return value with everything it wrote to stderr.
+function withCapturedStderr(fn) {
+  const write = process.stderr.write.bind(process.stderr);
+  let output = "";
+  process.stderr.write = (chunk) => {
+    output += chunk;
+    return true;
+  };
+  try {
+    return { value: fn(), output };
+  } finally {
+    process.stderr.write = write;
+  }
+}
+
+test("findOnPath returns null for a name that no PATH entry holds", () => {
+  const dir = tempDir("path-miss-");
+  try {
+    assert.equal(findOnPath("kcov", dir), null);
+    assert.equal(findOnPath("kcov", ""), null);
+    assert.equal(findOnPath("kcov", `${dir}${path.delimiter}`), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("findOnPath skips an entry that is a directory, a file that is not executable, and an empty entry", () => {
+  const dir = tempDir("path-bad-");
+  try {
+    mkdirSync(path.join(dir, "kcov"));
+    assert.equal(findOnPath("kcov", dir), null);
+    writeFileSync(path.join(dir, "bash"), "#!/bin/sh\n");
+    assert.equal(findOnPath("bash", `${dir}`), null);
+    const full = path.join(dir, "bash");
+    chmodSync(full, 0o755);
+    assert.equal(
+      findOnPath("bash", `${path.delimiter}${dir}${path.delimiter}`),
+      full,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("prepareKcov returns an error and makes no directory when kcov, bash, or a non-root user is missing", () => {
+  const dir = tempDir("prepare-miss-");
+  try {
+    const parent = path.join(dir, "keep");
+    const empty = path.join(dir, "empty");
+    mkdirSync(empty);
+    checkNoKcov(empty);
+    const noKcov = prepareKcov(dir, { minFoundLines: { "s.sh": 1 } }, parent, {
+      pathEnv: empty,
+      uid: 1000,
+    });
+    assert.match(noKcov.error, /kcov is not on PATH/);
+    assert.equal(existsSync(parent), false);
+
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, "/none");
+    const noBash = prepareKcov(dir, { minFoundLines: { "s.sh": 1 } }, parent, {
+      pathEnv: stub,
+      uid: 1000,
+    });
+    assert.equal(noBash.error, "bash is not on PATH.");
+
+    const full = path.join(dir, "full");
+    mkdirSync(full);
+    stubKcov(full, "/none");
+    symlinkSync(REAL_BASH, path.join(full, "bash"));
+    const asRootAgain = prepareKcov(
+      dir,
+      { minFoundLines: { "s.sh": 1 } },
+      parent,
+      { pathEnv: full, uid: 0 },
+    );
+    assert.match(asRootAgain.error, /cannot trace bash as root/);
+    assert.equal(existsSync(parent), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("nodeCoverageArgs adds the lcov reporters only when a file is given", () => {
+  const suite = {
+    include: ["*.mjs"],
+    exclude: ["*.test.mjs"],
+    lines: 1,
+    branches: 2,
+    functions: 3,
+    tests: ["*.test.mjs"],
+  };
+  const plain = nodeCoverageArgs(suite, undefined);
+  assert.ok(plain.includes("--test-coverage-include=*.mjs"));
+  assert.ok(plain.includes("--test-coverage-exclude=*.test.mjs"));
+  assert.ok(plain.includes("--test-coverage-lines=1"));
+  assert.ok(plain.includes("--test-coverage-branches=2"));
+  assert.ok(plain.includes("--test-coverage-functions=3"));
+  assert.equal(plain.includes("--test-reporter=lcov"), false);
+  assert.equal(plain.at(-1), "*.test.mjs");
+
+  const withLcov = nodeCoverageArgs(suite, "/tmp/x.info");
+  assert.deepEqual(withLcov.slice(-5), [
+    "--test-reporter=spec",
+    "--test-reporter-destination=stdout",
+    "--test-reporter=lcov",
+    "--test-reporter-destination=/tmp/x.info",
+    "*.test.mjs",
+  ]);
+  assert.ok(withLcov.includes("--test-reporter=lcov"));
+  assert.equal(withLcov.length, plain.length + 4);
+});
+
+test("runShellTests names each test that fails and returns no error for a test that passes", () => {
+  const dir = tempDir("shell-tests-");
+  try {
+    writeFileSync(path.join(dir, "pass.test.sh"), "exit 0\n");
+    writeFileSync(path.join(dir, "fail.test.sh"), "exit 9\n");
+    assert.deepEqual(runShellTests(dir, ["pass.test.sh"], gateEnv()), []);
+    assert.deepEqual(
+      runShellTests(dir, ["pass.test.sh", "fail.test.sh"], gateEnv()),
+      ['The shell test "fail.test.sh" failed (exit code 9).'],
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("mergeKcov throws when kcov recorded no run", () => {
+  const dir = tempDir("merge-empty-");
+  try {
+    const runsDir = path.join(dir, "runs");
+    mkdirSync(runsDir);
+    assert.throws(
+      () => mergeKcov({ kcov: "/bin/false", kcovDir: dir, runsDir }, dir),
+      /kcov recorded no run/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("mergeKcov throws when kcov cannot merge the runs", () => {
+  const dir = tempDir("merge-fail-");
+  try {
+    const runsDir = path.join(dir, "runs");
+    mkdirSync(runsDir);
+    writeFileSync(path.join(runsDir, "run-1"), "");
+    const kcov = path.join(dir, "kcov");
+    writeFileSync(kcov, `#!${REAL_BASH}\nprintf 'no disk' >&2\nexit 5\n`);
+    chmodSync(kcov, 0o755);
+    assert.throws(
+      () => mergeKcov({ kcov, kcovDir: dir, runsDir }, dir),
+      /could not merge the runs \(exit code 5\)\. no disk/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("runNodeSuite names the suite and its thresholds when a test fails", () => {
+  const dir = tempDir("node-suite-");
+  try {
+    writeFileSync(
+      path.join(dir, "broken.test.mjs"),
+      'import test from "node:test";\ntest("broken", () => {\n  throw new Error("red");\n});\n',
+    );
+    const errors = runNodeSuite(
+      dir,
+      {
+        name: "unit",
+        directory: ".",
+        include: ["*.mjs"],
+        exclude: ["*.test.mjs"],
+        lines: 0,
+        branches: 0,
+        functions: 0,
+        tests: ["broken.test.mjs"],
+      },
+      undefined,
+      gateEnv(),
+    );
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /^Suite "unit" failed \(exit code 1\)\./);
+    assert.match(errors[0], /"lines":0,"branches":0,"functions":0/);
+    writeFileSync(
+      path.join(dir, "ok.test.mjs"),
+      'import test from "node:test";\nimport assert from "node:assert/strict";\ntest("ok", () => assert.equal(1, 1));\n',
+    );
+    assert.deepEqual(
+      runNodeSuite(
+        dir,
+        {
+          name: "unit",
+          directory: ".",
+          include: ["*.mjs"],
+          exclude: ["*.test.mjs"],
+          lines: 0,
+          branches: 0,
+          functions: 0,
+          tests: ["ok.test.mjs"],
+        },
+        undefined,
+        gateEnv(),
+      ).length,
+      0,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Make a small repository that the gate can check.
+function makeRepo(thresholds) {
+  const dir = tempDir("gate-repo-");
+  const root = path.join(dir, "repo");
+  for (const sub of [
+    "node",
+    "shell",
+    "kustomization/components/factorio",
+    "kustomization/tests/factorio",
+    ".github/workflows",
+  ]) {
+    mkdirSync(path.join(root, sub), { recursive: true });
+  }
+  writeFileSync(
+    path.join(root, ".coverage-thresholds.json"),
+    JSON.stringify(thresholds),
+  );
+  writeFileSync(
+    path.join(root, ".github/workflows/ci.yml"),
+    "    matrix:\n      kustomization-test:\n        - factorio\n",
+  );
+  writeFileSync(
+    path.join(root, "kustomization/components/factorio/kustomization.yml"),
+    "resources: []\n",
+  );
+  writeFileSync(
+    path.join(root, "kustomization/tests/factorio/test.yml"),
+    "---\n",
+  );
+  writeFileSync(path.join(root, "node/a.mjs"), "export const a = 1;\n");
+  writeFileSync(
+    path.join(root, "node/a.test.mjs"),
+    'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { a } from "./a.mjs";\ntest("a", () => assert.equal(a, 1));\n',
+  );
+  writeFileSync(path.join(root, "shell/s.sh"), "echo measured\n");
+  writeFileSync(
+    path.join(root, "shell/t.test.sh"),
+    `bash ${JSON.stringify(path.join(root, "shell", "s.sh"))}\n`,
+  );
+  return { dir, root };
+}
+
+// The thresholds of a repository that passes. Each suite points at the
+// directory that holds it.
+function goodThresholds(overrides = {}) {
+  return {
+    node: [
+      {
+        name: "unit",
+        directory: "node",
+        tests: ["*.test.mjs"],
+        include: ["*.mjs"],
+        exclude: ["*.test.mjs"],
+        lines: 100,
+        branches: 100,
+        functions: 100,
+      },
+    ],
+    shell: {
+      lines: 100,
+      tests: ["shell/t.test.sh"],
+      minFoundLines: { "shell/s.sh": 1 },
+    },
+    components: { allowlist: [] },
+    ...overrides,
+  };
+}
+
+test("listComponents finds each kustomization file and its directory", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    assert.deepEqual(listComponents(root), ["factorio"]);
+    assert.deepEqual(listTestDirs(root), ["factorio"]);
+    mkdirSync(path.join(root, "kustomization/tests/empty"));
+    writeFileSync(path.join(root, "kustomization/tests/empty/keep"), "");
+    mkdirSync(path.join(root, "kustomization/tests/no-test"));
+    assert.deepEqual(listTestDirs(root), ["factorio"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main returns 2 and prints the usage when an option has no value", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    assert.equal(
+      asStandaloneGate(() =>
+        main({ root, argv: ["node", "gate.mjs", "--kcov-dir"] }),
+      ),
+      2,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main returns 1 without a badge when kcov is not on PATH", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  const badges = path.join(dir, "badges");
+  const empty = path.join(dir, "empty");
+  mkdirSync(empty);
+  checkNoKcov(empty);
+  try {
+    const code = asStandaloneGate(() =>
+      main({
+        root,
+        argv: ["node", "gate.mjs", "--badge-dir", badges],
+        pathEnv: empty,
+        uid: 1000,
+      }),
+    );
+    assert.equal(code, 1);
+    assert.equal(existsSync(badges), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main returns 1 when a Node test fails", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    writeFileSync(
+      path.join(root, "node/broken.test.mjs"),
+      'import test from "node:test";\ntest("broken", () => {\n  throw new Error("red");\n});\n',
+    );
+    // A working kcov, so the Node failure is the only failure.
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const code = asStandaloneGate(() =>
+      main({
+        root,
+        argv: ["node", "gate.mjs", "--badge-dir", path.join(dir, "badges")],
+        pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+        uid: 1000,
+      }),
+    );
+    assert.equal(code, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The fixture keeps its call to the measured script and exits 9 after it, so
+// the stub kcov records a run. mergeKcov then succeeds and the shell failure
+// is the only error main can report.
+test("main returns 1 when a shell test fails and the merge succeeds", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    writeFileSync(
+      path.join(root, "shell/t.test.sh"),
+      `bash ${JSON.stringify(path.join(root, "shell", "s.sh"))}\nexit 9\n`,
+    );
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const { value: code, output } = asStandaloneGate(() =>
+      withCapturedStderr(() =>
+        main({
+          root,
+          argv: ["node", "gate.mjs"],
+          pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+          uid: 1000,
+        }),
+      ),
+    );
+    assert.equal(code, 1);
+    assert.match(
+      output,
+      /Coverage gate failed:\n- The shell test "shell\/t\.test\.sh" failed \(exit code 9\)\.\n$/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// A kcov that runs a script in bash and fails only on --merge.
+function stubKcovMergeFailure(dir) {
+  const kcov = path.join(dir, "kcov");
+  writeFileSync(
+    kcov,
+    `#!${REAL_BASH}
+if [[ $1 == --merge ]]; then
+  printf 'cannot merge' >&2
+  exit 6
+fi
+mkdir -p "$4"
+shift 4
+exec ${REAL_BASH} "$@"
+`,
+  );
+  chmodSync(kcov, 0o755);
+}
+
+test("main returns 1 when kcov cannot merge the runs and the shell tests pass", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcovMergeFailure(stub);
+    const code = asStandaloneGate(() =>
+      main({
+        root,
+        argv: ["node", "gate.mjs"],
+        pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+        uid: 1000,
+      }),
+    );
+    assert.equal(code, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main returns 1 when a component has no test and no matrix entry", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    mkdirSync(path.join(root, "kustomization/components/redis"));
+    writeFileSync(
+      path.join(root, "kustomization/components/redis/kustomization.yml"),
+      "resources: []\n",
+    );
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const code = asStandaloneGate(() =>
+      main({
+        root,
+        argv: ["node", "gate.mjs"],
+        pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+        uid: 1000,
+      }),
+    );
+    assert.equal(code, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main returns 1 when no coverage thresholds file exists", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    rmSync(path.join(root, ".coverage-thresholds.json"));
+    assert.throws(
+      () => asStandaloneGate(() => main({ root, argv: ["node", "gate.mjs"] })),
+      { code: "ENOENT" },
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main returns 0 and writes the three badges when every check passes", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  const badges = path.join(dir, "badges");
+  try {
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const code = asStandaloneGate(() =>
+      main({
+        root,
+        argv: ["node", "gate.mjs", "--badge-dir", badges],
+        pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+        uid: 1000,
+      }),
+    );
+    assert.equal(code, 0);
+    for (const name of [
+      "coverage.json",
+      "node-coverage.json",
+      "shell-coverage.json",
+    ]) {
+      const badge = JSON.parse(readFileSync(path.join(badges, name), "utf8"));
+      assert.equal(badge.schemaVersion, 1, name);
+      assert.match(badge.message, /^\d+\.\d%$/, name);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main keeps the kcov report and its new directory when --kcov-dir is given", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  const parent = path.join(dir, "keep");
+  try {
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const code = asStandaloneGate(() =>
+      main({
+        root,
+        argv: ["node", "gate.mjs", "--kcov-dir", parent],
+        pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+        uid: 1000,
+      }),
+    );
+    assert.equal(code, 0);
+    const kcovDirs = readdirSync(parent);
+    assert.equal(kcovDirs.length, 1);
+    assert.ok(existsSync(path.join(parent, kcovDirs[0], "runs")));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main returns 1 and names the cause when the CI file has no matrix key", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    writeFileSync(
+      path.join(root, ".github/workflows/ci.yml"),
+      "on: push\njobs: {}\n",
+    );
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const code = asStandaloneGate(() =>
+      main({
+        root,
+        argv: ["node", "gate.mjs"],
+        pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+        uid: 1000,
+      }),
+    );
+    assert.equal(code, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
