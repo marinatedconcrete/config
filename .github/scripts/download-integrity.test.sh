@@ -36,6 +36,11 @@ done
 printf '%s\n' "${url}" >> "${FAKE_LOG}/urls"
 file="${FAKE_FIXTURES}/$(basename "${url}")"
 [[ -f "${file}" ]] || exit 22
+# An interrupted transfer writes a partial file and exits non-zero.
+if [[ "${FAKE_CURL_INTERRUPT:-}" == "1" ]]; then
+  printf 'partial' > "${output}"
+  exit 28
+fi
 if [[ -n "${output}" ]]; then cp "${file}" "${output}"; else cat "${file}"; fi
 STUB
 for name in install mv dnf; do
@@ -211,6 +216,88 @@ printf 'changed key\n' > "${work}/fixtures/gpg"
 status="$(run_script "${work}/docker-good.sh")"
 if [[ "${status}" != 0 ]]; then status=nonzero; fi
 expect_equal 'docker: a key with a wrong hash is rejected' "nonzero no" "${status} $(installed dnf)"
+
+# init.sh: a copy of the script uses the test key and keys paths.
+init_script="${ROOT}/images/vscode-ssh-server/root/init.sh"
+printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITest fixture key\n' > "${work}/fixtures/keys.txt"
+good_hash="$(sha256sum "${work}/fixtures/keys.txt" | cut -d ' ' -f 1)"
+mkdir -p "${work}/ssh" "${work}/usr/sbin"
+cat > "${work}/bin/ssh-keygen" <<'STUB'
+#!/bin/bash
+printf '%s\n' "$*" >> "${FAKE_LOG}/ssh-keygen"
+STUB
+cat > "${work}/usr/sbin/sshd" <<'STUB'
+#!/bin/bash
+printf '%s\n' "$*" >> "${FAKE_LOG}/sshd"
+STUB
+chmod +x "${work}/bin/ssh-keygen" "${work}/usr/sbin/sshd"
+# init.sh moves the temp file into place, so the fake mv (used to record calls
+# for the build-package checks above) must be removed for this case.
+rm -f "${work}/bin/mv"
+sed -e "s#/config/ssh_host_ed25519_key#${work}/ssh/ssh_host_ed25519_key#" \
+       -e "s#/home/dev/.ssh/authorized_keys#${work}/ssh/authorized_keys#" \
+       -e "s#^/usr/sbin/sshd#${work}/usr/sbin/sshd#" \
+       "${init_script}" > "${work}/init-stub.sh"
+
+run_init() {
+  rm -rf "${work}/log"
+  mkdir -p "${work}/log"
+  rm -f "${work}/ssh/authorized_keys" "${work}/ssh/authorized_keys.tmp.*"
+  local status=0
+  FAKE_LOG="${work}/log" FAKE_FIXTURES="${work}/fixtures" \
+    FAKE_CURL_INTERRUPT="${FAKE_CURL_INTERRUPT:-}" \
+    PATH="${work}/bin:${PATH}" \
+    AUTHORIZED_KEYS_URL="http://auth.test/keys.txt" \
+    AUTHORIZED_KEYS_SHA256="$1" \
+    bash "${work}/init-stub.sh" > "${work}/log/output" 2>&1 || status=$?
+  printf '%s' "${status}"
+}
+
+leftover_tmp() {
+  if ls "${work}/ssh/authorized_keys.tmp."* > /dev/null 2>&1; then printf yes; else printf no; fi
+}
+
+keys_kept() {
+  if [[ -s "${work}/ssh/authorized_keys" ]]; then printf yes; else printf no; fi
+}
+
+status="$(run_init "${good_hash}")"
+expect_equal 'init.sh: a download with a matching hash is kept' "0 yes" "${status} $(keys_kept)"
+printf 'tampered key\n' > "${work}/fixtures/keys.txt"
+status="$(run_init "${good_hash}")"
+if [[ "${status}" != 0 ]]; then status=nonzero; fi
+expect_equal 'init.sh: a download with a wrong hash is rejected' "nonzero no" "${status} $(keys_kept)"
+printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITest fixture key\n' > "${work}/fixtures/keys.txt"
+status="$(run_init "")"
+expect_equal 'init.sh: no hash set keeps the current behavior' "0 yes" "${status} $(keys_kept)"
+
+# An interrupted transfer must not leave the destination or a temp file
+# behind, and a later retry must be able to install the keys.
+printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITest fixture key\n' > "${work}/fixtures/keys.txt"
+FAKE_CURL_INTERRUPT=1
+status="$(run_init "${good_hash}")"
+if [[ "${status}" != 0 ]]; then status=nonzero; fi
+expect_equal 'init.sh: an interrupted transfer leaves the destination absent' "nonzero no no" "${status} $(keys_kept) $(leftover_tmp)"
+FAKE_CURL_INTERRUPT=
+status="$(run_init "${good_hash}")"
+expect_equal 'init.sh: a restart after an interrupted transfer installs the keys' "0 yes" "${status} $(keys_kept)"
+
+# Pre-provisioned keys: an existing destination is kept and no download runs.
+rm -rf "${work}/log"
+mkdir -p "${work}/log"
+rm -f "${work}/ssh/authorized_keys" "${work}/ssh/authorized_keys.tmp.*"
+printf 'ssh-ed25519 pre-provisioned key\n' > "${work}/ssh/authorized_keys"
+FAKE_LOG="${work}/log" FAKE_FIXTURES="${work}/fixtures" FAKE_CURL_INTERRUPT="" \
+  PATH="${work}/bin:${PATH}" \
+  AUTHORIZED_KEYS_URL="http://auth.test/keys.txt" \
+  AUTHORIZED_KEYS_SHA256="${good_hash}" \
+  bash "${work}/init-stub.sh" > "${work}/log/output" 2>&1
+status=$?
+expect_equal 'init.sh: a pre-provisioned keys file is kept' "0" "${status}"
+keys_pre="$(cat "${work}/ssh/authorized_keys")"
+expect_equal 'init.sh: the pre-provisioned keys file is unchanged' "$(printf 'ssh-ed25519 pre-provisioned key\n')" "${keys_pre}"
+if [[ -s "${work}/log/urls" ]]; then downloaded=yes; else downloaded=no; fi
+expect_equal 'init.sh: no download runs when keys are pre-provisioned' "no" "${downloaded}"
 
 printf '%d of %d checks failed\n' "${failed}" "${total}"
 ((failed == 0))
