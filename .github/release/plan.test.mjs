@@ -68,6 +68,89 @@ test("Release Please selects the version and merge SHA without creating a tag", 
   assert.equal(release.kind, "component");
 });
 
+// The default callback is the one that a caller gets when it leaves the option
+// out. A rejected release must stop the whole plan through it, and no later
+// release may be planned after it.
+test("a rejected release stops the plan through the default onError", async () => {
+  const paths = ["images/kairos-fedora", "ansible"];
+  const manifest = {
+    buildReleases: async () =>
+      paths.map((path, index) => ({
+        path,
+        sha,
+        pullRequest: { number: index + 1 },
+        tag: {
+          version: { toString: () => "1.0.0" },
+          toString: () => `package-${index}@v1.0.0`,
+        },
+        notes: "Release notes.",
+      })),
+  };
+  const reads = [];
+  const api = async (endpoint) => {
+    reads.push(endpoint);
+    if (endpoint.startsWith("pulls/"))
+      return {
+        number: Number(endpoint.split("/")[1]),
+        merged: true,
+        base: { ref: "main" },
+        merge_commit_sha: sha,
+      };
+    if (endpoint.includes("release-package.yml")) return null;
+    return {
+      content: Buffer.from(
+        JSON.stringify(
+          Object.fromEntries(paths.map((path) => [path, "1.0.0"])),
+        ),
+      ).toString("base64"),
+    };
+  };
+  await assert.rejects(planReleases({ manifest, api }), {
+    message:
+      "images/kairos-fedora (PR #1): Image commit predates validated publication; use a new release PR",
+  });
+  assert.equal(
+    reads.some((endpoint) => endpoint.startsWith("pulls/2")),
+    false,
+  );
+});
+
+// The matrix limit keeps the plan from producing more jobs than the workflow
+// can accept. 257 valid releases is the first count that fails.
+test("257 planned releases stop the plan at the matrix limit", async () => {
+  const count = 257;
+  const manifest = {
+    buildReleases: async () =>
+      Array.from({ length: count }, (_, index) => ({
+        path: "ansible",
+        sha,
+        pullRequest: { number: index + 1 },
+        tag: {
+          version: { toString: () => "1.0.0" },
+          toString: () => `package-${index}@v1.0.0`,
+        },
+        notes: "Release notes.",
+      })),
+  };
+  const api = async (endpoint) => {
+    if (endpoint.startsWith("pulls/"))
+      return {
+        number: Number(endpoint.split("/")[1]),
+        merged: true,
+        base: { ref: "main" },
+        merge_commit_sha: sha,
+      };
+    return {
+      content: Buffer.from(JSON.stringify({ ansible: "1.0.0" })).toString(
+        "base64",
+      ),
+    };
+  };
+  await assert.rejects(planReleases({ manifest, api }), {
+    message: "Too many releases for one matrix",
+  });
+});
+
 test("manual recovery obtains the merge SHA omitted by getPullRequest", async () => {
   const [release] = await planReleases({
     ...fixture({ tagged: true }),
