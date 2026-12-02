@@ -641,6 +641,27 @@ test(
   },
 );
 
+// The entry block runs only when Node starts the file. So a test that calls
+// main() would still pass if the block stopped calling it or stopped setting
+// the exit code. Start the script as a child process. An option with no value
+// makes main() print the usage and return before it reads a file or a network.
+test("CLI: an option with no value prints the usage and exits 2", () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      fileURLToPath(new URL("./coverage-gate.mjs", import.meta.url)),
+      "--kcov-dir",
+    ],
+    { encoding: "utf8" },
+  );
+  assert.equal(result.status, 2, result.stderr);
+  assert.equal(result.stdout, "");
+  assert.match(
+    result.stderr,
+    /^Usage: node scripts\/coverage-gate\.mjs \[--badge-dir DIR\] \[--kcov-dir DIR\]$/m,
+  );
+});
+
 test("optionValue returns null when the option is absent and its value when it is present", () => {
   assert.equal(optionValue("--badge-dir", ["node", "gate.mjs"]), null);
   assert.equal(
