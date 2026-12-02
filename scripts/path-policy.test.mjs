@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   FILES_JQ,
   checkPolicy,
@@ -831,4 +833,38 @@ test("the repository policy covers every tracked file and has no dead glob", () 
     .split("\0")
     .filter(Boolean);
   assert.deepEqual(checkPolicy(real, tracked), []);
+});
+
+// The entry block runs only when Node starts the file, so a test that calls
+// main() would still pass if the block stopped calling it. Start the script as
+// a child process. An unknown command and a label command without GH_REPO must
+// both print their message on standard error and exit 2. Neither command reads
+// the network or the file list.
+const scriptPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "path-policy.mjs",
+);
+
+test("the command line rejects an unknown command with the usage line and exit 2", () => {
+  const result = spawnSync(process.execPath, [scriptPath, "bogus"], {
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 2, result.stderr);
+  assert.equal(result.stdout, "");
+  assert.match(
+    result.stderr,
+    /^Usage: node scripts\/path-policy\.mjs check \| label PULL_REQUEST_NUMBER$/m,
+  );
+});
+
+test("the command line stops the label command without GH_REPO and exits 2", () => {
+  const env = { ...process.env };
+  delete env.GH_REPO;
+  const result = spawnSync(process.execPath, [scriptPath, "label", "7"], {
+    encoding: "utf8",
+    env,
+  });
+  assert.equal(result.status, 2, result.stderr);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr, /^Set GH_REPO to owner\/name\.$/m);
 });
