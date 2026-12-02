@@ -9,6 +9,16 @@
   ],
   "timezone": "America/Los_Angeles",
   "configMigration": true,
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/bower_components/**",
+    "**/vendor/**",
+    "**/examples/**",
+    "**/__tests__/**",
+    "**/test/**",
+    "kustomization/tests/!(forgejo-runner-crds)/**",
+    "**/__fixtures__/**"
+  ],
   "commitBody": "{{{releaseNotes}}}",
   "rollbackPrs": true,
   "packageRules": [
@@ -77,6 +87,14 @@
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "matchPackageNames": ["ghcr.io/kube-vip/kube-vip"],
       "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "The custom manager for the operator CRDs updates this reference in the forgejo-runner-operator group. Without this rule, the kustomize manager also finds it and opens a second pull request",
+      "enabled": false,
+      "matchDepNames": [
+        "code.tswn.us/marinatedconcrete/forgejo-runner-operator"
+      ],
+      "matchManagers": ["kustomize"]
     },
     {
       "description": "Update the operator, its CRDs, and the images of the Forgejo runner components in one pull request, because the versions must match",
