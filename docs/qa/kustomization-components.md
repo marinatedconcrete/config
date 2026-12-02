@@ -9,6 +9,11 @@ This page covers these paths:
 
 - `kustomization/components/*`. Each directory is one component that a consumer installs from a Git URL or from a release asset.
 - `kustomization/tests/*`. Each directory has a `test.yml` Ansible playbook for one component. The `pod_security.py` script supports the Pod Security tests.
+- `kustomization/pod-security-check/*`. These files check the Pod Security level of each component:
+  - `check.sh` measures each rendered component on a Minikube context. It compares the result with the level in the `metadata.yml` file of the test.
+  - `validate-metadata.py` checks a `metadata.yml` file against `ansible/roles/minikube_test/files/metadata.schema.json`.
+  - `test.sh` and `fixtures/` hold the self-test of the rules in `check.sh`.
+  - `pages-check.mjs` compares the Pod Security claims in this page and the risk page with the `metadata.yml` files. `just check-format` runs it.
 
 The components are:
 
