@@ -10,6 +10,8 @@ Use it to review a change to any of these files:
 - `.github/scripts/publish-draft-release.sh`. The `devcontainer-base` workflow uses this script to publish its draft release.
 - `.github/scripts/release-latest.sh`. This script tells the `devcontainer-base` workflow whether a draft release becomes the Latest release.
 - `release-please-config.json` and `.release-please-manifest.json`. These files list each released package and its current version.
+- `scripts/coverage-gate.mjs` and `.coverage-thresholds.json`. This script measures the Node suites, the shell tests, and the component test allowlist. It writes the badge files. Its tests are in `scripts/coverage-gate.test.mjs`.
+- `scripts/pr-metrics.mjs`. This script measures how many Hive pull requests merge. Its tests are in `scripts/pr-metrics.test.mjs`.
 
 The release workflows in `.github/workflows` call these files.
 Review a change to these workflows with this page also.
