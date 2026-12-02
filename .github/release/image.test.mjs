@@ -128,7 +128,9 @@ test("a promotion stops when the new tag has another digest after the create", (
 });
 
 test("a promotion rethrows a registry error that has no stderr", () => {
+  const calls = [];
   const run = (_, args) => {
+    calls.push(args);
     if (args[3].includes("@")) return `Digest: ${digest}\n`;
     // The optional read fails without stderr, so it is not a missing image.
     throw new Error("connect timeout");
@@ -137,6 +139,12 @@ test("a promotion rethrows a registry error that has no stderr", () => {
     () => promoteImage("registry/example", "1.0.0", digest, run),
     /connect timeout/,
   );
+  // The promotion reads the tested digest once and never writes the tag.
+  assert.deepEqual(calls, [
+    ["buildx", "imagetools", "inspect", `registry/example@${digest}`],
+    ["buildx", "imagetools", "inspect", "registry/example:1.0.0"],
+  ]);
+  assert(calls.every((args) => args[2] === "inspect"));
 });
 
 for (const existing of [digest, other, null]) {
