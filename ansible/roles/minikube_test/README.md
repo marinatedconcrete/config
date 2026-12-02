@@ -20,7 +20,7 @@ It uses only the directory in `minikube_test__test_dir`.
 | Variable                            | Default                 | Meaning                                                                                                                |
 | ----------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `minikube_test__test_dir`           | required                | The directory of the test. It holds the `kustomization.yml` file and the `metadata.yml` file.                          |
-| `minikube_test__kubernetes_version` | `v1.37.2`               | The Kubernetes version that Minikube starts.                                                                           |
+| `minikube_test__kubernetes_version` | `v1.37.3`               | The Kubernetes version that Minikube starts.                                                                           |
 | `minikube_test__profile`            | the test directory name | The name of the Minikube profile. The handlers stop and delete this profile. The Kubernetes context has the same name. |
 
 ## The `metadata.yml` file
