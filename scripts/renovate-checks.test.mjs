@@ -58,17 +58,10 @@ test("a run in a repository with one clean Renovate file reports it and exits 0"
       });
     git("init", "--quiet");
     writeFileSync(path.join(dir, "renovate.json"), '{"customManagers":[]}\n');
+    // Stage the file without committing. The check reads the tracked files
+    // with git ls-files, and a staged file is listed, so the test does not
+    // need a commit. That keeps it working when Git commit signing is on.
     git("add", "renovate.json");
-    git(
-      "-c",
-      "user.email=test@example.invalid",
-      "-c",
-      "user.name=Test",
-      "commit",
-      "--quiet",
-      "-m",
-      "init",
-    );
     const result = spawnSync(
       process.execPath,
       [fileURLToPath(new URL("./renovate-checks.mjs", import.meta.url))],
