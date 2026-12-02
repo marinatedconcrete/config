@@ -641,7 +641,7 @@ test(
   },
 );
 
-// The entry block runs only when Node starts the file, so a test that calls
+// The entry block runs only when Node starts the file. So a test that calls
 // main() would still pass if the block stopped calling it or stopped setting
 // the exit code. Start the script as a child process. An option with no value
 // makes main() print the usage and return before it reads a file or a network.
