@@ -1,8 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { run } from "./plan.mjs";
 
 const sha = "b".repeat(40);
+const planPath = join(dirname(fileURLToPath(import.meta.url)), "plan.mjs");
 
 function context() {
   return async () => ({
@@ -108,4 +114,30 @@ test("the entry point writes a planning error to the output file", async () => {
   assert.match(result.errors[0], /Release planning:/);
   assert.match(written[0][1], /^candidates=\[\]$/m);
   assert.match(written[0][1], /errors=\[.*Release planning:/m);
+});
+
+// The entry block runs only when Node starts the file, so a test that imports
+// run() would still pass if that block stopped calling it. Start the script as
+// a child process, as the release workflow does. The process has no repository,
+// so the plan stops before it makes a GitHub request. The empty plan and the
+// error must both reach the output file.
+test("the command line writes an empty plan and the error with no repository", () => {
+  const directory = mkdtempSync(join(tmpdir(), "plan-entry-"));
+  try {
+    const output = join(directory, "github_output");
+    const env = { ...process.env, GITHUB_OUTPUT: output, GH_TOKEN: "" };
+    delete env.GITHUB_REPOSITORY;
+    delete env.RELEASE_PR;
+    const result = spawnSync(process.execPath, [planPath], {
+      encoding: "utf8",
+      env,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), "[]");
+    const written = readFileSync(output, "utf8");
+    assert.match(written, /^candidates=\[\]$/m);
+    assert.match(written, /^errors=\["Release planning: .+"\]$/m);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
