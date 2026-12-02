@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { publishRelease, recoverPublishedRelease } from "./publish.mjs";
+import { digest, publishRelease, recoverPublishedRelease } from "./publish.mjs";
 
 const candidate = {
   tag: "kustomize-example@v1.0.0",
@@ -291,6 +291,279 @@ for (const defect of ["bytes", "missing", "open", "tag", "receipt"]) {
   });
 }
 
+// Each recovery guard after the receipt check stops before the tag write and the
+// label writes. The test publishes a release, replaces one stored value, and
+// looks at the operations of the recovery run only.
+const receiptBody = (overrides) =>
+  `Notes\n\n<!-- config-release: ${Buffer.from(
+    JSON.stringify({
+      tag: candidate.tag,
+      sha: candidate.sha,
+      project: candidate.project,
+      version: candidate.version,
+      pr: candidate.pr,
+      imageDigest: "",
+      assets: [
+        {
+          name: assets[0].name,
+          size: assets[0].data.length,
+          digest: digest(assets[0].data),
+        },
+      ],
+      ...overrides,
+    }),
+  ).toString("base64")} -->`;
+
+for (const { name, body, message } of [
+  {
+    name: "a stored asset size of zero",
+    body: receiptBody({
+      assets: [
+        {
+          name: assets[0].name,
+          size: 0,
+          digest: digest(assets[0].data),
+        },
+      ],
+    }),
+    message: /Invalid validation asset/,
+  },
+  {
+    name: "a stored asset digest that is not sha256",
+    body: receiptBody({
+      assets: [
+        {
+          name: assets[0].name,
+          size: assets[0].data.length,
+          digest: "md5:0",
+        },
+      ],
+    }),
+    message: /Invalid validation asset/,
+  },
+  {
+    name: "an assets value that is not a list",
+    body: receiptBody({ assets: {} }),
+    message: /Invalid validation assets/,
+  },
+]) {
+  test(`recovery rejects ${name} before any write`, async () => {
+    const { state, api } = server();
+    await publishRelease({ api, candidate, assets });
+    state.release.body = body;
+    state.operations = [];
+    await assert.rejects(recoverPublishedRelease({ api, candidate }), message);
+    assert(
+      state.operations.every((operation) => operation.startsWith("GET ")),
+      state.operations.join(", "),
+    );
+  });
+}
+
+// The asset copy guard runs after the receipt checks and before the tag check,
+// the image check, and the label writes. A stored size that differs from the
+// remote size is the shortest way to reach it.
+test("recovery rejects a remote asset with another size before any write", async () => {
+  const { state, api } = server();
+  await publishRelease({ api, candidate, assets });
+  state.release.body = receiptBody({
+    assets: [
+      {
+        name: assets[0].name,
+        size: assets[0].data.length + 1,
+        digest: digest(assets[0].data),
+      },
+    ],
+  });
+  state.operations = [];
+  await assert.rejects(
+    recoverPublishedRelease({ api, candidate }),
+    /missing a complete asset/,
+  );
+  assert(
+    state.operations.every((operation) => operation.startsWith("GET ")),
+    state.operations.join(", "),
+  );
+});
+
+// An image release must keep the tested digest in the receipt and must verify
+// the stored digest with a function before the recovery writes a label.
+for (const { name, imageDigest, verifyImage, message } of [
+  {
+    name: "an image receipt with a digest that is not sha256",
+    imageDigest: "latest",
+    verifyImage: async () => {},
+    message: /Missing published image verification/,
+  },
+  {
+    name: "an image recovery without a verify function",
+    imageDigest: `sha256:${"1".repeat(64)}`,
+    verifyImage: undefined,
+    message: /Missing published image verification/,
+  },
+]) {
+  test(`recovery rejects ${name} before any write`, async () => {
+    const image = { ...candidate, kind: "image", project: "kairos-fedora" };
+    const { state, api } = server();
+    await publishRelease({
+      api,
+      candidate: image,
+      assets,
+      imageDigest: `sha256:${"1".repeat(64)}`,
+      promote: async () => {},
+    });
+    state.release.body = receiptBody({
+      tag: image.tag,
+      project: image.project,
+      imageDigest,
+    });
+    state.operations = [];
+    await assert.rejects(
+      recoverPublishedRelease({ api, candidate: image, verifyImage }),
+      message,
+    );
+    assert(
+      state.operations.every((operation) => operation.startsWith("GET ")),
+      state.operations.join(", "),
+    );
+  });
+}
+
+test("recovery rejects a tag that changed after the verification before the label writes", async () => {
+  const { state, api } = server();
+  await publishRelease({ api, candidate, assets });
+  state.operations = [];
+  let reads = 0;
+  const racing = async (path, options) => {
+    const result = await api(path, options);
+    // The tag reads are the first and the last request of a published
+    // recovery. Report another commit on the second read only.
+    if (path.startsWith("git/ref/tags/") && ++reads === 2)
+      return { object: { type: "commit", sha: "b".repeat(40) } };
+    return result;
+  };
+  // The receipt read comes before the second tag read, so the wrapper reads
+  // through the server and replaces that one answer.
+  await assert.rejects(
+    recoverPublishedRelease({ api: racing, candidate }),
+    /tag changed during recovery/,
+  );
+  assert(
+    state.operations.every((operation) => operation.startsWith("GET ")),
+    state.operations.join(", "),
+  );
+});
+
+// A commit that is not a full SHA cannot be tagged or verified, so the guard
+// runs before the first request. A full SHA makes the same call proceed, so the
+// assertion depends on the value and not only on the error.
+test("a candidate commit that is not a full SHA stops all writes", async () => {
+  const { state, api } = server();
+  for (const sha of ["abc", "a".repeat(39), `${"a".repeat(40)}0`])
+    await assert.rejects(
+      publishRelease({ api, candidate: { ...candidate, sha }, assets }),
+      { message: "Invalid release commit" },
+    );
+  assert.deepEqual(state.operations, []);
+  await publishRelease({ api, candidate, assets });
+  assert.equal(state.release.draft, false);
+});
+
+// The guard runs after the receipt check and before the draft is published and
+// the labels move, so a release with a removed asset must keep both.
+test("a published release without a stored asset stops before the draft is published", async () => {
+  const { state, api } = server();
+  await publishRelease({ api, candidate, assets });
+  state.assets = [];
+  state.operations = [];
+  await assert.rejects(
+    publishRelease({ api, candidate, assets }),
+    /Published release is missing an asset/,
+  );
+  assert(
+    state.operations.every((operation) => operation.startsWith("GET ")),
+    state.operations.join(", "),
+  );
+  assert.equal(state.release.draft, false);
+  assert.deepEqual(state.labels, ["autorelease: tagged"]);
+});
+
+// The remote bytes must match the receipt even when the size matches. The
+// release stays a draft so a later run can replace the asset.
+test("asset bytes that differ from the receipt stop before the draft is published", async () => {
+  const { state, api } = server();
+  state.failAfter = "POST releases";
+  await assert.rejects(
+    publishRelease({ api, candidate, assets }),
+    /Interrupted/,
+  );
+  state.assets.push({
+    id: 1,
+    name: assets[0].name,
+    state: "uploaded",
+    size: assets[0].data.length,
+    data: Buffer.from("kind: ConfigMap\n"),
+  });
+  state.operations = [];
+  await assert.rejects(
+    publishRelease({ api, candidate, assets }),
+    /Release asset content differs/,
+  );
+  assert(
+    state.operations.every((operation) => operation.startsWith("GET ")),
+    state.operations.join(", "),
+  );
+  assert.equal(state.release.draft, true);
+  assert.deepEqual(state.labels, ["autorelease: pending"]);
+});
+
+// The tag can move while the assets upload. The last check reads it again and
+// stops before the draft is published and the labels move.
+test("a tag that moved during publication stops before the draft is published", async () => {
+  const { state, api } = server();
+  let reads = 0;
+  const racing = async (path, options) => {
+    const result = await api(path, options);
+    // The first read runs before the tag write and the last read runs after the
+    // uploads. Report another commit on the last read only.
+    if (path.startsWith("git/ref/tags/") && ++reads === 2)
+      return { object: { type: "commit", sha: "b".repeat(40) } };
+    return result;
+  };
+  await assert.rejects(
+    publishRelease({ api: racing, candidate, assets }),
+    /Release tag changed during publication/,
+  );
+  assert.equal(state.release.draft, true);
+  assert.deepEqual(state.labels, ["autorelease: pending"]);
+});
+
+// An image rebuild may return other bytes and still reuse the first receipt, so
+// a draft can name an asset that the caller did not rebuild. The guard asks for
+// a restore instead of publishing an incomplete release and writes nothing.
+test("a draft asset with no local copy stops before any write", async () => {
+  const image = { ...candidate, kind: "image", project: "kairos-fedora" };
+  const { state, api } = server();
+  const imageDigest = `sha256:${"1".repeat(64)}`;
+  const promote = () => assert.fail("unexpected image promotion");
+  state.failAfter = "POST releases";
+  await assert.rejects(
+    publishRelease({ api, candidate: image, assets, imageDigest, promote }),
+    /Interrupted/,
+  );
+  state.operations = [];
+  await assert.rejects(
+    publishRelease({ api, candidate: image, assets: [], imageDigest, promote }),
+    /Validated asset is unavailable/,
+  );
+  assert(
+    state.operations.every((operation) => operation.startsWith("GET ")),
+    state.operations.join(", "),
+  );
+  assert.equal(state.release.draft, true);
+  assert.deepEqual(state.assets, []);
+});
+
 test("published image recovery checks the saved digest before completing labels", async () => {
   const { state, api } = server();
   const image = { ...candidate, kind: "image", project: "kairos-fedora" };
@@ -459,6 +732,38 @@ test("an image candidate without a tested digest stops before any write", async 
   assert.equal(state.tag, null);
   assert.equal(state.release, null);
   assert(state.operations.every((operation) => operation.startsWith("GET ")));
+});
+
+// A release that exists without a body cannot carry a receipt, so the guard
+// asks for one instead of reading a missing value.
+test("an existing release without a body stops before any write", async () => {
+  const { state, api } = server();
+  await publishRelease({ api, candidate, assets });
+  state.release.body = undefined;
+  state.operations = [];
+  await assert.rejects(publishRelease({ api, candidate, assets }), {
+    message: "Existing release has no validation receipt",
+  });
+  assert(
+    state.operations.every((operation) => operation.startsWith("GET ")),
+    state.operations.join(", "),
+  );
+  assert.equal(state.release.draft, false);
+});
+
+test("a receipt that names another candidate stops recovery before any write", async () => {
+  const { state, api } = server();
+  await publishRelease({ api, candidate, assets });
+  state.release.body = receiptBody({ sha: "b".repeat(40) });
+  state.operations = [];
+  await assert.rejects(recoverPublishedRelease({ api, candidate }), {
+    message: "Existing release identifies a different candidate",
+  });
+  assert(
+    state.operations.every((operation) => operation.startsWith("GET ")),
+    state.operations.join(", "),
+  );
+  assert.deepEqual(state.labels, ["autorelease: tagged"]);
 });
 
 test("a receipt that names a different candidate stops recovery before any write", async () => {
