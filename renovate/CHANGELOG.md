@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.11.0](https://github.com/marinatedconcrete/config/compare/renovate-config-2.10.0...renovate-config-2.11.0) (2026-12-02)
+
+
+### Features
+
+* **e2fsprogs:** add an image that formats ext4 file systems ([#1230](https://github.com/marinatedconcrete/config/issues/1230)) ([07d538f](https://github.com/marinatedconcrete/config/commit/07d538f73b385563bccab4dfe49cb2351ce3c931))
+
 ## [2.10.0](https://github.com/marinatedconcrete/config/compare/renovate-config-2.9.0...renovate-config-2.10.0) (2026-11-29)
 
 
