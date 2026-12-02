@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   CONSUMER_ONLY_MANAGERS,
@@ -39,6 +41,48 @@ test("a plain string is a glob", () => {
   assert.ok(patternToRegExp("a/{b,c}.json").test("a/c.json"));
   assert.ok(!patternToRegExp("a/{b,c}.json").test("a/d.json"));
   assert.ok(!patternToRegExp("a?.json").test("a.json"));
+});
+
+// The script runs only when Node starts the file, so a test that calls
+// checkRenovateConfig() would still pass if the block stopped calling main().
+// Start the script in a temporary repository that has one Renovate file and
+// no custom manager. The success message and exit 0 need the whole run, so the
+// test covers the git file list, the JSON parse, and the final line together.
+test("a run in a repository with one clean Renovate file reports it and exits 0", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "renovate-entry-"));
+  try {
+    const git = (...args) =>
+      execFileSync("git", ["-C", dir, ...args], {
+        encoding: "utf8",
+        stdio: "pipe",
+      });
+    git("init", "--quiet");
+    writeFileSync(path.join(dir, "renovate.json"), '{"customManagers":[]}\n');
+    git("add", "renovate.json");
+    git(
+      "-c",
+      "user.email=test@example.invalid",
+      "-c",
+      "user.name=Test",
+      "commit",
+      "--quiet",
+      "-m",
+      "init",
+    );
+    const result = spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL("./renovate-checks.mjs", import.meta.url))],
+      { cwd: dir, encoding: "utf8" },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, "");
+    assert.equal(
+      result.stdout,
+      "Checked 1 Renovate file(s). No problems found.\n",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("a manager that finds a file and a match passes", () => {
