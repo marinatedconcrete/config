@@ -382,11 +382,18 @@ test("a QA page that misses a privileged name or a sentence member fails", () =>
 function runCli({ qa, risk, metadata }) {
   const dir = tempDir("pages-cli-");
   try {
-    const script = join(dir, "kustomization", "pod-security-check", "pages-check.mjs");
+    const script = join(
+      dir,
+      "kustomization",
+      "pod-security-check",
+      "pages-check.mjs",
+    );
     const tests = join(dir, "kustomization", "tests");
     mkdirSync(join(dir, "docs", "qa"), { recursive: true });
     mkdirSync(tests, { recursive: true });
-    mkdirSync(join(dir, "kustomization", "pod-security-check"), { recursive: true });
+    mkdirSync(join(dir, "kustomization", "pod-security-check"), {
+      recursive: true,
+    });
     writeFileSync(script, copyFileText(join(here, "pages-check.mjs")));
     for (const [name, text] of Object.entries(metadata)) {
       mkdirSync(join(tests, name), { recursive: true });
