@@ -26,6 +26,7 @@ GitHub and GHCR do not support one transaction for all publication operations.
 | Kustomize component    | Component tests and Kustomize build                     | Nonempty YAML manifest      |
 | Kairos Fedora          | Image build and installation/startup tests              | Tested image digest in GHCR |
 | Buildah Action Runner  | Image build and smoke test                              | Tested image digest in GHCR |
+| e2fsprogs              | Image build and smoke test                              | Tested image digest in GHCR |
 | GitHub Runner CI       | Image build, smoke test, and Actions job-container test | Tested image digest in GHCR |
 | VSCode SSH Server      | Image build and smoke test                              | Tested image digest in GHCR |
 | Ansible collection     | ansible-lint and component tests                        | Git tag and GitHub release  |
