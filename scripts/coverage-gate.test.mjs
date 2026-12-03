@@ -962,16 +962,12 @@ test("prepareKcov fills the PATH and the user id defaults from the process", () 
   const dir = tempDir("prepare-default-");
   const stub = path.join(dir, "stub");
   mkdirSync(stub);
-  writeFileSync(
-    path.join(stub, "kcov"),
-    `#!${REAL_BASH}\nexit 0\n`,
-    { mode: 0o755 },
-  );
-  writeFileSync(
-    path.join(stub, "bash"),
-    `#!${REAL_BASH}\nexit 0\n`,
-    { mode: 0o755 },
-  );
+  writeFileSync(path.join(stub, "kcov"), `#!${REAL_BASH}\nexit 0\n`, {
+    mode: 0o755,
+  });
+  writeFileSync(path.join(stub, "bash"), `#!${REAL_BASH}\nexit 0\n`, {
+    mode: 0o755,
+  });
   const parent = path.join(dir, "keep");
   const savedPath = process.env.PATH;
   const savedGetuid = process.getuid;
@@ -981,11 +977,7 @@ test("prepareKcov fills the PATH and the user id defaults from the process", () 
       value: () => 1000,
       configurable: true,
     });
-    const nonRoot = prepareKcov(
-      dir,
-      { minFoundLines: { "s.sh": 1 } },
-      parent,
-    );
+    const nonRoot = prepareKcov(dir, { minFoundLines: { "s.sh": 1 } }, parent);
     assert.equal(nonRoot.error, undefined, JSON.stringify(nonRoot));
     assert.ok(nonRoot.kcovDir, Object.keys(nonRoot));
     assert.equal(nonRoot.kcov, path.join(stub, "kcov"));
@@ -994,11 +986,7 @@ test("prepareKcov fills the PATH and the user id defaults from the process", () 
       value: () => 0,
       configurable: true,
     });
-    const asRoot = prepareKcov(
-      dir,
-      { minFoundLines: { "s.sh": 1 } },
-      parent,
-    );
+    const asRoot = prepareKcov(dir, { minFoundLines: { "s.sh": 1 } }, parent);
     assert.match(asRoot.error, /cannot trace bash as root/);
     assert.equal(existsSync(parent), false);
   } finally {
