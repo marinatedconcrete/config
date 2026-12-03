@@ -90,10 +90,33 @@ test("a manager whose patterns match no file fails and is named", () => {
   assert.match(failure, /matches no file/);
 });
 
+// A manager that names no managerFilePatterns matches no file, because an
+// empty list gives an empty set of candidates. The name has no managerFilePatterns
+// value, as the script writes it, so the message shows the omitted value.
+test("a manager with no managerFilePatterns matches no file", () => {
+  const [failure] = run(
+    [manager({ description: "Update tools", managerFilePatterns: undefined })],
+    { "b.yml": "version: 1" },
+  );
+  assert.match(failure, /managerFilePatterns undefined/);
+  assert.match(failure, /matches no file/);
+  assert.doesNotMatch(failure, /matches \d+ file\(s\)/);
+});
+
 test("a manager whose matchStrings match no text fails", () => {
   const [failure] = run([manager({})], { "a.yml": "nothing here" });
   assert.match(failure, /customManagers\[0\]/);
   assert.match(failure, /no matchStrings entry matches/);
+});
+
+test("a manager with no matchStrings matches no text", () => {
+  const [failure] = run([manager({ matchStrings: undefined })], {
+    "a.yml": "version: 1",
+  });
+  assert.match(
+    failure,
+    /matches 1 file\(s\), but no matchStrings entry matches/,
+  );
 });
 
 test("one matching matchStrings entry is enough", () => {
@@ -174,6 +197,27 @@ test("the real consumer-only list names real managers", () => {
   }
 });
 
+// The script reads a matched file with readFileSync. Use that reader here, so
+// the test uses the same file access. The test reads the real renovate.json,
+// which has text that the matchStrings entry finds.
+test("a manager that reads a real file finds the text", () => {
+  const failures = findDeadManagers({
+    file: "renovate.json",
+    config: {
+      customManagers: [
+        manager({
+          managerFilePatterns: ["/^renovate\\.json$/"],
+          matchStrings: ["(?<currentValue>renovate-config)"],
+        }),
+      ],
+    },
+    files: ["renovate.json"],
+    readFile: (name) =>
+      readFileSync(new URL(`../${name}`, import.meta.url), "utf8"),
+  });
+  assert.deepEqual(failures, []);
+});
+
 test("a glob ignores case and a regular expression does not", () => {
   assert.ok(patternToRegExp("**/containerfile").test("images/a/Containerfile"));
   assert.ok(patternToRegExp("/^a\\.yml$/").test("a.yml"));
@@ -201,6 +245,33 @@ test("a managerFilePatterns value that is a string is read as one pattern", () =
     }),
     [],
   );
+});
+
+// The run checks the failures before it checks for a config. A repository that
+// has a file with a dead manager exits 1 and names the manager. A repository
+// with no Renovate file exits 2 at the next check, so the first check runs.
+test("a run that finds a dead manager fails and names it", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "renovate-dead-"));
+  try {
+    const file = path.join(dir, "renovate.json");
+    const config = {
+      customManagers: [manager({ managerFilePatterns: ["/^missing\\.yml$/"] })],
+    };
+    writeFileSync(file, `${JSON.stringify(config)}\n`);
+    execFileSync("git", ["-C", dir, "init", "--quiet"], { stdio: "pipe" });
+    execFileSync("git", ["-C", dir, "add", "renovate.json"], { stdio: "pipe" });
+    const result = spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL("./renovate-checks.mjs", import.meta.url))],
+      { cwd: dir, encoding: "utf8" },
+    );
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /^FAIL: /);
+    assert.match(result.stderr, /matches no file in the repository\.\n$/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("a run that finds no Renovate file fails", () => {
