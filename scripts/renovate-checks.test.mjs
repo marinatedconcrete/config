@@ -78,6 +78,50 @@ test("a run in a repository with one clean Renovate file reports it and exits 0"
   }
 });
 
+// The same fixture also proves that the CLI reads a matched file with
+// readFileSync. A custom manager that matches a tracked a.yml passes only if
+// the run reads that file and finds the text. The test controls the input, so
+// the success does not depend on the preset names in the repository's
+// renovate.json.
+test("a run in a repository with a matching custom manager reports it and exits 0", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "renovate-entry-"));
+  try {
+    const git = (...args) =>
+      execFileSync("git", ["-C", dir, ...args], {
+        encoding: "utf8",
+        stdio: "pipe",
+      });
+    git("init", "--quiet");
+    writeFileSync(path.join(dir, "a.yml"), "version: 1\n");
+    writeFileSync(
+      path.join(dir, "renovate.json"),
+      JSON.stringify({
+        customManagers: [
+          {
+            customType: "regex",
+            managerFilePatterns: ["/^a\\.yml$/"],
+            matchStrings: ["version: (?<currentValue>.+)"],
+          },
+        ],
+      }) + "\n",
+    );
+    git("add", "a.yml", "renovate.json");
+    const result = spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL("./renovate-checks.mjs", import.meta.url))],
+      { cwd: dir, encoding: "utf8" },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, "");
+    assert.equal(
+      result.stdout,
+      "Checked 1 Renovate file(s). No problems found.\n",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a manager that finds a file and a match passes", () => {
   assert.deepEqual(run([manager({})], { "a.yml": "version: 1" }), []);
 });
@@ -195,27 +239,6 @@ test("the real consumer-only list names real managers", () => {
     );
     assert.ok(reason.length > 0);
   }
-});
-
-// The script reads a matched file with readFileSync. Use that reader here, so
-// the test uses the same file access. The test reads the real renovate.json,
-// which has text that the matchStrings entry finds.
-test("a manager that reads a real file finds the text", () => {
-  const failures = findDeadManagers({
-    file: "renovate.json",
-    config: {
-      customManagers: [
-        manager({
-          managerFilePatterns: ["/^renovate\\.json$/"],
-          matchStrings: ["(?<currentValue>renovate-config)"],
-        }),
-      ],
-    },
-    files: ["renovate.json"],
-    readFile: (name) =>
-      readFileSync(new URL(`../${name}`, import.meta.url), "utf8"),
-  });
-  assert.deepEqual(failures, []);
 });
 
 test("a glob ignores case and a regular expression does not", () => {
