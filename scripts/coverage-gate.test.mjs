@@ -958,19 +958,55 @@ test("shell report: a file and a total with no measured line print 0.0", () => {
   );
 });
 
-test("prepareKcov uses the process PATH for a non-root process when the options are left out", () => {
+test("prepareKcov fills the PATH and the user id defaults from the process", () => {
   const dir = tempDir("prepare-default-");
+  const stub = path.join(dir, "stub");
+  mkdirSync(stub);
+  writeFileSync(
+    path.join(stub, "kcov"),
+    `#!${REAL_BASH}\nexit 0\n`,
+    { mode: 0o755 },
+  );
+  writeFileSync(
+    path.join(stub, "bash"),
+    `#!${REAL_BASH}\nexit 0\n`,
+    { mode: 0o755 },
+  );
+  const parent = path.join(dir, "keep");
+  const savedPath = process.env.PATH;
+  const savedGetuid = process.getuid;
   try {
-    const parent = path.join(dir, "keep");
-    // The process PATH may hold kcov and may not, so assert on the shape and
-    // not on the outcome. The call leaves both options out, so prepareKcov must
-    // fill them from the process. Run it as root and at a non-root user to make
-    // the uid default false where the shell can change user, and true where it
-    // cannot.
-    const result = prepareKcov(dir, { minFoundLines: { "s.sh": 1 } }, parent);
-    assert.equal(typeof result, "object");
-    assert.ok("error" in result || "kcovDir" in result, Object.keys(result));
+    process.env.PATH = stub;
+    Object.defineProperty(process, "getuid", {
+      value: () => 1000,
+      configurable: true,
+    });
+    const nonRoot = prepareKcov(
+      dir,
+      { minFoundLines: { "s.sh": 1 } },
+      parent,
+    );
+    assert.equal(nonRoot.error, undefined, JSON.stringify(nonRoot));
+    assert.ok(nonRoot.kcovDir, Object.keys(nonRoot));
+    assert.equal(nonRoot.kcov, path.join(stub, "kcov"));
+    rmSync(parent, { recursive: true, force: true });
+    Object.defineProperty(process, "getuid", {
+      value: () => 0,
+      configurable: true,
+    });
+    const asRoot = prepareKcov(
+      dir,
+      { minFoundLines: { "s.sh": 1 } },
+      parent,
+    );
+    assert.match(asRoot.error, /cannot trace bash as root/);
+    assert.equal(existsSync(parent), false);
   } finally {
+    process.env.PATH = savedPath;
+    Object.defineProperty(process, "getuid", {
+      value: savedGetuid,
+      configurable: true,
+    });
     rmSync(dir, { recursive: true, force: true });
   }
 });
