@@ -12,7 +12,6 @@ import os from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  ROOT,
   badgeLevelFor,
   checkPages,
   componentPathFor,
@@ -376,36 +375,25 @@ test("a QA page that misses a privileged name or a sentence member fails", () =>
   );
 });
 
-// Run a copy of the module against a temporary tree. The copy reads the pages
-// and metadata that the caller writes, and the caller chooses the page text.
+// Run an unmodified copy of the module against a temporary tree that has the
+// repository layout. The copy reads the pages and metadata at their
+// repository-relative paths, so the subprocess exercises the path calculation
+// in pages-check.mjs, not a caller-chosen set of absolute paths.
 function runCli({ qa, risk, metadata }) {
   const dir = tempDir("pages-cli-");
   try {
-    const script = join(dir, "pages-check.mjs");
-    writeFileSync(
-      script,
-      copyFileText(join(here, "pages-check.mjs"))
-        .replace(
-          'join(ROOT, "docs", "qa", "kustomization-components.md")',
-          JSON.stringify(join(dir, "pages", "qa.md")),
-        )
-        .replace(
-          'join(ROOT, "docs", "risk-tiers.md")',
-          JSON.stringify(join(dir, "pages", "risk.md")),
-        )
-        .replace(
-          'join(ROOT, "kustomization", "tests")',
-          JSON.stringify(join(dir, "tests")),
-        ),
-    );
-    mkdirSync(join(dir, "pages"), { recursive: true });
-    mkdirSync(join(dir, "tests"), { recursive: true });
+    const script = join(dir, "kustomization", "pod-security-check", "pages-check.mjs");
+    const tests = join(dir, "kustomization", "tests");
+    mkdirSync(join(dir, "docs", "qa"), { recursive: true });
+    mkdirSync(tests, { recursive: true });
+    mkdirSync(join(dir, "kustomization", "pod-security-check"), { recursive: true });
+    writeFileSync(script, copyFileText(join(here, "pages-check.mjs")));
     for (const [name, text] of Object.entries(metadata)) {
-      mkdirSync(join(dir, "tests", name), { recursive: true });
-      writeFileSync(join(dir, "tests", name, "metadata.yml"), text);
+      mkdirSync(join(tests, name), { recursive: true });
+      writeFileSync(join(tests, name, "metadata.yml"), text);
     }
-    writeFileSync(join(dir, "pages", "qa.md"), qa);
-    writeFileSync(join(dir, "pages", "risk.md"), risk);
+    writeFileSync(join(dir, "docs", "qa", "kustomization-components.md"), qa);
+    writeFileSync(join(dir, "docs", "risk-tiers.md"), risk);
     const result = spawnSync(process.execPath, [script], { encoding: "utf8" });
     return {
       status: result.status,
