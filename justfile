@@ -308,6 +308,7 @@ pod-security-lint:
     # version, as the component tests do, so a spent rate limit cannot fail the
     # gate.
     minikube start --interactive=false --profile="${profile}" --kubernetes-version="${version}" --cni=kindnet --force
+    python3 kustomization/pod-security-check/validate_metadata_test.py
     bash kustomization/pod-security-check/test.sh "${profile}"
     bash kustomization/pod-security-check/check.sh "${profile}"
 
