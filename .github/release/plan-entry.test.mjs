@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -140,4 +140,128 @@ test("the command line writes an empty plan and the error with no repository", (
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+// The entry block reads GITHUB_REPOSITORY, GH_TOKEN, and RELEASE_PR. It then
+// makes the GitHub client and the API client from their values. The tests
+// above reach that block only with malformed input, so a wrong read of a
+// variable stays unseen. A resolver makes "release-please" a stub. The preload
+// also replaces fetch, so the API client records each request, with its
+// authorization header, and returns a fixed response. The test suite makes no network request.
+const hooks = `export async function resolve(specifier, context, next) {
+  if (specifier === "release-please")
+    return next(new URL("./release-please-stub.mjs", import.meta.url).href, {
+      ...context,
+      importAttributes: { type: "module" },
+    });
+  return next(specifier, context);
+}
+`;
+const stub = `import { appendFileSync } from "node:fs";
+export class GitHub {
+  static async create(options) {
+    appendFileSync(
+      process.env.STUB_LOG,
+      JSON.stringify({ create: options }) + "\\n",
+    );
+    return {
+      pullRequestIterator: async function* () {},
+      getPullRequest: async (number) => ({
+        number,
+        labels: ["autorelease: pending"],
+        sha: "b".repeat(40),
+      }),
+    };
+  }
+}
+export class Manifest {
+  static async fromManifest() {
+    return { buildReleases: async () => [] };
+  }
+}
+`;
+const preload = `import { appendFileSync } from "node:fs";
+import { register } from "node:module";
+register(new URL("./hooks.mjs", import.meta.url));
+globalThis.fetch = async (url, { method = "GET", headers = {} } = {}) => {
+  appendFileSync(
+    process.env.STUB_LOG,
+    JSON.stringify({ fetch: url, method, authorization: headers.Authorization }) +
+      "\\n",
+  );
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({
+      merged: true,
+      base: { ref: "main" },
+      merge_commit_sha: "b".repeat(40),
+    }),
+    text: async () => "",
+  };
+};
+`;
+
+function runEntry(env) {
+  const dir = mkdtempSync(join(tmpdir(), "plan-entry-test-"));
+  for (const [name, text] of [
+    ["hooks.mjs", hooks],
+    ["release-please-stub.mjs", stub],
+    ["preload.mjs", preload],
+  ])
+    writeFileSync(join(dir, name), text);
+  const output = join(dir, "output.md");
+  const log = join(dir, "log.txt");
+  const result = spawnSync(
+    process.execPath,
+    ["--import", join(dir, "preload.mjs"), planPath],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        GITHUB_OUTPUT: output,
+        STUB_LOG: log,
+        ...env,
+      },
+    },
+  );
+  const written = readFileSync(output, "utf8");
+  const records = readFileSync(log, "utf8")
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => JSON.parse(line));
+  rmSync(dir, { recursive: true, force: true });
+  return { result, written, records };
+}
+
+test("the entry point reads the repository and makes the release client", () => {
+  const { result, written, records } = runEntry({
+    GITHUB_REPOSITORY: "owner/repo",
+    GH_TOKEN: "test-token",
+    RELEASE_PR: "",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(written, /^candidates=\[\]$/m);
+  assert.match(written, /^errors=\[\]$/m);
+  assert.deepEqual(records, [
+    { create: { owner: "owner", repo: "repo", token: "test-token" } },
+  ]);
+});
+
+test("the entry point reads RELEASE_PR and asks for that pull request", () => {
+  const { written, records } = runEntry({
+    GITHUB_REPOSITORY: "owner/repo",
+    GH_TOKEN: "test-token",
+    RELEASE_PR: "41",
+  });
+  assert.deepEqual(records.at(-1), {
+    fetch: "https://api.github.com/repos/owner/repo/pulls/41",
+    method: "GET",
+    authorization: "Bearer test-token",
+  });
+  assert.match(
+    written,
+    /^errors=\["Release planning: Expected one release for the specified PR"\]$/m,
+  );
+  assert.doesNotMatch(written, /^candidates=\[[^\]]+\]$/m);
 });
