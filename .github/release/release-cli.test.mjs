@@ -1,7 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { dirname } from "node:path";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as publishCli from "./publish-cli.mjs";
 import * as recoverCli from "./recover-cli.mjs";
@@ -539,3 +547,132 @@ for (const script of ["publish-cli.mjs", "recover-cli.mjs"]) {
     assert.doesNotMatch(result.stderr, /api\.github\.com/);
   });
 }
+
+// The CLI guard reads IMAGE_NOTES and IMAGE_DIGEST in addition to the
+// candidate. A wrong reading of either value changes the asset list and the
+// digest of a release. No test above starts the script with these variables.
+// A runner file replaces fetch with a small GitHub and runs the script, so a
+// test can read the release body that the guard produced.
+const runner = `import { writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const calls = [];
+const reply = (status, body) => ({
+  ok: status < 400,
+  status,
+  json: async () => body,
+  text: async () => JSON.stringify(body ?? null),
+});
+globalThis.fetch = async (url, init = {}) => {
+  calls.push({ url, method: init.method ?? "GET", body: init.body });
+  if (url.includes("/git/ref/tags/")) return reply(404, null);
+  if (url.includes("/git/refs")) return reply(201, {});
+  if (url.endsWith("/releases") && init.method === "POST")
+    return reply(201, {
+      id: 1,
+      draft: true,
+      upload_url: "https://uploads.test/1{?name,label}",
+    });
+  if (url.includes("/releases?per_page=100&page=1")) return reply(200, []);
+  if (url.includes("/releases/1/assets?per_page=100&page=1"))
+    return reply(200, []);
+  return reply(404, null);
+};
+process.argv[1] = process.env.SCRIPT_PATH;
+try {
+  await import(pathToFileURL(process.env.SCRIPT_PATH).href);
+} catch (error) {
+  process.stderr.write(String(error));
+}
+writeFileSync(process.env.CALLS_FILE, JSON.stringify(calls));
+`;
+
+function runEntry({ notes = "", digest, artifacts }) {
+  const dir = mkdtempSync(join(tmpdir(), "release-cli-test-"));
+  const work = join(dir, "work");
+  mkdirSync(join(work, "artifacts"), { recursive: true });
+  for (const [name, data] of Object.entries(artifacts)) {
+    writeFileSync(join(work, "artifacts", name), data);
+  }
+  writeFileSync(
+    join(work, "artifacts", "validation.json"),
+    JSON.stringify({
+      manifest: notes,
+      sha: image.sha,
+      tag: image.tag,
+    }),
+  );
+  writeFileSync(join(dir, "runner.mjs"), runner);
+  writeFileSync(join(work, "summary.md"), "");
+  const callsFile = join(dir, "calls.json");
+  const result = spawnSync(process.execPath, [join(dir, "runner.mjs")], {
+    encoding: "utf8",
+    cwd: work,
+    env: {
+      ...process.env,
+      CANDIDATE: JSON.stringify(image),
+      GITHUB_REPOSITORY: repository,
+      GH_TOKEN: "test-token",
+      GITHUB_STEP_SUMMARY: join(work, "summary.md"),
+      IMAGE_NOTES: notes,
+      IMAGE_DIGEST: digest,
+      SCRIPT_PATH: `${cliDir}/publish-cli.mjs`,
+      CALLS_FILE: callsFile,
+    },
+  });
+  const calls = JSON.parse(readFileSync(callsFile, "utf8"));
+  rmSync(dir, { recursive: true, force: true });
+  return { result, calls };
+}
+
+const releaseCall = (calls) =>
+  calls.find(
+    (call) => call.url.endsWith("/releases") && call.method === "POST",
+  );
+
+test("publish-cli.mjs reads IMAGE_NOTES true as notes and any other value as no notes", () => {
+  const notes = "Image notes from the artifact.";
+  const withNotes = runEntry({
+    notes: "true",
+    digest: sha256("c"),
+    artifacts: {
+      "kairos-fedora-sbom.cdx.json": Buffer.from("{}"),
+      "kairos-fedora-notes.md": notes,
+    },
+  });
+  const body = JSON.parse(releaseCall(withNotes.calls).body);
+  assert.match(body.body, new RegExp(notes));
+  assert.deepEqual(
+    withNotes.calls
+      .filter((call) => call.url.startsWith("https://uploads.test"))
+      .map((call) => decodeURIComponent(call.url.split("name=")[1])),
+    ["kairos-fedora-sbom.cdx.json"],
+  );
+  for (const value of ["false", "yes", ""]) {
+    const plain = runEntry({
+      notes: value,
+      digest: sha256("c"),
+      artifacts: {},
+    });
+    assert.deepEqual(
+      plain.calls.filter((call) => call.url.startsWith("https://uploads.test")),
+      [],
+    );
+    const plainBody = JSON.parse(releaseCall(plain.calls).body).body;
+    assert.doesNotMatch(plainBody, new RegExp(notes));
+    assert.match(plainBody, /^Release notes\.\n\n<!-- config-release: /);
+  }
+});
+
+test("publish-cli.mjs reads IMAGE_DIGEST and puts it in the release receipt", () => {
+  const digest = sha256("c");
+  const calls = runEntry({ digest, artifacts: {} }).calls;
+  const receipt = JSON.parse(releaseCall(calls).body);
+  const record = Buffer.from(
+    receipt.body.match(/config-release: ([A-Za-z0-9+/=]+)/)[1],
+    "base64",
+  ).toString();
+  assert.equal(JSON.parse(record).imageDigest, digest);
+  const missing = runEntry({ digest: "", artifacts: {} });
+  assert.match(missing.result.stderr, /Missing tested image digest/);
+});
