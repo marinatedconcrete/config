@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/marinatedconcrete/config/compare/kustomize-docker-hub-proxy@v1.0.0...kustomize-docker-hub-proxy@v1.0.1) (2026-12-04)
+
+
+### Other Changes
+
+* **package:** update ghcr.io/distribution/distribution docker tag to v3.1.3 ([#1286](https://github.com/marinatedconcrete/config/issues/1286)) ([ce4109f](https://github.com/marinatedconcrete/config/commit/ce4109ff68fd260a186f96f0e279d3fb8b933b79))
+
 ## 1.0.0 (2026-12-01)
 
 
