@@ -1,10 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  ROOT,
   badgeLevelFor,
   checkPages,
   componentPathFor,
@@ -14,6 +21,15 @@ import {
 } from "./pages-check.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+function tempDir(prefix) {
+  return mkdtempSync(join(os.tmpdir(), prefix));
+}
+
+// Read a file as text. The copies of the module below are written from it.
+function copyFileText(file) {
+  return readFileSync(file, "utf8");
+}
 
 const levels = () =>
   new Map([
@@ -189,6 +205,292 @@ test("the pages pass when the claims match the metadata", () => {
     "| [`forgejo-runner/worker-buildah`](z) and [`forgejo-runner/worker-docker`](w) | High | They run privileged job containers. |",
   ]);
   assert.deepEqual(checkPages(qa, risk, levels()), []);
+});
+
+// A page heading that the table reader does not find, an empty table, and a
+// table with no data rows each stop the reader with its own message, so a
+// layout change cannot quietly skip the check. A component row with no
+// metadata.yml is a problem, not a stop.
+test("a QA page with no table, an empty table, or a missing metadata row fails", () => {
+  assert.throws(
+    () =>
+      checkPages(
+        "# QA\n\nNo table here.\n",
+        riskPage([kubePrivilegedRow]),
+        levels(),
+      ),
+    { message: 'the page has no "The components are:" heading' },
+  );
+  assert.throws(
+    () =>
+      checkPages(
+        "The components are:\n\nA sentence after the heading.\n",
+        riskPage([kubePrivilegedRow]),
+        levels(),
+      ),
+    { message: 'the table under "The components are:" is empty' },
+  );
+  assert.throws(
+    () =>
+      checkPages(
+        "The components are:\n\n| Component | Released package | Pod Security level in README | Test |\n",
+        riskPage([kubePrivilegedRow]),
+        levels(),
+      ),
+    {
+      message: 'the table under "The components are:" has no header or rows',
+    },
+  );
+
+  const noMetadata = checkPages(
+    qaPage(["| `gone` | none | restricted | `gone` |"]),
+    riskPage([kubePrivilegedRow]),
+    levels(),
+  );
+  assert.ok(
+    noMetadata.includes("gone: no metadata.yml found"),
+    `expected a missing metadata problem, got: ${noMetadata.join(" | ")}`,
+  );
+});
+
+// A group row must cover a component that metadata.yml lists, and per-part
+// text must agree with each part. The per-part text here names one part with
+// the right level and one part with a level that metadata.yml does not have.
+test("a group row that covers nothing or states an unknown level fails", () => {
+  const coversNothing = checkPages(
+    qaPage(["| `absent/*` | none | restricted | - |"]),
+    riskPage([kubePrivilegedRow]),
+    levels(),
+  );
+  assert.ok(
+    coversNothing.includes(
+      "absent/*: the group covers no component in metadata.yml",
+    ),
+    `expected a group problem, got: ${coversNothing.join(" | ")}`,
+  );
+
+  const perPart = checkPages(
+    qaPage([
+      "| `forgejo-runner/*` | `kustomize-forgejo-runner` | base none, operator baseline | - |",
+    ]),
+    riskPage([
+      kubePrivilegedRow,
+      "| [`forgejo-runner/worker-buildah`](z) and [`forgejo-runner/worker-docker`](w) | High | They run privileged job containers. |",
+    ]),
+    levels(),
+  );
+  assert.ok(
+    perPart.includes(
+      'forgejo-runner/*: the row says "baseline" for operator but metadata.yml says "restricted"',
+    ),
+    `expected a per-part problem, got: ${perPart.join(" | ")}`,
+  );
+
+  const unknown = checkPages(
+    qaPage(["| `forgejo-runner/*` | `kustomize-forgejo-runner` | mixed | - |"]),
+    riskPage([
+      kubePrivilegedRow,
+      "| [`forgejo-runner/worker-buildah`](z) and [`forgejo-runner/worker-docker`](w) | High | They run privileged job containers. |",
+    ]),
+    levels(),
+  );
+  assert.ok(
+    unknown.includes(
+      'forgejo-runner/*: the row states an unknown level "mixed"',
+    ),
+    `expected an unknown level problem, got: ${unknown.join(" | ")}`,
+  );
+});
+
+// A group row may say "none" or one badge level for every part. Both forms
+// must fail when a part has a higher level.
+test("a group row that says none or one level fails when a part differs", () => {
+  // The metadata here has unrelated components at other levels, so a lone
+  // group row is a clean fixture for both arms.
+  const unrelated = () =>
+    new Map([
+      ["kube-vip", "privileged"],
+      ["kube-vip-wireguard", "privileged"],
+      ["forgejo-runner-base", "none"],
+      ["forgejo-runner-operator", "restricted"],
+      ["forgejo-runner-worker-container", "restricted"],
+    ]);
+  const privilegedRisk = riskPage([kubePrivilegedRow]);
+  const none = checkPages(
+    qaPage(["| `forgejo-runner/*` | `kustomize-forgejo-runner` | none | - |"]),
+    privilegedRisk,
+    unrelated(),
+  );
+  assert.ok(
+    none.includes(
+      'forgejo-runner/*: the row says "none" but parts have a level',
+    ),
+    `expected a none problem, got: ${none.join(" | ")}`,
+  );
+
+  const oneLevel = checkPages(
+    qaPage([
+      "| `forgejo-runner/*` | `kustomize-forgejo-runner` | baseline | - |",
+    ]),
+    privilegedRisk,
+    unrelated(),
+  );
+  assert.ok(
+    oneLevel.includes(
+      'forgejo-runner/*: the row says "baseline" but the parts differ (none, restricted, restricted)',
+    ),
+    `expected a parts differ problem, got: ${oneLevel.join(" | ")}`,
+  );
+});
+
+// A page that does not name a privileged component fails the name check, and a
+// sentence that sets the privileged set must name every member. The risk page
+// here names only redis, and the sentence names only redis as well.
+test("a QA page that misses a privileged name or a sentence member fails", () => {
+  const privileged = new Map([["kube-vip", "privileged"]]);
+  const qa = [
+    "# QA",
+    "",
+    "The components are:",
+    "",
+    "| Component | Released package | Pod Security level in README | Test |",
+    "|  --- |  --- |  --- |  --- |",
+    "| `kube-vip` | `kustomize-kube-vip` | privileged | `kube-vip` |",
+    "",
+    "Only `redis` runs at the privileged level.",
+  ].join("\n");
+  const risk = riskPage([
+    "| [`redis`](x) | Medium | It runs at the restricted level. |",
+  ]);
+  const problems = checkPages(qa, risk, privileged);
+  assert.ok(
+    problems.includes(
+      "kube-vip: the risk tier page does not name this privileged component",
+    ),
+    `expected a risk name problem, got: ${problems.join(" | ")}`,
+  );
+  assert.ok(
+    problems.some((problem) => problem.includes("does not name kube-vip")),
+    `expected a sentence problem, got: ${problems.join(" | ")}`,
+  );
+});
+
+// Run an unmodified copy of the module against a temporary tree that has the
+// repository layout. The copy reads the pages and metadata at their
+// repository-relative paths, so the subprocess exercises the path calculation
+// in pages-check.mjs, not a caller-chosen set of absolute paths.
+function runCli({ qa, risk, metadata }) {
+  const dir = tempDir("pages-cli-");
+  try {
+    const script = join(
+      dir,
+      "kustomization",
+      "pod-security-check",
+      "pages-check.mjs",
+    );
+    const tests = join(dir, "kustomization", "tests");
+    mkdirSync(join(dir, "docs", "qa"), { recursive: true });
+    mkdirSync(tests, { recursive: true });
+    mkdirSync(join(dir, "kustomization", "pod-security-check"), {
+      recursive: true,
+    });
+    writeFileSync(script, copyFileText(join(here, "pages-check.mjs")));
+    for (const [name, text] of Object.entries(metadata)) {
+      mkdirSync(join(tests, name), { recursive: true });
+      writeFileSync(join(tests, name, "metadata.yml"), text);
+    }
+    writeFileSync(join(dir, "docs", "qa", "kustomization-components.md"), qa);
+    writeFileSync(join(dir, "docs", "risk-tiers.md"), risk);
+    const result = spawnSync(process.execPath, [script], { encoding: "utf8" });
+    return {
+      status: result.status,
+      stdout: result.stdout,
+      stderr: result.stderr,
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const privilegedMetadata = {
+  "kube-vip": "podSecurity:\n  level: privileged\n",
+};
+
+// The command line reports every problem, one per line, and exits 1. Both
+// readers run here: the QA row states the wrong badge and the risk page has no
+// High row and does not name kube-vip.
+test("the command line reports a wrong claim and exits 1", () => {
+  const result = runCli({
+    qa: qaPage([
+      "| `kube-vip` | `kustomize-kube-vip` | restricted | `kube-vip` |",
+    ]),
+    risk: riskPage([
+      "| [`redis`](x) | Medium | It runs at the restricted level. |",
+    ]),
+    metadata: privilegedMetadata,
+  });
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stdout, "");
+  assert.equal(
+    result.stderr,
+    [
+      "pages: level claims that do not match metadata.yml:",
+      '- kube-vip: the row says "restricted" but the README badge is "privileged"',
+      "- the risk tier map has no High row that names the privileged Forgejo parts",
+      "- kube-vip: the risk tier page does not name this privileged component",
+      "",
+    ].join("\n"),
+  );
+});
+
+// The command line prints one line and exits 0 when every claim matches.
+test("the command line exits 0 when every claim matches", () => {
+  const result = runCli({
+    qa: qaPage([
+      "| `kube-vip` | `kustomize-kube-vip` | privileged | `kube-vip` |",
+    ]),
+    risk: riskPage([kubePrivilegedRow]),
+    metadata: privilegedMetadata,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, "");
+  assert.equal(
+    result.stdout,
+    "pages: every level claim matches metadata.yml.\n",
+  );
+});
+
+// A module imported by a script sets argv[1] to the script, and the guard sees
+// a different path, so the import prints nothing. A script with no entry path
+// is not the case here: the guard needs an argv[1] that differs from the
+// module, and such a script has no page to read.
+// A module that another file imports must not run the command line. The guard
+// compares the resolved entry path with this file, so an import from a script
+// whose entry path is the script prints nothing and exits 0. Without the
+// guard the import would print the success line of the real pages.
+test("an import of the module does not run the command line", () => {
+  const dir = tempDir("pages-import-");
+  try {
+    const importer = join(dir, "import.mjs");
+    writeFileSync(
+      importer,
+      [
+        'import assert from "node:assert/strict";',
+        "const mod = await import(process.env.PAGES_MODULE);",
+        'assert.equal(typeof mod.checkPages, "function");',
+        "",
+      ].join("\n"),
+    );
+    const result = spawnSync(process.execPath, [importer], {
+      encoding: "utf8",
+      env: { ...process.env, PAGES_MODULE: join(here, "pages-check.mjs") },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("the reader reads the real pages and their levels", () => {
