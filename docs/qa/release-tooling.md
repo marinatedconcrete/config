@@ -10,7 +10,7 @@ Use it to review a change to any of these files:
 - `.github/scripts/publish-draft-release.sh`. The `devcontainer-base` workflow uses this script to publish its draft release.
 - `.github/scripts/release-latest.sh`. This script tells the `devcontainer-base` workflow whether a draft release becomes the Latest release.
 - `release-please-config.json` and `.release-please-manifest.json`. These files list each released package and its current version.
-- `scripts/coverage-gate.mjs` and `.coverage-thresholds.json`. This script runs the Node suites, the shell tests, and the component test check. It writes the badge files. Its tests are in `scripts/coverage-gate.test.mjs`.
+- `scripts/coverage-gate.mjs` and `.coverage-thresholds.json`. This script runs the Node suites, the shell tests, and the component test check. When all checks pass and you specify `--badge-dir`, it writes the badge files. Its tests are in `scripts/coverage-gate.test.mjs`.
 
 The release workflows in `.github/workflows` call these files.
 Review a change to these workflows with this page also.
@@ -117,5 +117,6 @@ Do these checks when a change touches the release sequence, `plan.mjs`, or `publ
 
 - The coverage gate does not measure `kustomization/pod-security-check/check.sh`, because its tests need a cluster. It does not measure the image and devcontainer install scripts.
 - kcov counts the lines of a `jq` or `awk` program inside quotes as missed code. These lines lower the shell line coverage.
+- Add a test for the command-line entry check in `plan.mjs`.
 - Run source and component release validation on release PRs, before the merge.
 - Fix the exclusion of `ansible/requirements.txt`. The file is in `exclude-paths` for `ansible` in `release-please-config.json`. PR #1052 changed only this file, but the `ansible-collection` 2.0.0 changelog lists it.
