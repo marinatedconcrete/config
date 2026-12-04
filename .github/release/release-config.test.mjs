@@ -300,10 +300,12 @@ test("formatting alone does not create a release pull request", async () => {
 // A package name becomes a tag, an image tag, and a URL path. A name with a
 // character outside the set stops the plan. The configuration test above
 // rejects only an unknown path, so it does not show that the name check runs.
+// Each path below has a known kind, so only the name pattern can reject it. An
+// image path would fail the image allow list first and test nothing new.
 test("a package name with a character outside the set stops the plan", () => {
   for (const path of [
-    "images/my_image",
-    "images/My-Image",
+    "actions/my_image",
+    "actions/My-package",
     "actions/my.package",
     "kustomization/components/Bad",
   ]) {
