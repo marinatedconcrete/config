@@ -28,7 +28,6 @@ jobs:
       - name: Run Coverage Gate
         run: node scripts/coverage-gate.mjs --badge-dir "$RUNNER_TEMP/badges"
       - name: Upload Coverage Badges
-        if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-badges
@@ -38,14 +37,13 @@ jobs:
   # This job has a write token. It runs only for a push to main, and it runs no code from a branch.
   publish-badge:
     needs: coverage-gate
-    if: github.ref == 'refs/heads/main'
     concurrency:
       group: coverage-badge
       cancel-in-progress: false
       queue: max
     permissions:
-      contents: write
-    runs-on: ubuntu-latest
+      contents: read
+    runs-on: ubuntu-24.04-firewall
     steps:
       - name: Checkout Repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
