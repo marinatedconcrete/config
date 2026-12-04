@@ -3,7 +3,11 @@
   "build": {
     "cacheFrom": "ghcr.io/marinatedconcrete/config-devcontainer",
     "context": "..",
-    "dockerfile": "Containerfile"
+    "dockerfile": "Containerfile",
+    "options": [
+      "--secret",
+      "id=runner-ca,src=/etc/ssl/certs/ca-certificates.crt"
+    ]
   },
   "customizations": {
     "vscode": {
