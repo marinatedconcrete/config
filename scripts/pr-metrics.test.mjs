@@ -167,6 +167,17 @@ function fakeRunner(pullRequests, record) {
   };
 }
 
+test("parseArgs gives a numeric window and keeps the summary file path", () => {
+  assert.deepEqual(parseArgs(["--window-days", "7"]), {
+    windowDays: 7,
+    summaryFile: undefined,
+  });
+  assert.deepEqual(parseArgs(["--summary-file", "/tmp/summary.md"]), {
+    windowDays: DEFAULT_WINDOW_DAYS,
+    summaryFile: "/tmp/summary.md",
+  });
+});
+
 test("parseArgs gives the default window and no summary file for an empty list", () => {
   assert.deepEqual(parseArgs([]), {
     windowDays: DEFAULT_WINDOW_DAYS,
@@ -236,6 +247,31 @@ test("listPullRequests asks gh for every pull request and reads the JSON", async
       ],
     },
   ]);
+});
+
+test("listPullRequests passes every option to gh, not only JSON fields", async () => {
+  const record = [];
+  await listPullRequests(fakeRunner([], record));
+  const name = (value) => record[0].args.indexOf(value);
+  assert.notEqual(name("--state"), -1);
+  assert.equal(record[0].args[name("--state") + 1], "all");
+  assert.notEqual(name("--limit"), -1);
+  assert.equal(record[0].args[name("--limit") + 1], "10000");
+  assert.notEqual(name("--json"), -1);
+  assert.deepEqual(record[0].args[name("--json") + 1].split(","), [
+    "state",
+    "closedAt",
+    "labels",
+    "author",
+  ]);
+});
+
+test("listPullRequests gives the JSON from gh, not a fixed list", async () => {
+  const fromGh = await listPullRequests(
+    fakeRunner([pr("CLOSED", "2026-06-01T00:00:00Z", HIVE_PR_LABELS[0])]),
+  );
+  assert.equal(fromGh[0].state, "CLOSED");
+  assert.equal(fromGh[0].labels[0].name, HIVE_PR_LABELS[0]);
 });
 
 test("listPullRequests lets a gh error reach the caller", async () => {
