@@ -43,6 +43,17 @@ test("a plain string is a glob", () => {
   assert.ok(!patternToRegExp("a?.json").test("a.json"));
 });
 
+test("a ** at the end of a glob matches any suffix", () => {
+  assert.ok(patternToRegExp("docs/**").test("docs/a/b.md"));
+  assert.ok(patternToRegExp("docs/**").test("docs/"));
+});
+
+test("a **/ at the start of a glob matches with no directory", () => {
+  assert.ok(patternToRegExp("**/e2e.sh").test("e2e.sh"));
+  assert.ok(patternToRegExp("**/e2e.sh").test("images/a/e2e.sh"));
+  assert.ok(!patternToRegExp("**/e2e.sh").test("images/a/e2e.sh.bak"));
+});
+
 // The script runs only when Node starts the file, so a test that calls
 // checkRenovateConfig() would still pass if the block stopped calling main().
 // Start the script in a temporary repository that has one Renovate file and
