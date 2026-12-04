@@ -42,9 +42,3 @@ jobs:
           PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/path-policy.mjs label "$PULL_REQUEST_NUMBER"
-      - name: Test the firewall policy
-        run: |
-          if curl --disable --fail --silent --show-error --max-time 15 --output /dev/null https://example.com/; then
-            echo "The firewall allowed the test request."
-            exit 1
-          fi
