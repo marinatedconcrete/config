@@ -296,3 +296,33 @@ test("formatting alone does not create a release pull request", async () => {
     ),
   );
 });
+
+// A package name becomes a tag, an image tag, and a URL path. A name with a
+// character outside the set stops the plan. The configuration test above
+// rejects only an unknown path, so it does not show that the name check runs.
+test("a package name with a character outside the set stops the plan", () => {
+  for (const path of [
+    "images/my_image",
+    "images/My-Image",
+    "actions/my.package",
+    "kustomization/components/Bad",
+  ]) {
+    assert.throws(() => classifyReleasePath(path), {
+      message: `Unsupported release path: ${path}`,
+    });
+  }
+});
+
+test("a package name in the set gives its project and kind", () => {
+  assert.deepEqual(classifyReleasePath("images/e2fsprogs"), {
+    project: "e2fsprogs",
+    kind: "image",
+  });
+  assert.deepEqual(
+    classifyReleasePath("kustomization/components/pod-security"),
+    {
+      project: "kustomize-pod-security",
+      kind: "component",
+    },
+  );
+});
