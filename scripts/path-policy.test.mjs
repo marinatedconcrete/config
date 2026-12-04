@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   FILES_JQ,
+  PULL_JQ,
   checkPolicy,
   classify,
   escapeCommand,
@@ -885,17 +886,17 @@ test("the command line stops the label command without GH_REPO and exits 2", () 
 // process with fake gh and git commands on PATH. The fake commands record their
 // arguments. The fake git runs the real git, so the check sees every tracked
 // file and the exit code shows the result of the real policy.
-const PULL_JQ_LINE =
-  "repos/o/r/pulls/7 --jq [.changed_files, .head.sha, .base.sha] | @tsv";
-const FILES_JQ_LINE = `--paginate repos/o/r/pulls/7/files?per_page=100 --jq ${FILES_JQ}`;
-
 const stubGh = `#!/usr/bin/env bash
-extra=""
 if [[ "$1" == "api" ]]; then
   shift
-  extra="$*"
 fi
-printf '%s\n' "$extra" >>"$STUB_CALLS"
+# Write one tab-separated record for each argument, then an empty line. A word
+# count shows one line for each argument, so a filter split at its spaces shows
+# more records than the two arguments of --jq.
+{
+  printf '%s\t' "$@"
+  printf '\\n'
+} >>"$STUB_CALLS"
 route=""
 for arg in "$@"; do
   case "$arg" in
@@ -903,15 +904,18 @@ for arg in "$@"; do
   esac
 done
 case "$route" in
-  "repos/o/r/pulls/7") printf '1\thead1\tbase1\n' ;;
-  *"/files?per_page=100") printf '["docs/a.md"]\n' ;;
-  *"/labels?per_page=100") printf 'area/docs\nrisk/low\n' ;;
+  "repos/o/r/pulls/7") printf '1\\thead1\\tbase1\\n' ;;
+  *"/files?per_page=100") printf '["docs/a.md"]\\n' ;;
+  *"/labels?per_page=100") printf 'area/docs\\nrisk/low\\n' ;;
   *) exit 1 ;;
 esac
 `;
 
 const stubGit = `#!/usr/bin/env bash
-printf '%s\n' "$@" >"$STUB_CALLS"
+{
+  printf '%s\t' "$@"
+  printf '\\n'
+} >>"$STUB_CALLS"
 exec "$REAL_GIT" "$@"
 `;
 
@@ -968,10 +972,25 @@ function runScript(args, env) {
   return { result, calls: called };
 }
 
+// Each stub call writes one record for each argument, then an empty line. Read
+// the records as arrays so a filter split at its spaces shows extra arguments.
+const records = (text) => text.split("\n").filter((line) => line !== "");
+
+function ghRecords(calls) {
+  return records(calls).map((line) => line.split("\t").slice(0, -1));
+}
+
+function gitRecords(calls) {
+  return records(calls)
+    .filter((line) => !line.startsWith("api\t"))
+    .map((line) => line.split("\t").slice(0, -1).filter(Boolean))
+    .filter((args) => args.length > 0);
+}
+
 test("the check command reads the tracked files with git ls-files and exits 0", () => {
   const { result, calls } = runScript(["check"]);
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(calls.split("\n").filter(Boolean), ["ls-files", "-z"]);
+  assert.deepEqual(gitRecords(calls), [["ls-files", "-z"]]);
   assert.equal(result.stdout, "");
 });
 
@@ -983,11 +1002,15 @@ test("the label command gives gh the pull request, the file list, and the label 
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /^Added: none$/m);
   assert.match(result.stdout, /^Removed: none$/m);
-  const lines = calls.split("\n").filter(Boolean);
-  const callsOf = (needle) =>
-    lines.filter((line) => line.includes(needle)).length;
-  assert.equal(callsOf(FILES_JQ_LINE), 1);
-  assert.equal(callsOf(PULL_JQ_LINE), 2);
-  assert.equal(callsOf("repos/o/r/issues/7/labels?per_page=100"), 1);
-  assert.equal(lines.filter((line) => line.includes("--paginate")).length, 2);
+  assert.deepEqual(ghRecords(calls), [
+    ["repos/o/r/pulls/7", "--jq", PULL_JQ],
+    ["--paginate", "repos/o/r/pulls/7/files?per_page=100", "--jq", FILES_JQ],
+    [
+      "--paginate",
+      "repos/o/r/issues/7/labels?per_page=100",
+      "--jq",
+      ".[].name",
+    ],
+    ["repos/o/r/pulls/7", "--jq", PULL_JQ],
+  ]);
 });
