@@ -73,7 +73,11 @@ run)
         case "$arg" in
         scan) cat "$STUB_DIR/sbom.json"; exit 0 ;;
         diff) cat "$STUB_DIR/diff.json"; exit 0 ;;
-        /tmp/components.sh) printf 'Variant\\tcore\\nbroken line\\n'; exit 0 ;;
+        /tmp/components.sh)
+            [[ "\${STUB_COMPONENTS_STATUS:-0}" == 0 ]] || exit "$STUB_COMPONENTS_STATUS"
+            printf 'Variant\\tcore\\nbroken line\\n'
+            exit 0
+            ;;
         -c)
             [[ "\${STUB_DNF_STATUS:-0}" == 0 ]] || exit "$STUB_DNF_STATUS"
             cat "$STUB_DIR/installed.txt"
@@ -175,6 +179,32 @@ test("the component table shows the operating system, the highlights, and the sc
     ),
     result.notes,
   );
+});
+
+test("a components script that does not exist stops the script", () => {
+  const dir = mkdtempSync(join(tmpdir(), "release-notes-script-"));
+  const missing = join(dir, "absent.sh");
+  const result = run(["--image", "app:1.0", "--components-script", missing], {
+    previous: false,
+  });
+  rmSync(dir, { recursive: true, force: true });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /components script not found: .*absent\.sh/);
+  assert.equal(result.notes, undefined);
+});
+
+test("a components script that fails stops the script", () => {
+  const dir = mkdtempSync(join(tmpdir(), "release-notes-script-"));
+  const componentsScript = join(dir, "components.sh");
+  writeFileSync(componentsScript, "");
+  const result = run(
+    ["--image", "app:1.0", "--components-script", componentsScript],
+    { previous: false, env: { STUB_COMPONENTS_STATUS: "1" } },
+  );
+  rmSync(dir, { recursive: true, force: true });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /the components script failed/);
+  assert.equal(result.notes, undefined);
 });
 
 test("the requested package table counts every name and marks a missing package", () => {
