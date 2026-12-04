@@ -26,9 +26,9 @@
       "tests": ["*.test.mjs"],
       "include": ["*.mjs"],
       "exclude": ["*.test.mjs", "node_modules/**"],
-      "lines": 59,
-      "branches": 89,
-      "functions": 60
+      "lines": 90,
+      "branches": 98,
+      "functions": 95
     }
   ],
   "shell": {
