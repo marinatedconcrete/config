@@ -6,7 +6,8 @@ A reviewer can be a human or an agent.
 
 ## Scope
 
-The `images/` directory holds five container images.
+The `images/` directory holds one directory per container image.
+The table below lists every image.
 Each image has its own directory, README, and workflow.
 
 | Image                   | Build file      | Version source              |
@@ -25,7 +26,7 @@ These files also belong to this part:
 - `images/*/release-notes-components.sh`: The scripts that add rows to the release notes.
 - `.github/release/README.md`: The description of the release sequence.
 
-The action in `actions/image-release-notes/` writes the release notes and the SBOM for three images.
+The action in `actions/image-release-notes/` writes the release notes and the SBOM for each image whose workflow calls it.
 A separate QA page covers this action.
 
 `devcontainer-base` is not in `release-please-config.json`.
@@ -35,7 +36,7 @@ The release job creates a draft release and adds the notes and the SBOM to it.
 Then the job publishes the draft, because GitHub locks the assets of an immutable release at publication.
 A retry of an older draft can run after a newer release is published.
 Then `.github/scripts/publish-draft-release.sh` uses `release-latest.sh` to set `--latest=false`. The older release then does not become the Latest release.
-The other five images get a release from a release-please pull request.
+The images in the table above, except `devcontainer-base`, get a release from a release-please pull request.
 See [release tooling](release-tooling.md) for the release-please mechanics.
 
 ## Review checklist

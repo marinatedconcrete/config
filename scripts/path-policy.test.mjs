@@ -1,11 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import {
+  accessSync,
+  chmodSync,
+  constants,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   FILES_JQ,
+  PULL_JQ,
   checkPolicy,
   classify,
   escapeCommand,
@@ -867,4 +878,143 @@ test("the command line stops the label command without GH_REPO and exits 2", () 
   assert.equal(result.status, 2, result.stderr);
   assert.equal(result.stdout, "");
   assert.match(result.stderr, /^Set GH_REPO to owner\/name\.$/m);
+});
+
+// The default runners, ghRun and gitListFiles, read the network and the file
+// list. The tests above give main() a fake runner and a fake file list, so a
+// broken default runner stays unseen. These tests start the script as a child
+// process with fake gh and git commands on PATH. The fake commands record their
+// arguments. The fake git runs the real git, so the check sees every tracked
+// file and the exit code shows the result of the real policy.
+const stubGh = `#!/usr/bin/env bash
+# The real command starts with "api", which proves the request can run. Record
+# the whole argument list before any routing, and write one tab-separated
+# record for each argument, then an empty line. A filter split at its spaces
+# adds records, so the test sees the split.
+{
+  printf '%s\t' "$@"
+  printf '\\n'
+} >>"$STUB_CALLS"
+route=""
+for arg in "$@"; do
+  case "$arg" in
+    repos/*) route="$arg" ;;
+  esac
+done
+case "$route" in
+  "repos/o/r/pulls/7") printf '1\\thead1\\tbase1\\n' ;;
+  *"/files?per_page=100") printf '["docs/a.md"]\\n' ;;
+  *"/labels?per_page=100") printf 'area/docs\\nrisk/low\\n' ;;
+  *) exit 1 ;;
+esac
+`;
+
+const stubGit = `#!/usr/bin/env bash
+{
+  printf '%s\t' "$@"
+  printf '\\n'
+} >>"$STUB_CALLS"
+exec "$REAL_GIT" "$@"
+`;
+
+// Find the real git before the stub directory joins PATH.
+function realGit() {
+  for (const dir of (process.env.PATH ?? "").split(":")) {
+    if (!dir) continue;
+    const candidate = join(dir, "git");
+    try {
+      accessSync(candidate, constants.X_OK);
+      return candidate;
+    } catch {
+      // Not an executable file, so try the next directory.
+    }
+  }
+  throw new Error("git is not on PATH");
+}
+
+function stubPath() {
+  const dir = mkdtempSync(join(tmpdir(), "path-policy-test-"));
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  for (const [name, text] of [
+    ["gh", stubGh],
+    ["git", stubGit],
+  ]) {
+    writeFileSync(join(bin, name), text);
+    chmodSync(join(bin, name), 0o755);
+  }
+  return { dir, bin, calls: join(dir, "calls") };
+}
+
+function runScript(args, env) {
+  const { dir, bin, calls } = stubPath();
+  const result = spawnSync(process.execPath, [scriptPath, ...args], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      REAL_GIT: realGit(),
+      STUB_CALLS: calls,
+      ...env,
+    },
+  });
+  const read = (name) => {
+    try {
+      return readFileSync(name, "utf8");
+    } catch {
+      return "";
+    }
+  };
+  const called = read(calls);
+  rmSync(dir, { recursive: true, force: true });
+  return { result, calls: called };
+}
+
+// Each stub call writes one record for each argument, then an empty line. Read
+// the records as arrays so a filter split at its spaces shows extra arguments.
+const records = (text) => text.split("\n").filter((line) => line !== "");
+
+function ghRecords(calls) {
+  return records(calls).map((line) => line.split("\t").slice(0, -1));
+}
+
+function gitRecords(calls) {
+  return records(calls)
+    .map((line) => line.split("\t").slice(0, -1).filter(Boolean))
+    .filter((args) => args.length > 0 && args[0] !== "api");
+}
+
+test("the check command reads the tracked files with git ls-files and exits 0", () => {
+  const { result, calls } = runScript(["check"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(gitRecords(calls), [["ls-files", "-z"]]);
+  assert.equal(result.stdout, "");
+});
+
+test("the label command gives gh the pull request, the file list, and the label list", () => {
+  const { result, calls } = runScript(["label", "7"], {
+    GH_REPO: "o/r",
+    HEAD_SHA: "",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^Added: none$/m);
+  assert.match(result.stdout, /^Removed: none$/m);
+  assert.deepEqual(ghRecords(calls), [
+    ["api", "repos/o/r/pulls/7", "--jq", PULL_JQ],
+    [
+      "api",
+      "--paginate",
+      "repos/o/r/pulls/7/files?per_page=100",
+      "--jq",
+      FILES_JQ,
+    ],
+    [
+      "api",
+      "--paginate",
+      "repos/o/r/issues/7/labels?per_page=100",
+      "--jq",
+      ".[].name",
+    ],
+    ["api", "repos/o/r/pulls/7", "--jq", PULL_JQ],
+  ]);
 });

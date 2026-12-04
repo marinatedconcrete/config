@@ -1,7 +1,7 @@
 FROM scratch AS ctx
 COPY build_files /
 
-FROM ghcr.io/marinatedconcrete/devcontainer-base:2026.11.5@sha256:7f78bfeabacf150a3ecbbe5ab8f08b3fcaca76cfa40f6dce3e336b122c735b20
+FROM ghcr.io/marinatedconcrete/devcontainer-base:2026.12.0@sha256:06f704c5437aa8b74f8fca20f253bb0de700541b0143649b1f764c435993625b
 
 LABEL org.opencontainers.image.title="github-runner-ci"
 LABEL org.opencontainers.image.description="A CI job image for ARC kubernetes-novolume runners."

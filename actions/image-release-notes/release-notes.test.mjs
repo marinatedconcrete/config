@@ -65,13 +65,19 @@ const STUB = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >>"$STUB_DIR/docker.log"
 case "$1" in
 save)
+    [[ "\${STUB_SAVE_STATUS:-0}" == 0 ]] || exit "$STUB_SAVE_STATUS"
     : >"$3"
     ;;
 run)
     shift
     for arg in "$@"; do
         case "$arg" in
-        scan) cat "$STUB_DIR/sbom.json"; exit 0 ;;
+        scan)
+            [[ "\${STUB_SCAN_STATUS:-0}" == 0 ]] || exit "$STUB_SCAN_STATUS"
+            [[ "\${STUB_SCAN_EMPTY:-0}" == 0 ]] || exit 0
+            cat "$STUB_DIR/sbom.json"
+            exit 0
+            ;;
         diff) cat "$STUB_DIR/diff.json"; exit 0 ;;
         /tmp/components.sh)
             [[ "\${STUB_COMPONENTS_STATUS:-0}" == 0 ]] || exit "$STUB_COMPONENTS_STATUS"
@@ -204,6 +210,37 @@ test("a components script that fails stops the script", () => {
   rmSync(dir, { recursive: true, force: true });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /the components script failed/);
+  assert.equal(result.notes, undefined);
+});
+
+test("a docker save failure stops the script before it runs Syft", () => {
+  const result = run(["--image", "app:1.0"], {
+    previous: false,
+    env: { STUB_SAVE_STATUS: "1" },
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /could not write app:1\.0 to a tar file/);
+  assert.equal(result.notes, undefined);
+  assert.doesNotMatch(result.log, /scan/);
+});
+
+test("a Syft failure stops the script and leaves no notes", () => {
+  const result = run(["--image", "app:1.0"], {
+    previous: false,
+    env: { STUB_SCAN_STATUS: "1" },
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Syft could not read app:1\.0/);
+  assert.equal(result.notes, undefined);
+});
+
+test("an empty Syft output stops the script and leaves no notes", () => {
+  const result = run(["--image", "app:1.0"], {
+    previous: false,
+    env: { STUB_SCAN_EMPTY: "1" },
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Syft wrote an empty SBOM/);
   assert.equal(result.notes, undefined);
 });
 
