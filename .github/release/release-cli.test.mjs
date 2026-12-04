@@ -1,7 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { dirname } from "node:path";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as publishCli from "./publish-cli.mjs";
 import * as recoverCli from "./recover-cli.mjs";
@@ -539,3 +548,198 @@ for (const script of ["publish-cli.mjs", "recover-cli.mjs"]) {
     assert.doesNotMatch(result.stderr, /api\.github\.com/);
   });
 }
+
+// The CLI guard reads IMAGE_NOTES and IMAGE_DIGEST in addition to the
+// candidate. A wrong reading of either value changes the asset list and the
+// digest of a release. No test above starts the script with these variables.
+// A runner file replaces fetch with a small GitHub and runs the script, so a
+// test can read the release body that the guard produced.
+const runner = `import { writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const calls = [];
+const state = { tag: null, release: null, assets: [] };
+const reply = (status, body, data = "{}") => ({
+  ok: status < 400,
+  status,
+  json: async () => body,
+  text: async () => JSON.stringify(body ?? null),
+  arrayBuffer: async () => Buffer.from(data),
+});
+globalThis.fetch = async (url, init = {}) => {
+  const method = init.method ?? "GET";
+  calls.push({ url, method, body: init.body });
+  if (url.includes("/git/ref/tags/"))
+    return state.tag
+      ? reply(200, { object: { type: "commit", sha: state.tag } })
+      : reply(404, null);
+  if (url.includes("/git/refs") && method === "POST") {
+    state.tag = JSON.parse(init.body).sha;
+    return reply(201, {});
+  }
+  if (url.endsWith("/releases") && method === "POST") {
+    const body = JSON.parse(init.body);
+    state.release = { id: 1, ...body };
+    return reply(201, {
+      id: 1,
+      draft: true,
+      upload_url: "https://uploads.test/1{?name,label}",
+    });
+  }
+  if (url.includes("/releases?per_page=100&page=1")) return reply(200, []);
+  if (url.includes("/releases/1/assets?per_page=100&page=1"))
+    return reply(200, state.assets);
+  if (url.startsWith("https://uploads.test/") && method === "POST") {
+    const name = decodeURIComponent(new URL(url).searchParams.get("name"));
+    const asset = { name, state: "uploaded", size: init.body.length };
+    state.assets.push(asset);
+    return reply(201, asset);
+  }
+  if (url.includes("/releases/assets/") && method === "GET")
+    return reply(200, "{}");
+  if (url.includes("/releases/1") && method === "PATCH") {
+    state.release.draft = JSON.parse(init.body).draft;
+    return reply(200, state.release);
+  }
+  if (url.includes("/issues/12/labels") && method === "POST")
+    return reply(200, []);
+  if (url.includes("/issues/12/labels/") && method === "DELETE")
+    return reply(204, null);
+  return reply(404, null);
+};
+process.argv[1] = process.env.SCRIPT_PATH;
+let status = 0;
+try {
+  await import(pathToFileURL(process.env.SCRIPT_PATH).href);
+} catch (error) {
+  process.stderr.write(String(error));
+  status = 1;
+}
+writeFileSync(process.env.CALLS_FILE, JSON.stringify(calls));
+process.exitCode = status;
+`;
+
+// The runner promotes the image with docker. A fake docker on PATH answers the
+// inspect and create calls, so the valid input reaches the end of the publish
+// sequence and the test can assert the exit status.
+const stubDocker = `#!/usr/bin/env bash
+{
+  printf '%s\\t' "$@"
+  printf '\\n'
+} >>"$DOCKER_CALLS"
+printf 'Digest: %s\\n' "$DOCKER_DIGEST"
+`;
+
+function runEntry({ notes = "", digest, artifacts }) {
+  const dir = mkdtempSync(join(tmpdir(), "release-cli-test-"));
+  const work = join(dir, "work");
+  mkdirSync(join(work, "artifacts"), { recursive: true });
+  for (const [name, data] of Object.entries(artifacts)) {
+    writeFileSync(join(work, "artifacts", name), data);
+  }
+  writeFileSync(
+    join(work, "artifacts", "validation.json"),
+    JSON.stringify({
+      manifest: notes,
+      sha: image.sha,
+      tag: image.tag,
+    }),
+  );
+  writeFileSync(join(dir, "runner.mjs"), runner);
+  writeFileSync(join(work, "summary.md"), "");
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "docker"), stubDocker);
+  chmodSync(join(bin, "docker"), 0o755);
+  const callsFile = join(dir, "calls.json");
+  const result = spawnSync(process.execPath, [join(dir, "runner.mjs")], {
+    encoding: "utf8",
+    cwd: work,
+    env: {
+      ...process.env,
+      CANDIDATE: JSON.stringify(image),
+      GITHUB_REPOSITORY: repository,
+      GH_TOKEN: "test-token",
+      GITHUB_STEP_SUMMARY: join(work, "summary.md"),
+      IMAGE_NOTES: notes,
+      IMAGE_DIGEST: digest,
+      SCRIPT_PATH: `${cliDir}/publish-cli.mjs`,
+      CALLS_FILE: callsFile,
+      PATH: `${bin}:${process.env.PATH}`,
+      DOCKER_CALLS: join(dir, "docker-calls"),
+      DOCKER_DIGEST: digest,
+    },
+  });
+  const calls = JSON.parse(readFileSync(callsFile, "utf8"));
+  rmSync(dir, { recursive: true, force: true });
+  return { result, calls };
+}
+
+const releaseCall = (calls) =>
+  calls.find(
+    (call) => call.url.endsWith("/releases") && call.method === "POST",
+  );
+
+test("publish-cli.mjs reads IMAGE_NOTES true as notes and any other value as no notes", () => {
+  const notes = "Image notes from the artifact.";
+  const withNotes = runEntry({
+    notes: "true",
+    digest: sha256("c"),
+    artifacts: {
+      "kairos-fedora-sbom.cdx.json": Buffer.from("{}"),
+      "kairos-fedora-notes.md": notes,
+    },
+  });
+  assert.equal(withNotes.result.status, 0, withNotes.result.stderr);
+  const body = JSON.parse(releaseCall(withNotes.calls).body);
+  assert.match(body.body, new RegExp(notes));
+  assert.deepEqual(
+    withNotes.calls
+      .filter((call) => call.url.startsWith("https://uploads.test"))
+      .map((call) => decodeURIComponent(call.url.split("name=")[1])),
+    ["kairos-fedora-sbom.cdx.json"],
+  );
+  for (const value of ["false", "yes", ""]) {
+    const plain = runEntry({
+      notes: value,
+      digest: sha256("c"),
+      artifacts: {},
+    });
+    assert.equal(plain.result.status, 0, plain.result.stderr);
+    assert.deepEqual(
+      plain.calls.filter((call) => call.url.startsWith("https://uploads.test")),
+      [],
+    );
+    const plainBody = JSON.parse(releaseCall(plain.calls).body).body;
+    assert.doesNotMatch(plainBody, new RegExp(notes));
+    assert.match(plainBody, /^Release notes\.\n\n<!-- config-release: /);
+  }
+});
+
+test("publish-cli.mjs reads IMAGE_DIGEST and puts it in the release receipt", () => {
+  const digest = sha256("c");
+  const published = runEntry({ digest, artifacts: {} });
+  assert.equal(published.result.status, 0, published.result.stderr);
+  const receipt = JSON.parse(releaseCall(published.calls).body);
+  const record = Buffer.from(
+    receipt.body.match(/config-release: ([A-Za-z0-9+/=]+)/)[1],
+    "base64",
+  ).toString();
+  assert.equal(JSON.parse(record).imageDigest, digest);
+  // The sequence completed: the tag, the draft release, the promotion, and
+  // the final publish. Only then is the guard result meaningful.
+  const methods = published.calls.map((call) => `${call.method} ${call.url}`);
+  assert.ok(
+    methods.some((line) =>
+      line.startsWith("PATCH https://api.github.com/repos/"),
+    ),
+    methods.join("\n"),
+  );
+  assert.ok(
+    methods.some((line) => line.startsWith("DELETE https://api.github.com/")),
+    methods.join("\n"),
+  );
+  const missing = runEntry({ digest: "", artifacts: {} });
+  assert.notEqual(missing.result.status, 0);
+  assert.match(missing.result.stderr, /Missing tested image digest/);
+});
