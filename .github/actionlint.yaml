@@ -1,9 +1,10 @@
 # Configuration for actionlint. See
 # https://github.com/rhysd/actionlint/blob/main/docs/config.md.
 self-hosted-runner:
-  # Remove each GitHub-hosted runner label when actionlint recognizes it.
+  # GitHub supplies this hosted runner label, but actionlint 1.7.12 does not
+  # know it. See https://github.com/rhysd/actionlint/issues/682.
+  # Remove this entry when a new actionlint version knows the label.
   labels:
-    - ubuntu-24.04-firewall
     - ubuntu-26.04
 paths:
   .github/workflows/*.yml:

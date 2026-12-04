@@ -39,9 +39,7 @@ jobs:
           refFilterForPush: refs/heads/main
   check-format:
     needs: build
-    permissions:
-      contents: read
-    runs-on: ubuntu-24.04-firewall
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
