@@ -174,6 +174,19 @@ test("parseArgs gives the default window and no summary file for an empty list",
   });
 });
 
+// Each option alone, with the other one at its default. The test below reads
+// both options in one argument list.
+test("parseArgs reads the window as a number and the summary file on its own", () => {
+  assert.deepEqual(parseArgs(["--window-days", "7"]), {
+    windowDays: 7,
+    summaryFile: undefined,
+  });
+  assert.deepEqual(parseArgs(["--summary-file", "/tmp/summary.md"]), {
+    windowDays: DEFAULT_WINDOW_DAYS,
+    summaryFile: "/tmp/summary.md",
+  });
+});
+
 test("parseArgs reads the window and the summary file in any order", () => {
   assert.deepEqual(
     parseArgs(["--window-days", "7", "--summary-file", "/s.md"]),
@@ -220,7 +233,9 @@ test("listPullRequests asks gh for every pull request and reads the JSON", async
       record,
     ),
   );
-  assert.equal(pullRequests.length, 1);
+  assert.deepEqual(pullRequests, [
+    pr("MERGED", "2026-06-01T00:00:00Z", HIVE_PR_LABELS[0]),
+  ]);
   assert.deepEqual(record, [
     {
       command: "gh",
