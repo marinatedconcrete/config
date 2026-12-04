@@ -117,6 +117,5 @@ Do these checks when a change touches the release sequence, `plan.mjs`, or `publ
 
 - The coverage gate does not measure `kustomization/pod-security-check/check.sh`, because its tests need a cluster. It does not measure the image and devcontainer install scripts.
 - kcov counts the lines of a `jq` or `awk` program inside quotes as missed code. These lines lower the shell line coverage.
-- Add a test for the command-line entry check in `plan.mjs`.
 - Run source and component release validation on release PRs, before the merge.
 - Fix the exclusion of `ansible/requirements.txt`. The file is in `exclude-paths` for `ansible` in `release-please-config.json`. PR #1052 changed only this file, but the `ansible-collection` 2.0.0 changelog lists it.
