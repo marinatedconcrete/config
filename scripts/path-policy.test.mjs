@@ -887,12 +887,10 @@ test("the command line stops the label command without GH_REPO and exits 2", () 
 // arguments. The fake git runs the real git, so the check sees every tracked
 // file and the exit code shows the result of the real policy.
 const stubGh = `#!/usr/bin/env bash
-if [[ "$1" == "api" ]]; then
-  shift
-fi
-# Write one tab-separated record for each argument, then an empty line. A word
-# count shows one line for each argument, so a filter split at its spaces shows
-# more records than the two arguments of --jq.
+# The real command starts with "api", which proves the request can run. Record
+# the whole argument list before any routing, and write one tab-separated
+# record for each argument, then an empty line. A filter split at its spaces
+# adds records, so the test sees the split.
 {
   printf '%s\t' "$@"
   printf '\\n'
@@ -982,9 +980,8 @@ function ghRecords(calls) {
 
 function gitRecords(calls) {
   return records(calls)
-    .filter((line) => !line.startsWith("api\t"))
     .map((line) => line.split("\t").slice(0, -1).filter(Boolean))
-    .filter((args) => args.length > 0);
+    .filter((args) => args.length > 0 && args[0] !== "api");
 }
 
 test("the check command reads the tracked files with git ls-files and exits 0", () => {
@@ -1003,14 +1000,21 @@ test("the label command gives gh the pull request, the file list, and the label 
   assert.match(result.stdout, /^Added: none$/m);
   assert.match(result.stdout, /^Removed: none$/m);
   assert.deepEqual(ghRecords(calls), [
-    ["repos/o/r/pulls/7", "--jq", PULL_JQ],
-    ["--paginate", "repos/o/r/pulls/7/files?per_page=100", "--jq", FILES_JQ],
+    ["api", "repos/o/r/pulls/7", "--jq", PULL_JQ],
     [
+      "api",
+      "--paginate",
+      "repos/o/r/pulls/7/files?per_page=100",
+      "--jq",
+      FILES_JQ,
+    ],
+    [
+      "api",
       "--paginate",
       "repos/o/r/issues/7/labels?per_page=100",
       "--jq",
       ".[].name",
     ],
-    ["repos/o/r/pulls/7", "--jq", PULL_JQ],
+    ["api", "repos/o/r/pulls/7", "--jq", PULL_JQ],
   ]);
 });
