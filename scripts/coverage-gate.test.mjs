@@ -921,6 +921,105 @@ test("runNodeSuite names the suite and its thresholds when a test fails", () => 
   }
 });
 
+// A suite that cannot start has no exit code, so the message must name the
+// spawn error and not say exit code null. The copy of node has no execute bit,
+// which makes spawnSync fail with EACCES before any test runs.
+test("runNodeSuite names the spawn error when the runner cannot start", () => {
+  const dir = tempDir("node-spawn-");
+  try {
+    const fake = path.join(dir, "node");
+    writeFileSync(fake, "#!/usr/bin/env bash\nexit 0\n", { mode: 0o644 });
+    const saved = process.execPath;
+    let errors;
+    try {
+      Object.defineProperty(process, "execPath", {
+        value: fake,
+        configurable: true,
+      });
+      errors = runNodeSuite(
+        dir,
+        {
+          name: "unit",
+          directory: ".",
+          include: ["*.mjs"],
+          exclude: ["*.test.mjs"],
+          lines: 1,
+          branches: 2,
+          functions: 3,
+          tests: ["ok.test.mjs"],
+        },
+        undefined,
+        gateEnv(),
+      );
+    } finally {
+      Object.defineProperty(process, "execPath", {
+        value: saved,
+        configurable: true,
+      });
+    }
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /^Suite "unit" failed \(.*EACCES.*\)\./);
+    assert.match(errors[0], /"lines":1,"branches":2,"functions":3/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("shell report: a file and a total with no measured line print 0.0", () => {
+  assert.equal(
+    formatShellReport({
+      files: [{ path: "scripts/gone.sh", found: 0, hit: 0 }],
+      lines: 0,
+      minFoundLines: {},
+    }),
+    [
+      "scripts/gone.sh: 0 of 0 lines (0.0%). Floor: none.",
+      "Total: 0 of 0 lines (0.0%). Minimum: 0%.",
+    ].join("\n"),
+  );
+});
+
+test("prepareKcov fills the PATH and the user id defaults from the process", () => {
+  const dir = tempDir("prepare-default-");
+  const stub = path.join(dir, "stub");
+  mkdirSync(stub);
+  writeFileSync(path.join(stub, "kcov"), `#!${REAL_BASH}\nexit 0\n`, {
+    mode: 0o755,
+  });
+  writeFileSync(path.join(stub, "bash"), `#!${REAL_BASH}\nexit 0\n`, {
+    mode: 0o755,
+  });
+  const parent = path.join(dir, "keep");
+  const savedPath = process.env.PATH;
+  const savedGetuid = process.getuid;
+  try {
+    process.env.PATH = stub;
+    Object.defineProperty(process, "getuid", {
+      value: () => 1000,
+      configurable: true,
+    });
+    const nonRoot = prepareKcov(dir, { minFoundLines: { "s.sh": 1 } }, parent);
+    assert.equal(nonRoot.error, undefined, JSON.stringify(nonRoot));
+    assert.ok(nonRoot.kcovDir, Object.keys(nonRoot));
+    assert.equal(nonRoot.kcov, path.join(stub, "kcov"));
+    rmSync(parent, { recursive: true, force: true });
+    Object.defineProperty(process, "getuid", {
+      value: () => 0,
+      configurable: true,
+    });
+    const asRoot = prepareKcov(dir, { minFoundLines: { "s.sh": 1 } }, parent);
+    assert.match(asRoot.error, /cannot trace bash as root/);
+    assert.equal(existsSync(parent), false);
+  } finally {
+    process.env.PATH = savedPath;
+    Object.defineProperty(process, "getuid", {
+      value: savedGetuid,
+      configurable: true,
+    });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // Make a small repository that the gate can check.
 function makeRepo(thresholds) {
   const dir = tempDir("gate-repo-");
