@@ -167,7 +167,16 @@ function fakeRunner(pullRequests, record) {
   };
 }
 
-test("parseArgs gives a numeric window and keeps the summary file path", () => {
+test("parseArgs gives the default window and no summary file for an empty list", () => {
+  assert.deepEqual(parseArgs([]), {
+    windowDays: DEFAULT_WINDOW_DAYS,
+    summaryFile: undefined,
+  });
+});
+
+// Each option alone, with the other one at its default. The test below reads
+// both options in one argument list.
+test("parseArgs reads the window as a number and the summary file on its own", () => {
   assert.deepEqual(parseArgs(["--window-days", "7"]), {
     windowDays: 7,
     summaryFile: undefined,
@@ -175,13 +184,6 @@ test("parseArgs gives a numeric window and keeps the summary file path", () => {
   assert.deepEqual(parseArgs(["--summary-file", "/tmp/summary.md"]), {
     windowDays: DEFAULT_WINDOW_DAYS,
     summaryFile: "/tmp/summary.md",
-  });
-});
-
-test("parseArgs gives the default window and no summary file for an empty list", () => {
-  assert.deepEqual(parseArgs([]), {
-    windowDays: DEFAULT_WINDOW_DAYS,
-    summaryFile: undefined,
   });
 });
 
