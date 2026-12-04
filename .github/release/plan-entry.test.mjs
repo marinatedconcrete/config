@@ -142,11 +142,12 @@ test("the command line writes an empty plan and the error with no repository", (
   }
 });
 
-// The entry block reads GITHUB_REPOSITORY, GH_TOKEN, and RELEASE_PR, and it
-// builds the GitHub client from them. The tests above reach that block only
-// with malformed input, so a wrong read of a variable stays unseen. A resolver makes "release-please" a stub, so the run
-// reaches the code that reads the variables and makes no network request. The
-// stub records the values that GitHub.create receives.
+// The entry block reads GITHUB_REPOSITORY, GH_TOKEN, and RELEASE_PR. It then
+// makes the GitHub client and the API client from their values. The tests
+// above reach that block only with malformed input, so a wrong read of a
+// variable stays unseen. A resolver makes "release-please" a stub. The preload
+// also replaces fetch, so the API client records each request, with its
+// authorization header, and returns a fixed response. The test suite makes no network request.
 const hooks = `export async function resolve(specifier, context, next) {
   if (specifier === "release-please")
     return next(new URL("./release-please-stub.mjs", import.meta.url).href, {
@@ -159,7 +160,10 @@ const hooks = `export async function resolve(specifier, context, next) {
 const stub = `import { appendFileSync } from "node:fs";
 export class GitHub {
   static async create(options) {
-    appendFileSync(process.env.STUB_LOG, JSON.stringify(options) + "\\n");
+    appendFileSync(
+      process.env.STUB_LOG,
+      JSON.stringify({ create: options }) + "\\n",
+    );
     return {
       pullRequestIterator: async function* () {},
       getPullRequest: async (number) => ({
@@ -176,8 +180,26 @@ export class Manifest {
   }
 }
 `;
-const preload = `import { register } from "node:module";
+const preload = `import { appendFileSync } from "node:fs";
+import { register } from "node:module";
 register(new URL("./hooks.mjs", import.meta.url));
+globalThis.fetch = async (url, { method = "GET", headers = {} } = {}) => {
+  appendFileSync(
+    process.env.STUB_LOG,
+    JSON.stringify({ fetch: url, method, authorization: headers.Authorization }) +
+      "\\n",
+  );
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({
+      merged: true,
+      base: { ref: "main" },
+      merge_commit_sha: "b".repeat(40),
+    }),
+    text: async () => "",
+  };
+};
 `;
 
 function runEntry(env) {
@@ -204,32 +226,42 @@ function runEntry(env) {
     },
   );
   const written = readFileSync(output, "utf8");
-  const created = readFileSync(log, "utf8");
+  const records = readFileSync(log, "utf8")
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => JSON.parse(line));
   rmSync(dir, { recursive: true, force: true });
-  return { result, written, created };
+  return { result, written, records };
 }
 
 test("the entry point reads the repository and makes the release client", () => {
-  const { result, written, created } = runEntry({
+  const { result, written, records } = runEntry({
     GITHUB_REPOSITORY: "owner/repo",
     GH_TOKEN: "test-token",
+    RELEASE_PR: "",
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(written, /^candidates=\[\]$/m);
   assert.match(written, /^errors=\[\]$/m);
-  assert.deepEqual(JSON.parse(created), {
-    owner: "owner",
-    repo: "repo",
-    token: "test-token",
-  });
+  assert.deepEqual(records, [
+    { create: { owner: "owner", repo: "repo", token: "test-token" } },
+  ]);
 });
 
 test("the entry point reads RELEASE_PR and asks for that pull request", () => {
-  const { written } = runEntry({
+  const { written, records } = runEntry({
     GITHUB_REPOSITORY: "owner/repo",
     GH_TOKEN: "test-token",
     RELEASE_PR: "41",
   });
-  assert.match(written, /^errors=\["Release planning: .*41.*"\]$/m);
+  assert.deepEqual(records.at(-1), {
+    fetch: "https://api.github.com/repos/owner/repo/pulls/41",
+    method: "GET",
+    authorization: "Bearer test-token",
+  });
+  assert.match(
+    written,
+    /^errors=\["Release planning: Expected one release for the specified PR"\]$/m,
+  );
   assert.doesNotMatch(written, /^candidates=\[[^\]]+\]$/m);
 });
