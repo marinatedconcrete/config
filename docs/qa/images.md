@@ -6,7 +6,8 @@ A reviewer can be a human or an agent.
 
 ## Scope
 
-The `images/` directory holds six container images.
+The `images/` directory holds one directory per container image.
+The table below lists every image.
 Each image has its own directory, README, and workflow.
 
 | Image                   | Build file      | Version source              |
