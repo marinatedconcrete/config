@@ -36,3 +36,11 @@ allow:
   - us-south1-docker.pkg.dev
   - us-west1-docker.pkg.dev
   - us-west2-docker.pkg.dev
+  # Registries and image layers for the component tests.
+  - auth.docker.io
+  - registry-1.docker.io
+  - production.cloudfront.docker.com
+  - lscr.io
+  # The Factorio test pod downloads the game server.
+  - www.factorio.com
+  - dl.factorio.com
