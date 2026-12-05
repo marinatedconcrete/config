@@ -36,6 +36,14 @@ The test uses the same procedure as an installation on physical hardware:
 4. Submit the install through the Kairos WebUI on port 8080.
 5. Stop the virtual machine. Disconnect the ISO. Start the virtual machine from the installed disk. Check the operating system through SSH.
 
+The test checks SSH key exchange after installation and after a reboot.
+Each check uses the SSH client's default algorithm preferences without local SSH configuration files or connection sharing.
+The connection must negotiate `mlkem768x25519-sha256`, `sntrup761x25519-sha512`, or `sntrup761x25519-sha512@openssh.com`.
+The test fails if the connection uses a different algorithm or does not report an algorithm.
+The SSH client must support at least one of these algorithms.
+Handshake logs are in `logs/ssh-kex-first-boot.log` and `logs/ssh-kex-after-reboot.log` under `E2E_WORKDIR`.
+The CI workflow includes these logs in the E2E log artifact.
+
 By default, `just e2e-kairos-fedora` builds `images/kairos-fedora/Containerfile` locally as `kairos-fedora:0.0.0-e2e`.
 Set `KAIROS_IMAGE` to test a specified image reference.
 The image must exist in Docker, or AuroraBoot must be able to download it:
