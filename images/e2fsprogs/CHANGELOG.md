@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/marinatedconcrete/config/compare/e2fsprogs-1.0.0...e2fsprogs-1.1.0) (2026-12-05)
+
+
+### Features
+
+* **package:** update alpine docker tag to v3.25 ([#1293](https://github.com/marinatedconcrete/config/issues/1293)) ([c7fa096](https://github.com/marinatedconcrete/config/commit/c7fa0963cff2f0f9a8a5c803979452d81b086652))
+
 ## 1.0.0 (2026-11-29)
 
 
