@@ -293,18 +293,41 @@ submit_install() {
 
 ssh_cmd() {
     ssh \
+        -F /dev/null \
         -i "$ssh_key" \
         -p "$E2E_SSH_PORT" \
         -o BatchMode=yes \
         -o ConnectTimeout=5 \
+        -o ControlPath=none \
         -o IdentitiesOnly=yes \
-        -o LogLevel=ERROR \
+        -o "LogLevel=${SSH_LOG_LEVEL:-ERROR}" \
         -o ServerAliveCountMax=1 \
         -o ServerAliveInterval=5 \
         -o StrictHostKeyChecking=no \
         -o UserKnownHostsFile=/dev/null \
         "kairos@127.0.0.1" \
         "$@"
+}
+
+check_ssh_pqc() {
+    local boot_stage="$1"
+    local handshake_log="${logs_dir}/ssh-kex-${boot_stage}.log"
+    local algorithm
+
+    log "Checking SSH post-quantum key exchange (${boot_stage})"
+    if ! SSH_LOG_LEVEL=DEBUG1 ssh_cmd true 2>"$handshake_log"; then
+        die "SSH connection failed. See ${handshake_log}"
+    fi
+
+    algorithm="$(sed -n 's/^debug1: kex: algorithm: //p' "$handshake_log" | tr -d '\r')"
+    case "$algorithm" in
+        mlkem768x25519-sha256 | sntrup761x25519-sha512 | sntrup761x25519-sha512@openssh.com)
+            log "SSH negotiated ${algorithm}"
+            ;;
+        *)
+            die "Expected post-quantum SSH key exchange; got '${algorithm:-<missing>}'. See ${handshake_log}"
+            ;;
+    esac
 }
 
 wait_for_ssh() {
@@ -490,7 +513,9 @@ main() {
     phase="validate"
     start_qemu validate "" "$ovmf_code" "$ovmf_vars"
     wait_for_ssh
+    check_ssh_pqc first-boot
     reboot_and_wait_for_ssh
+    check_ssh_pqc after-reboot
     wait_for_hostname
     run_guest_checks
 
