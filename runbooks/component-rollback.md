@@ -31,11 +31,17 @@ Stop the change first. Roll back after the stop.
    The variable is not passed to `kubectl apply` or `kubectl diff`; the context
    decides that namespace.
 
+   Stop on build failure: a shell redirection creates the file even when `kustomize` fails, and an empty file makes the comparison report no obsolete workloads, so the old and replacement workloads can run together.
+
    ```sh
    tmpdir=$(mktemp -d)
    chmod 700 "$tmpdir"
    consumer_namespace=<namespace-used-for-apply>
-   kustomize build > "$tmpdir/current-inventory.yaml"
+   if ! kustomize build > "$tmpdir/current-inventory.yaml"; then
+       rm -rf "$tmpdir"
+       echo "stop: current render failed; the rollback is not safe to proceed without a valid current inventory" >&2
+       exit 1
+   fi
    ```
 
    Delete the directory when the runbook ends: `rm -rf "$tmpdir"`.
@@ -257,6 +263,8 @@ Escalate when the namespace used for apply is unknown before the comparison in s
 Escalate when the preview in step 7 reports a namespace error or any other render error.
 Escalate when the target declares a namespace that the active context cannot satisfy or that
 the consumer does not apply into.
+Escalate when the current render fails in step 2. An empty current inventory makes the comparison
+report no obsolete workloads, so the old and replacement workloads can run together.
 Escalate when the target render fails in step 4. The comparison, the preview, and the apply all
 depend on the one inventory file from step 4, so a failed build stops the rollback before any
 object is stopped.

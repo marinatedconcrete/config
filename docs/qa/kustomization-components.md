@@ -43,6 +43,7 @@ The [component rollback runbook](../../runbooks/component-rollback.md) returns a
 ### A rollback change
 
 - Compare the current and target object inventories before anything is stopped. Use the command in the runbook, not a plain `kubectl diff`. The comparison normalizes an omitted namespace on a namespaced kind to the namespace used for apply, and keeps cluster-scoped kinds distinct. Stop before removal when the scope is unclear.
+- Stop on a failed current build. A shell redirection creates the current inventory file even when the build fails, and an empty file makes the comparison report no obsolete workloads, so the old and replacement workloads can run together.
 - Stop on a failed target build. A shell redirection creates the target inventory file even when the build fails, and an empty file makes the comparison report every current object as obsolete. The same target file is used for the comparison, the preview, and the apply. Do not re-render.
 - Before any deletion instruction, stop on an obsolete Namespace or CustomResourceDefinition. A CRD can have live instances that do not appear in the consumer inventory; deleting it deletes those instances across the cluster.
 - Preview the target before anything is stopped. Preview and apply with the context's default namespace, without `--namespace`: an explicit flag enforces that namespace on namespaced input and rejects an object that declares its own namespace, so a move between namespaces fails the preview instead of applying. The comparison detects the move; the apply command must not reject it.
