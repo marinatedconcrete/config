@@ -15,6 +15,6 @@
   "kustomization/components/paperless": "2.2.2",
   "kustomization/components/pod-security": "1.1.0",
   "kustomization/components/priorityclass": "1.1.0",
-  "kustomization/components/unifi-network-application": "2.0.1",
+  "kustomization/components/unifi-network-application": "2.0.2",
   "renovate": "2.11.0"
 }
