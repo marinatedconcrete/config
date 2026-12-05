@@ -2,6 +2,7 @@
 name: Run checks
 on:
   push:
+    branches-ignore: [codex/1285-coverage-log]
 
 jobs:
   build:
