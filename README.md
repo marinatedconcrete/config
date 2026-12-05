@@ -13,6 +13,7 @@ It is a monorepo. Each part has its own version, changelog, and release.
 | [Ansible collection](ansible)                           | `ansible/`                  | The `marinatedconcrete.config` collection of roles.                                                                          |
 | [Renovate presets](renovate/README.md)                  | `renovate/`                 | Shared [Renovate](https://docs.renovatebot.com/) presets that other repositories can extend.                                 |
 | [Release automation](.github/release/README.md)         | `.github/release/`          | Scripts that plan, validate, and publish releases.                                                                           |
+| [Operations](runbooks/component-rollback.md)            | `runbooks/`                 | Runbooks for day-to-day operations of this stack. Today this is the component rollback runbook.                              |
 
 ## Contribute
 

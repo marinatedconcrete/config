@@ -40,6 +40,13 @@ The release setup is in [release tooling](./release-tooling.md).
 
 The [component rollback runbook](../../runbooks/component-rollback.md) returns a component to the last version that ran well.
 
+### A rollback change
+
+- Compare the current and target object inventories before the apply. Use the command in the runbook, not a plain `kubectl diff`.
+- Check the `persistentVolumeClaimRetentionPolicy` of a StatefulSet before you delete it. With `whenDeleted: Delete`, the deletion also deletes claims from `volumeClaimTemplates`. Stop and escalate in that case.
+- Keep the PersistentVolumeClaims and Secrets of a removed workload. They hold data and may be referenced by remaining workloads.
+- Wait on `kubectl rollout status daemonset/<name>` for each rendered DaemonSet before you test connectivity. A single `kubectl get daemonset` can succeed while the pods run the previous revision.
+
 ## Review checklist
 
 Apply each item to the files that the change touches.

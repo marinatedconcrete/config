@@ -6,6 +6,7 @@ This page covers the files that plan, validate, and publish releases.
 Use it to review a change to any of these files:
 
 - `.github/release/*`. This directory has the Node.js release scripts, their tests, `package.json`, and `package-lock.json`. Its [README](../../.github/release/README.md) describes the release sequence and recovery.
+- [runbooks/](../../runbooks) has the component rollback runbook. It returns a Kustomize component to the last version that ran well when a release breaks a workload. It does not replace the release recovery section, which recovers the release tooling itself.
 - `.github/scripts/next-calver-version.sh`. This script gives the next CalVer version for the `devcontainer-base` image.
 - `.github/scripts/publish-draft-release.sh`. The `devcontainer-base` workflow uses this script to publish its draft release.
 - `.github/scripts/release-latest.sh`. This script tells the `devcontainer-base` workflow whether a draft release becomes the Latest release.
@@ -34,6 +35,7 @@ Review a change to these workflows with this page also.
 - Publisher changes keep compatibility with existing validation records. An incompatible record must stop publication before any write.
 - A new behavior has a test in the matching `*.test.mjs` file. The tests use simulated GitHub API responses. Do not add a test that calls the real GitHub API or GHCR.
 - A change to the release sequence, recovery, or package validation updates `.github/release/README.md` in the same PR.
+  A change to the rollback runbook updates the `runbooks/` page link in `README.md` and this page in the same PR. The rollback runbook and the release recovery section describe different consumers of the release: a consumer rolls a workload back, and an operator recovers the release tooling itself.
 - Keep release scripts as `.mjs` files in `.github/release/`.
 - A change to workflow concurrency keeps `cancel-in-progress: false` for release runs. An active release run must not be canceled.
 
