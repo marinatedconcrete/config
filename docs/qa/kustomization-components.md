@@ -42,7 +42,8 @@ The [component rollback runbook](../../runbooks/component-rollback.md) returns a
 
 ### A rollback change
 
-- Compare the current and target object inventories before the apply. Use the command in the runbook, not a plain `kubectl diff`. The comparison normalizes an omitted namespace on a namespaced kind to the namespace used for apply, and keeps cluster-scoped kinds distinct. Stop before removal when the scope is unclear.
+- Compare the current and target object inventories before anything is stopped. Use the command in the runbook, not a plain `kubectl diff`. The comparison normalizes an omitted namespace on a namespaced kind to the namespace used for apply, and keeps cluster-scoped kinds distinct. Stop before removal when the scope is unclear.
+- Preview the target before anything is stopped. Preview and apply with the context's default namespace, without `--namespace`: an explicit flag enforces that namespace on namespaced input and rejects an object that declares its own namespace, so a move between namespaces fails the preview instead of applying. The comparison detects the move; the apply command must not reject it.
 - Check the `persistentVolumeClaimRetentionPolicy` of a StatefulSet before you delete it. With `whenDeleted: Delete`, the deletion also deletes claims from `volumeClaimTemplates`. Stop and escalate in that case.
 - Keep the PersistentVolumeClaims and Secrets of a removed workload. They hold data and may be referenced by remaining workloads.
 - Wait on `kubectl rollout status daemonset/<name>` for each rendered DaemonSet before you test connectivity. A single `kubectl get daemonset` can succeed while the pods run the previous revision.
