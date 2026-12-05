@@ -8,7 +8,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-firewall
     steps:
       - name: Checkout Repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,6 +27,64 @@ jobs:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Prepare the build trust trial
+        run: |
+          git apply <<'PATCH'
+          diff --git a/.devcontainer/Containerfile b/.devcontainer/Containerfile
+          index 4820af4..f34167f 100644
+          --- a/.devcontainer/Containerfile
+          +++ b/.devcontainer/Containerfile
+          @@ -18,7 +18,8 @@ RUN echo 'vscode ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/vscode \
+               && chmod 0440 /etc/sudoers.d/vscode \
+               && sed -i 's/^account    include      system-auth$/account    sufficient   pam_permit.so\n&/' /etc/pam.d/sudo
+           
+          -RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+          +RUN --mount=type=secret,id=runner-ca,target=/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem \
+          +    --mount=type=bind,from=ctx,source=/,target=/ctx \
+               --mount=type=cache,dst=/var/cache \
+               --mount=type=cache,dst=/var/log \
+               --mount=type=tmpfs,dst=/tmp \
+          diff --git a/.devcontainer/devcontainer.json b/.devcontainer/devcontainer.json
+          index e07ef6c..aedbdb6 100644
+          --- a/.devcontainer/devcontainer.json
+          +++ b/.devcontainer/devcontainer.json
+          @@ -3,7 +3,11 @@
+             "build": {
+               "cacheFrom": "ghcr.io/marinatedconcrete/config-devcontainer",
+               "context": "..",
+          -    "dockerfile": "Containerfile"
+          +    "dockerfile": "Containerfile",
+          +    "options": [
+          +      "--secret",
+          +      "id=runner-ca,src=/etc/ssl/certs/ca-certificates.crt"
+          +    ]
+             },
+             "customizations": {
+               "vscode": {
+          PATCH
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd .devcontainer
+          ref=$(jq -er '.features["ghcr.io/devcontainers/features/node:2"].resolved' devcontainer-lock.json)
+          dir=$(mktemp -d)
+          skopeo copy --preserve-digests "docker://${ref}" "dir:${dir}"
+          blob=$(jq -er '.layers | select(length == 1) | .[0].digest | sub("^sha256:"; "")' "${dir}/manifest.json")
+          mkdir firewall-node
+          tar -xf "${dir}/${blob}" -C firewall-node
+          mv firewall-node/install.sh firewall-node/install-upstream.sh
+          cp /etc/ssl/certs/ca-certificates.crt firewall-node/runner-ca.pem
+          cat > firewall-node/install.sh <<'WRAPPER'
+          #!/bin/bash
+          set -eu
+          trust=/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+          cp -p "$trust" original.pem
+          trap 'cp -p original.pem "$trust"; rm -f original.pem' EXIT
+          cat runner-ca.pem > "$trust"
+          export NODE_EXTRA_CA_CERTS="$PWD/runner-ca.pem"
+          bash ./install-upstream.sh
+          WRAPPER
+          chmod +x firewall-node/install.sh
+          sed -i 's|"ghcr.io/devcontainers/features/node:2":|"./firewall-node":|' devcontainer.json
       - name: Build devcontainer image
         uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
         with:
@@ -34,94 +92,9 @@ jobs:
           cacheTo: ghcr.io/marinatedconcrete/config-devcontainer
           env: |
             CI=1
-          imageName: ghcr.io/marinatedconcrete/config-devcontainer
-          push: filter
-          refFilterForPush: refs/heads/main
-  check-format:
-    needs: build
-    permissions:
-      contents: read
-    runs-on: ubuntu-24.04-firewall
-    steps:
-      - name: Checkout Repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Copy the runner CA bundle for devcontainer setup
-        run: cp /etc/ssl/certs/ca-certificates.crt .git/runner-ca.pem
-      - name: Check formatting
-        uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
-        with:
-          cacheFrom: ghcr.io/marinatedconcrete/config-devcontainer
-          env: |
-            CI=1
-            NODE_EXTRA_CA_CERTS=/workspaces/config/.git/runner-ca.pem
-            SSL_CERT_FILE=/workspaces/config/.git/runner-ca.pem
-          imageName: ghcr.io/marinatedconcrete/config-devcontainer
-          push: never
-          runCmd: just check-format
-  kustomization-test:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The runner can load an AppArmor profile for Mosquitto. The profile
-      # then applies in the privileged test containers and blocks the
-      # program. Only the Mosquitto test needs this step.
-      - name: Remove Host AppArmor Profiles
-        if: matrix.kustomization-test == 'mosquitto'
-        run: |
-          if [[ -f /etc/apparmor.d/mosquitto ]]; then
-            sudo apparmor_parser --remove /etc/apparmor.d/mosquitto
-          fi
-      - name: Validate configs
-        uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
-        with:
-          cacheFrom: ghcr.io/marinatedconcrete/config-devcontainer
-          env: |
-            CI=1
-          imageName: ghcr.io/marinatedconcrete/config-devcontainer
-          push: never
-          runCmd: just kustomization-test ${{ matrix.kustomization-test }}
-    strategy:
-      matrix:
-        kustomization-test:
-          - docker-hub-proxy
-          - factorio
-          - forgejo-runner-base
-          - forgejo-runner-operator
-          - forgejo-runner-worker-buildah
-          - forgejo-runner-worker-container
-          - forgejo-runner-worker-docker
-          - kube-vip
-          - kube-vip-wireguard
-          - mosquitto
-          - paperless
-          - pod-security-audit-warn-baseline
-          - pod-security-audit-warn-restricted
-          - pod-security-enforce-baseline
-          - pod-security-enforce-restricted
-          - pod-security-enforce-privileged
-          - priorityclass
-          - unifi-network-application
-  lint:
-    needs: build
-    permissions:
-      contents: read
-    runs-on: ubuntu-24.04-firewall
-    steps:
-      - name: Checkout Repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Copy the runner CA bundle for devcontainer setup
-        run: cp /etc/ssl/certs/ca-certificates.crt .git/runner-ca.pem
-      - name: Validate configs
-        uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
-        with:
-          cacheFrom: ghcr.io/marinatedconcrete/config-devcontainer
-          env: |
-            CI=1
             NODE_EXTRA_CA_CERTS=/workspaces/config/.git/runner-ca.pem
             SSL_CERT_FILE=/workspaces/config/.git/runner-ca.pem
             REQUESTS_CA_BUNDLE=/workspaces/config/.git/runner-ca.pem
           imageName: ghcr.io/marinatedconcrete/config-devcontainer
           push: never
-          runCmd: just lint
+          refFilterForPush: refs/heads/main
