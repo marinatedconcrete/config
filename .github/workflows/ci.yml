@@ -93,8 +93,7 @@ jobs:
           push: never
           runCmd: |
             set -e
-            mkdir -p "$HOME/.minikube/certs"
-            cp .git/runner-certs/*.crt "$HOME/.minikube/certs/"
+            bash .devcontainer/prepare-firewall-component.sh ${{ matrix.kustomization-test }}
             just kustomization-test ${{ matrix.kustomization-test }}
     strategy:
       matrix:

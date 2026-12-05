@@ -41,3 +41,6 @@ allow:
   - registry-1.docker.io
   - production.cloudfront.docker.com
   - lscr.io
+  # The Factorio test pod downloads the game server.
+  - www.factorio.com
+  - dl.factorio.com
