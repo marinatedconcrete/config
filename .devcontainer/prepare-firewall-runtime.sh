@@ -9,7 +9,7 @@ sed '/^[[:space:]]*\/\//d' devcontainer.json | jq --arg job "${1:-}" '
         "type=bind,source=/etc/ssl/certs/ca-certificates.crt,target=/run/runner-ca.pem,readonly"
     ] |
     if $job == "minikube" then
-        .mounts += ["type=bind,source=/usr/local/share/ca-certificates,target=/home/vscode/.minikube/certs,readonly"]
+        .mounts += ["type=bind,source=/usr/local/share/ca-certificates,target=/run/runner-certs,readonly"]
     else . end |
     .containerEnv += {
         NODE_EXTRA_CA_CERTS: "/run/runner-ca.pem",

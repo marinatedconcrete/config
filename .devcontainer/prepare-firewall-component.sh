@@ -2,6 +2,8 @@
 set -euo pipefail
 
 component=${1:?Supply the component name.}
+mkdir -p "$HOME/.minikube/certs"
+find /run/runner-certs -type f -name '*.crt' -exec cp -t "$HOME/.minikube/certs" {} +
 
 # These test pods make HTTPS requests after Minikube pulls their images.
 case "$component" in
