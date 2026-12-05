@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/marinatedconcrete/config/compare/kustomize-kube-vip-wireguard@v1.0.1...kustomize-kube-vip-wireguard@v1.0.2) (2026-12-05)
+
+
+### Documentation Updates
+
+* name the required components in the component READMEs ([5a218e7](https://github.com/marinatedconcrete/config/commit/5a218e767cf988263f2d49ca1754606120faf69e))
+
 ## [1.0.1](https://github.com/marinatedconcrete/config/compare/kustomize-kube-vip-wireguard@v1.0.0...kustomize-kube-vip-wireguard@v1.0.1) (2026-11-25)
 
 
