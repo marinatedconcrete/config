@@ -30,6 +30,7 @@ jobs:
       - name: Prepare the firewall build configuration
         working-directory: .devcontainer
         run: |
+          ln -s devcontainer-lock.json .devcontainer-lock.json
           sed '/^[[:space:]]*\/\//d' devcontainer.json |
             jq '.build.options += ["--secret", "id=runner-ca,src=/etc/ssl/certs/ca-certificates.crt"]' > .devcontainer.json
       - name: Build devcontainer image
