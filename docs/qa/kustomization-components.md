@@ -38,6 +38,8 @@ The components are:
 
 The release setup is in [release tooling](./release-tooling.md).
 
+The [component rollback runbook](../../runbooks/component-rollback.md) returns a component to the last version that ran well.
+
 ## Review checklist
 
 Apply each item to the files that the change touches.
