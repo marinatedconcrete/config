@@ -5,7 +5,7 @@
 This page covers the files that plan, validate, and publish releases.
 Use it to review a change to any of these files:
 
-- `.github/release/*`. This directory has the Node.js release scripts, their tests, `package.json`, and `package-lock.json`. Its `README.md` describes the release sequence and recovery.
+- `.github/release/*`. This directory has the Node.js release scripts, their tests, `package.json`, and `package-lock.json`. Its [README](../../.github/release/README.md) describes the release sequence and recovery.
 - `.github/scripts/next-calver-version.sh`. This script gives the next CalVer version for the `devcontainer-base` image.
 - `.github/scripts/publish-draft-release.sh`. The `devcontainer-base` workflow uses this script to publish its draft release.
 - `.github/scripts/release-latest.sh`. This script tells the `devcontainer-base` workflow whether a draft release becomes the Latest release.
