@@ -7,3 +7,32 @@ allow:
   - nodejs.org
   - registry.npmjs.org
   - release-assets.githubusercontent.com
+  # Devcontainer images, tools, and language packages.
+  - containers.dev
+  - ghcr.io
+  - pkg-containers.githubusercontent.com
+  - raw.githubusercontent.com
+  - pypi.org
+  - files.pythonhosted.org
+  - download.docker.com
+  - get.helm.sh
+  # Fedora repository metadata and package mirrors.
+  - codecs.fedoraproject.org
+  - mirrors.fedoraproject.org
+  - mirrors.rc.rit.edu
+  - mirror.math.princeton.edu
+  - nocix.mm.fcix.net
+  - solidrock.mm.fcix.net
+  # Kubernetes images, binaries, and the Forgejo runner manifests.
+  - cdn.registry.k8s.io
+  - code.tswn.us
+  - dl.k8s.io
+  - gcr.io
+  - registry.k8s.io
+  - storage.googleapis.com
+  - us-central1-docker.pkg.dev
+  - us-east4-docker.pkg.dev
+  - us-east5-docker.pkg.dev
+  - us-south1-docker.pkg.dev
+  - us-west1-docker.pkg.dev
+  - us-west2-docker.pkg.dev
