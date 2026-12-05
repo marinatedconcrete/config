@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.1.0](https://github.com/marinatedconcrete/config/compare/ansible-collection@v3.0.0...ansible-collection@v3.1.0) (2026-12-05)
+
+
+### Features
+
+* **package:** update dependency ansible to v15.1.0 ([#1263](https://github.com/marinatedconcrete/config/issues/1263)) ([8788176](https://github.com/marinatedconcrete/config/commit/8788176d4be09edc4954dc0251b930e444159181))
+
+
+### Documentation Updates
+
+* **ansible:** point the minikube_test README version at defaults/main.yml ([#1279](https://github.com/marinatedconcrete/config/issues/1279)) ([e4d7039](https://github.com/marinatedconcrete/config/commit/e4d703923c240497e430de3dff60a0994e08855e))
+
+
+### Other Changes
+
+* **package:** update dependency kubernetes/kubernetes to v1.37.3 ([#1265](https://github.com/marinatedconcrete/config/issues/1265)) ([6188c12](https://github.com/marinatedconcrete/config/commit/6188c1240e612747e5a1c79284edc9c453569f7b))
+
 ## [3.0.0](https://github.com/marinatedconcrete/config/compare/ansible-collection@v2.0.0...ansible-collection@v3.0.0) (2026-11-29)
 
 
