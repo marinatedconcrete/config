@@ -39,6 +39,11 @@ jobs:
           imageName: ghcr.io/marinatedconcrete/config-devcontainer
           push: never
           refFilterForPush: refs/heads/main
+      - name: Verify the image and inspect its layers for the runner CA
+        run: |
+          image=ghcr.io/marinatedconcrete/config-devcontainer:latest
+          docker run --rm --entrypoint node "$image" --version
+          docker image save "$image" | python3 .github/scripts/trial-check-runner-ca.py
   check-format:
     needs: build
     permissions:
