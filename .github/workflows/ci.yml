@@ -41,20 +41,16 @@ jobs:
     needs: build
     permissions:
       contents: read
-    runs-on: ubuntu-24.04-firewall
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Copy the runner CA bundle for devcontainer setup
-        run: cp /etc/ssl/certs/ca-certificates.crt .git/runner-ca.pem
       - name: Check formatting
         uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
         with:
           cacheFrom: ghcr.io/marinatedconcrete/config-devcontainer
           env: |
             CI=1
-            NODE_EXTRA_CA_CERTS=/workspaces/config/.git/runner-ca.pem
-            SSL_CERT_FILE=/workspaces/config/.git/runner-ca.pem
           imageName: ghcr.io/marinatedconcrete/config-devcontainer
           push: never
           runCmd: just check-format
