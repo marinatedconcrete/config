@@ -2,6 +2,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
+ln -sf devcontainer-lock.json .devcontainer-lock.json
 # The source configuration uses full-line JSON comments.
 sed '/^[[:space:]]*\/\//d' devcontainer.json | jq --arg job "${1:-}" '
     .mounts += [
