@@ -13,7 +13,10 @@ Stop the change first. Roll back after the stop.
 - Ask for the `kustomization.yml` of the consumer.
   It holds the component selection and its ref.
 - Ask for the namespace that the consumer applies into. The runbook uses it as the
-  default namespace for objects that omit one.
+  default namespace for objects that omit one. The apply command relies on the
+  context's default namespace. Do not pass `--namespace` to `kubectl apply` or
+  `kubectl diff`; an explicit flag enforces that namespace on namespaced input and
+  rejects an object that declares its own namespace.
 - The ref pins the version, such as `kustomize-paperless@v2.2.3`.
 - Install `kubectl`, `kustomize`, and Python 3 with the `PyYAML` package for the comparison step.
 
@@ -24,7 +27,9 @@ Stop the change first. Roll back after the stop.
 2. Render the consumer as it is now, before the ref change.
    Render into a private directory. The rendered inventory holds the Secrets,
    so keep it out of a shared path. Pass the namespace the consumer applies into
-   as a shell variable; step 5 uses it as the default namespace:
+   as a shell variable; step 5 uses it as the default namespace for the comparison.
+   The variable is not passed to `kubectl apply` or `kubectl diff`; the context
+   decides that namespace.
 
    ```sh
    tmpdir=$(mktemp -d)
@@ -43,7 +48,7 @@ Stop the change first. Roll back after the stop.
    kustomize build > "$tmpdir/target-inventory.yaml"
    ```
 
-5. Compare the current and target object inventories before you apply anything.
+5. Compare the current and target object inventories before you stop anything.
    A plain `kubectl diff` does not do this: it shows the objects that the rendered
    input will change, and it does not show objects that leave the input.
 
@@ -111,6 +116,13 @@ Stop the change first. Roll back after the stop.
    so an obsolete workload is not identified for removal by either command, and the
    old and new workloads can then run together.
 
+   Before you stop anything, verify the target renders without namespace errors.
+   The target may carry explicit namespaces. Stop and escalate when any object in
+   the target declares a namespace that the active context cannot satisfy, or when
+   the target needs a namespace the consumer does not apply into; stop before
+   step 6 rather than after the old workload is gone. Preview the target in step 7
+   before you stop anything.
+
    Verify the comparison on fixtures before you trust it on a real component:
 
    - An omitted namespace against an explicit one. A Deployment named `worker`
@@ -124,7 +136,9 @@ Stop the change first. Roll back after the stop.
      in either inventory, absent at the target version. The report line must say
      `cluster-scoped` and carry no namespace.
 
-6. Stop the obsolete objects deliberately, before the apply:
+6. Verify the target first, then stop the obsolete objects deliberately.
+   The target must preview without namespace errors, through step 7, before any workload is
+   stopped here. If the target fails the preview, stop and escalate now; nothing is deleted yet.
 
    - Check that no workload in the target inventory depends on the obsolete object.
    - For a Deployment, scale it to zero:
@@ -152,11 +166,20 @@ Stop the change first. Roll back after the stop.
    - Never delete a Namespace. If an obsolete Namespace is in the inventory, stop and
      escalate.
 
-7. Preview the change with `kubectl diff --kustomization . -n "$consumer_namespace"`.
+7. Preview the change with `kubectl diff --kustomization .`.
    The preview shows the objects that the rendered input will change.
    It does not show objects that are no longer in the input.
+   Do not pass `--namespace`. With an explicit flag, `kubectl` enforces that namespace
+   on every namespaced object and rejects one that declares its own namespace, so a
+   move from the apply namespace to another namespace fails here instead of applying.
+   The preview must run against the context whose default namespace is the namespace
+   the consumer applies into.
 
-8. Apply the change with `kubectl apply --kustomization . -n "$consumer_namespace"`.
+8. Apply the change with `kubectl apply --kustomization .`.
+   Do not pass `--namespace`. The context's default namespace decides where objects
+   that omit one land, and an explicit flag makes `kubectl` reject an object that
+   declares a different namespace. If any object is absent at the target with a
+   namespace that the context cannot satisfy, stop here and escalate before you apply.
 
 9. Watch the rollout of each rendered workload.
    Use one command per workload, with its own name and namespace:
@@ -212,5 +235,8 @@ Escalate when the cluster has a new node after the rollback.
 Escalate when the rendered manifests differ from the consumer after the apply in step 8.
 Escalate when a StatefulSet with `whenDeleted: Delete` would be deleted in step 6.
 Escalate when the namespace used for apply is unknown before the comparison in step 5.
+Escalate when the preview in step 7 reports a namespace error or any other render error.
+Escalate when the target declares a namespace that the active context cannot satisfy or that
+the consumer does not apply into.
 In each case, write the symptoms and the commands you ran.
 Then use the [incident report template](../docs/templates/incident-report.md).
