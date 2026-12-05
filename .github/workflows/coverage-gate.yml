@@ -29,8 +29,9 @@ jobs:
           sudo apt-get install --yes --no-install-recommends libcurl4-openssl-dev libdw-dev libelf-dev libiberty-dev binutils-dev
           src="$RUNNER_TEMP/kcov-src"
           git init --quiet "$src"
-          git -C "$src" fetch --quiet --depth=1 https://github.com/SimonKagstrom/kcov.git a39874f938ce13f7a65f253120d1ec946b349ffe # v43
-          git -C "$src" checkout --quiet --detach FETCH_HEAD
+          git -C "$src" fetch --quiet --depth=1 https://github.com/SimonKagstrom/kcov.git refs/tags/v43:refs/tags/v43
+          test "$(git -C "$src" rev-parse 'v43^{commit}')" = a39874f938ce13f7a65f253120d1ec946b349ffe
+          git -C "$src" checkout --quiet --detach v43
           cmake -S "$src" -B "$RUNNER_TEMP/kcov-build" -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/kcov"
           cmake --build "$RUNNER_TEMP/kcov-build" --parallel 2
           cmake --install "$RUNNER_TEMP/kcov-build"
