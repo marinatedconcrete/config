@@ -12,6 +12,8 @@ Stop the change first. Roll back after the stop.
 - Work on the cluster that installs the component.
 - Ask for the `kustomization.yml` of the consumer.
   It holds the component selection and its ref.
+- Ask for the namespace that the consumer applies into. The runbook uses it as the
+  default namespace for objects that omit one.
 - The ref pins the version, such as `kustomize-paperless@v2.2.3`.
 - Install `kubectl`, `kustomize`, and Python 3 with the `PyYAML` package for the comparison step.
 
@@ -21,11 +23,13 @@ Stop the change first. Roll back after the stop.
 
 2. Render the consumer as it is now, before the ref change.
    Render into a private directory. The rendered inventory holds the Secrets,
-   so keep it out of a shared path:
+   so keep it out of a shared path. Pass the namespace the consumer applies into
+   as a shell variable; step 5 uses it as the default namespace:
 
    ```sh
    tmpdir=$(mktemp -d)
    chmod 700 "$tmpdir"
+   consumer_namespace=<namespace-used-for-apply>
    kustomize build > "$tmpdir/current-inventory.yaml"
    ```
 
@@ -44,11 +48,24 @@ Stop the change first. Roll back after the stop.
    input will change, and it does not show objects that leave the input.
 
    ```sh
-   python3 - "$tmpdir/current-inventory.yaml" "$tmpdir/target-inventory.yaml" <<'PY'
+   python3 - "$tmpdir/current-inventory.yaml" "$tmpdir/target-inventory.yaml" "$consumer_namespace" <<'PY'
    import sys
    import yaml
 
-   def objects(path):
+   APPLY_NS = sys.argv[3] if len(sys.argv) > 3 else None
+   if not APPLY_NS:
+       print("stop: pass the namespace used for apply as the third argument", file=sys.stderr)
+       sys.exit(2)
+
+   # Kinds that are cluster-scoped. They never carry a namespace. A namespace
+   # on one is a render error, not a reason to normalize.
+   CLUSTER_SCOPED = {
+       "Namespace", "PriorityClass", "ClusterRole", "ClusterRoleBinding",
+       "ValidatingWebhookConfiguration", "MutatingWebhookConfiguration",
+       "CustomResourceDefinition", "Node", "PersistentVolume", "StorageClass",
+   }
+
+   def records(path):
        seen = set()
        with open(path) as fh:
            for doc in yaml.safe_load_all(fh):
@@ -57,31 +74,55 @@ Stop the change first. Roll back after the stop.
                api = doc.get("apiVersion", "")
                kind = doc.get("kind") or ""
                meta = doc.get("metadata") or {}
-               if not kind or not meta.get("name"):
+               name = meta.get("name")
+               if not kind or not name:
                    continue
                group = api.rsplit("/", 1)[0] if "/" in api else ""
-               seen.add((group, kind, meta.get("namespace", ""), meta["name"]))
+               # A namespaced kind that omits its namespace is normalized to the
+               # namespace used for apply. A cluster-scoped kind never carries one.
+               ns = "" if kind in CLUSTER_SCOPED else (meta.get("namespace") or APPLY_NS)
+               seen.add((group, kind, ns, name))
        return seen
 
-   current = objects(sys.argv[1])
-   target = objects(sys.argv[2])
+   current = records(sys.argv[1])
+   target = records(sys.argv[2])
    obsolete = sorted(current - target)
    if not obsolete:
        print("no objects are absent at the target version")
        sys.exit(0)
    print("objects absent at the target version (obsolete):")
    for group, kind, ns, name in obsolete:
-       print(f"  {group}/{kind}  namespace={ns}  name={name}")
+       if ns:
+           print(f"  {group}/{kind}  namespace={ns}  name={name}")
+       else:
+           print(f"  {group}/{kind}  cluster-scoped  name={name}")
    sys.exit(1)
    PY
    ```
 
-   The comparison keys on API group, kind, namespace, and name. The same name in two
-   namespaces is two different objects. The comparison report lists the objects that
-   are present now but absent at the target version. Those are obsolete.
+   The comparison keys on API group, kind, effective namespace, and name.
+   The effective namespace of a namespaced kind is its own `metadata.namespace`,
+   or, when the manifest omits it, the namespace you passed as the third argument.
+   Cluster-scoped kinds never carry a namespace. The same name in two namespaces
+   is two different objects. The comparison report lists the objects that are
+   present now but absent at the target version. Those are obsolete. If you do not
+   know the namespace used for apply, stop here and escalate; never guess the scope.
    `kubectl diff` and `kubectl apply` only process the objects in the rendered input,
    so an obsolete workload is not identified for removal by either command, and the
    old and new workloads can then run together.
+
+   Verify the comparison on fixtures before you trust it on a real component:
+
+   - An omitted namespace against an explicit one. A Deployment named `worker`
+     that omits its namespace in the current inventory and specifies `default`
+     in the target, with `default` as the apply namespace. Both records must
+     carry the apply namespace, so the script must report no obsolete object.
+   - A move between two explicit namespaces. The same Deployment name in
+     namespace A and namespace B. The script must report the current record,
+     with its namespace, as obsolete.
+   - A cluster-scoped object. A ClusterRole named `application` with no namespace
+     in either inventory, absent at the target version. The report line must say
+     `cluster-scoped` and carry no namespace.
 
 6. Stop the obsolete objects deliberately, before the apply:
 
@@ -111,11 +152,11 @@ Stop the change first. Roll back after the stop.
    - Never delete a Namespace. If an obsolete Namespace is in the inventory, stop and
      escalate.
 
-7. Preview the change with `kubectl diff --kustomization .`.
+7. Preview the change with `kubectl diff --kustomization . -n "$consumer_namespace"`.
    The preview shows the objects that the rendered input will change.
    It does not show objects that are no longer in the input.
 
-8. Apply the change with `kubectl apply --kustomization .`.
+8. Apply the change with `kubectl apply --kustomization . -n "$consumer_namespace"`.
 
 9. Watch the rollout of each rendered workload.
    Use one command per workload, with its own name and namespace:
@@ -170,5 +211,6 @@ Escalate when the old version fails too.
 Escalate when the cluster has a new node after the rollback.
 Escalate when the rendered manifests differ from the consumer after the apply in step 8.
 Escalate when a StatefulSet with `whenDeleted: Delete` would be deleted in step 6.
+Escalate when the namespace used for apply is unknown before the comparison in step 5.
 In each case, write the symptoms and the commands you ran.
 Then use the [incident report template](../docs/templates/incident-report.md).
