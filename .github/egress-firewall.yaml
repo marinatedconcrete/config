@@ -34,3 +34,8 @@ allow:
   - us-south1-docker.pkg.dev
   - us-west1-docker.pkg.dev
   - us-west2-docker.pkg.dev
+  # Registries and image layers for the component tests.
+  - auth.docker.io
+  - registry-1.docker.io
+  - production.cloudfront.docker.com
+  - lscr.io

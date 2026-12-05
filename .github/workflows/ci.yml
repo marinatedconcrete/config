@@ -60,7 +60,9 @@ jobs:
           runCmd: just check-format
   kustomization-test:
     needs: build
-    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04-firewall
     steps:
       - name: Checkout Repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,15 +75,27 @@ jobs:
           if [[ -f /etc/apparmor.d/mosquitto ]]; then
             sudo apparmor_parser --remove /etc/apparmor.d/mosquitto
           fi
+      - name: Copy runner certificates for the devcontainer and Minikube
+        run: |
+          cp /etc/ssl/certs/ca-certificates.crt .git/runner-ca.pem
+          mkdir .git/runner-certs
+          find /usr/local/share/ca-certificates -type f -name '*.crt' -exec cp -t .git/runner-certs {} +
       - name: Validate configs
         uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3.1900000450
         with:
           cacheFrom: ghcr.io/marinatedconcrete/config-devcontainer
           env: |
             CI=1
+            NODE_EXTRA_CA_CERTS=/workspaces/config/.git/runner-ca.pem
+            SSL_CERT_FILE=/workspaces/config/.git/runner-ca.pem
+            REQUESTS_CA_BUNDLE=/workspaces/config/.git/runner-ca.pem
           imageName: ghcr.io/marinatedconcrete/config-devcontainer
           push: never
-          runCmd: just kustomization-test ${{ matrix.kustomization-test }}
+          runCmd: |
+            set -e
+            mkdir -p "$HOME/.minikube/certs"
+            cp .git/runner-certs/*.crt "$HOME/.minikube/certs/"
+            just kustomization-test ${{ matrix.kustomization-test }}
     strategy:
       matrix:
         kustomization-test:
