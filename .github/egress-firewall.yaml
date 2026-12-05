@@ -2,3 +2,8 @@
 mode: enforce
 allow:
   - api.github.com
+  # Ubuntu packages and the Node.js toolchain for the coverage gate.
+  - azure.archive.ubuntu.com
+  - nodejs.org
+  - registry.npmjs.org
+  - release-assets.githubusercontent.com
