@@ -13,23 +13,30 @@ Stop the change first. Roll back after the stop.
 - Ask for the `kustomization.yml` of the consumer.
   It holds the component selection and its ref.
 - The ref pins the version, such as `kustomize-paperless@v2.2.3`.
+- Install `kubectl`, `kustomize`, and Python 3 with the `PyYAML` package for the comparison step.
 
 ## Procedure
 
 1. Record the current version in the ref of the consumer.
 
-2. Render the consumer as it is now, before the ref change:
+2. Render the consumer as it is now, before the ref change.
+   Render into a private directory. The rendered inventory holds the Secrets,
+   so keep it out of a shared path:
 
    ```sh
-   kustomize build > /tmp/current-inventory.yaml
+   tmpdir=$(mktemp -d)
+   chmod 700 "$tmpdir"
+   kustomize build > "$tmpdir/current-inventory.yaml"
    ```
+
+   Delete the directory when the runbook ends: `rm -rf "$tmpdir"`.
 
 3. Set the ref to the last version that ran well.
 
 4. Render the consumer again:
 
    ```sh
-   kustomize build > /tmp/target-inventory.yaml
+   kustomize build > "$tmpdir/target-inventory.yaml"
    ```
 
 5. Compare the current and target object inventories before you apply anything.
@@ -37,24 +44,63 @@ Stop the change first. Roll back after the stop.
    input will change, and it does not show objects that leave the input.
 
    ```sh
-   diff <(grep -E '^kind:|^  name:' /tmp/current-inventory.yaml) \
-        <(grep -E '^kind:|^  name:' /tmp/target-inventory.yaml)
+   python3 - "$tmpdir/current-inventory.yaml" "$tmpdir/target-inventory.yaml" <<'PY'
+   import sys
+   import yaml
+
+   def objects(path):
+       seen = set()
+       with open(path) as fh:
+           for doc in yaml.safe_load_all(fh):
+               if not isinstance(doc, dict):
+                   continue
+               api = doc.get("apiVersion", "")
+               kind = doc.get("kind") or ""
+               meta = doc.get("metadata") or {}
+               if not kind or not meta.get("name"):
+                   continue
+               group = api.rsplit("/", 1)[0] if "/" in api else ""
+               seen.add((group, kind, meta.get("namespace", ""), meta["name"]))
+       return seen
+
+   current = objects(sys.argv[1])
+   target = objects(sys.argv[2])
+   obsolete = sorted(current - target)
+   if not obsolete:
+       print("no objects are absent at the target version")
+       sys.exit(0)
+   print("objects absent at the target version (obsolete):")
+   for group, kind, ns, name in obsolete:
+       print(f"  {group}/{kind}  namespace={ns}  name={name}")
+   sys.exit(1)
+   PY
    ```
 
-   Inspect the objects that are present now but absent at the target version.
-   They are obsolete. `kubectl diff` and `kubectl apply` only process the objects
-   in the rendered input, so an obsolete workload is not identified for removal by
-   either command, and the old and new workloads can then run together.
-   A fuller comparison needs a tool that reads the rendered YAML stream and prints
-   one line per object (kind and name).
+   The comparison keys on API group, kind, namespace, and name. The same name in two
+   namespaces is two different objects. The comparison report lists the objects that
+   are present now but absent at the target version. Those are obsolete.
+   `kubectl diff` and `kubectl apply` only process the objects in the rendered input,
+   so an obsolete workload is not identified for removal by either command, and the
+   old and new workloads can then run together.
 
 6. Stop the obsolete objects deliberately, before the apply:
 
    - Check that no workload in the target inventory depends on the obsolete object.
    - For a Deployment, scale it to zero:
      `kubectl scale deployment/<name> -n <namespace> --replicas=0`.
-     For a StatefulSet or a DaemonSet, delete the workload object:
-     `kubectl delete statefulset/<name> -n <namespace>` or
+   - For a StatefulSet, check the claim retention policy before the delete:
+
+     ```sh
+     kubectl get statefulset/<name> -n <namespace> -o jsonpath='{.spec.persistentVolumeClaimRetentionPolicy}'
+     ```
+
+     If `whenDeleted` is `Delete`, the deletion also deletes the claims from
+     `volumeClaimTemplates`. Stop and escalate in that case, before you run the
+     delete command. With `Retain`, the claims are kept.
+
+     Then delete the workload object: `kubectl delete statefulset/<name> -n <namespace>`.
+
+   - For a DaemonSet, delete the workload object:
      `kubectl delete daemonset/<name> -n <namespace>`.
    - Keep the PersistentVolumeClaims of the removed workload. The claims hold data.
    - Keep the Secrets of the removed workload. Remaining workloads may still
@@ -123,5 +169,6 @@ Check the IP from another node before you continue.
 Escalate when the old version fails too.
 Escalate when the cluster has a new node after the rollback.
 Escalate when the rendered manifests differ from the consumer after the apply in step 8.
+Escalate when a StatefulSet with `whenDeleted: Delete` would be deleted in step 6.
 In each case, write the symptoms and the commands you ran.
 Then use the [incident report template](../docs/templates/incident-report.md).
