@@ -2,8 +2,6 @@
 set -euo pipefail
 
 component=${1:?Supply the component name.}
-mkdir -p "$HOME/.minikube/certs"
-cp .git/runner-certs/*.crt "$HOME/.minikube/certs/"
 
 # These test pods make HTTPS requests after Minikube pulls their images.
 case "$component" in
@@ -21,7 +19,7 @@ case "$component" in
 esac
 
 # Add the runner CA only to the test overlay in the CI checkout.
-cp .git/runner-ca.pem "kustomization/tests/$component/runner-ca.pem"
+cp /run/runner-ca.pem "kustomization/tests/$component/runner-ca.pem"
 cd "kustomization/tests/$component"
 kustomize edit add configmap runner-ca --from-file=ca-certificates.crt=runner-ca.pem
 cat > runner-trust.yml <<PATCH
