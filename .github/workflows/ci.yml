@@ -41,14 +41,13 @@ jobs:
             mkdir -p "$HOME/.minikube/certs"
             cp .git/runner-certs/*.crt "$HOME/.minikube/certs/"
             just kustomization-test ${{ matrix.kustomization-test }} || {
-              kubectl get events -A --field-selector type=Warning | tail -30
+              kubectl --context="${{ matrix.kustomization-test }}" get events -A --field-selector type=Warning | tail -30
               exit 1
             }
     strategy:
       fail-fast: false
       matrix:
         kustomization-test:
-          - mosquitto
-          - factorio
-          - paperless
-          - unifi-network-application
+          - docker-hub-proxy
+          - kube-vip
+          - kube-vip-wireguard
