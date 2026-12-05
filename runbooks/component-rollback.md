@@ -42,11 +42,17 @@ Stop the change first. Roll back after the stop.
 
 3. Set the ref to the last version that ran well.
 
-4. Render the consumer again:
+4. Render the consumer again. Stop on build failure: a shell redirection creates the file even when `kustomize` fails, and an empty file makes the comparison report every current object as obsolete. The preview in step 7 and the apply in step 8 use the same inventory file, so a failed build must not reach them.
 
    ```sh
-   kustomize build > "$tmpdir/target-inventory.yaml"
+   if ! kustomize build > "$tmpdir/target-inventory.yaml"; then
+       rm -rf "$tmpdir"
+       echo "stop: target render failed; the rollback is not safe to proceed without a valid target inventory" >&2
+       exit 1
+   fi
    ```
+
+   The file above is the one target inventory used by the comparison in step 5, the preview in step 7, and the apply in step 8.
 
 5. Compare the current and target object inventories before you stop anything.
    A plain `kubectl diff` does not do this: it shows the objects that the rendered
@@ -120,8 +126,9 @@ Stop the change first. Roll back after the stop.
    The target may carry explicit namespaces. Stop and escalate when any object in
    the target declares a namespace that the active context cannot satisfy, or when
    the target needs a namespace the consumer does not apply into; stop before
-   step 6 rather than after the old workload is gone. Preview the target in step 7
-   before you stop anything.
+   step 6 rather than after the old workload is gone. The preview in step 7 runs
+   before step 6 stops anything. The target file in step 4 is the one inventory used by the
+   comparison in this step, by the preview in step 7, and by the apply in step 8; do not re-render.
 
    Verify the comparison on fixtures before you trust it on a real component:
 
@@ -140,7 +147,11 @@ Stop the change first. Roll back after the stop.
    The target must preview without namespace errors, through step 7, before any workload is
    stopped here. If the target fails the preview, stop and escalate now; nothing is deleted yet.
 
-   - Check that no workload in the target inventory depends on the obsolete object.
+   Before any deletion instruction in this step, check the obsolete inventory for objects that must never be deleted and stop on them:
+   - A Namespace in the obsolete inventory. Stop and escalate; never delete a Namespace.
+   - A CustomResourceDefinition in the obsolete inventory. A CRD can have live instances that do not appear in the consumer inventory. Deleting the definition deletes those instances across the cluster. Stop and escalate, and leave the CRD for a separate migration procedure.
+
+   Then check that no workload in the target inventory depends on the obsolete object.
    - For a Deployment, scale it to zero:
      `kubectl scale deployment/<name> -n <namespace> --replicas=0`.
    - For a StatefulSet, check the claim retention policy before the delete:
@@ -163,10 +174,8 @@ Stop the change first. Roll back after the stop.
    - If an obsolete object is cluster-scoped: check whether remaining objects still
      reference it. If they do, stop and escalate. If nothing references it, delete it
      with `kubectl delete <kind>/<name>`.
-   - Never delete a Namespace. If an obsolete Namespace is in the inventory, stop and
-     escalate.
 
-7. Preview the change with `kubectl diff --kustomization .`.
+7. Preview the change. Use the same target inventory file that step 4 built and that step 5 compared. Do not rebuild or re-render here: a failed build in step 4 must not reach this step, and a re-render can disagree with the inventory the comparison used.
    The preview shows the objects that the rendered input will change.
    It does not show objects that are no longer in the input.
    Do not pass `--namespace`. With an explicit flag, `kubectl` enforces that namespace
@@ -175,11 +184,21 @@ Stop the change first. Roll back after the stop.
    The preview must run against the context whose default namespace is the namespace
    the consumer applies into.
 
-8. Apply the change with `kubectl apply --kustomization .`.
+   ```sh
+   kubectl diff -f "$tmpdir/target-inventory.yaml"
+   ```
+
+   Stop and escalate when the preview reports a namespace error or any other error.
+
+8. Apply the change. Use the same target inventory file. Do not re-render.
    Do not pass `--namespace`. The context's default namespace decides where objects
    that omit one land, and an explicit flag makes `kubectl` reject an object that
    declares a different namespace. If any object is absent at the target with a
    namespace that the context cannot satisfy, stop here and escalate before you apply.
+
+   ```sh
+   kubectl apply -f "$tmpdir/target-inventory.yaml"
+   ```
 
 9. Watch the rollout of each rendered workload.
    Use one command per workload, with its own name and namespace:
@@ -238,5 +257,11 @@ Escalate when the namespace used for apply is unknown before the comparison in s
 Escalate when the preview in step 7 reports a namespace error or any other render error.
 Escalate when the target declares a namespace that the active context cannot satisfy or that
 the consumer does not apply into.
+Escalate when the target render fails in step 4. The comparison, the preview, and the apply all
+depend on the one inventory file from step 4, so a failed build stops the rollback before any
+object is stopped.
+Escalate when the obsolete inventory holds a CustomResourceDefinition. A CRD can have live
+instances that do not appear in the consumer inventory, and deleting it deletes those instances
+across the cluster.
 In each case, write the symptoms and the commands you ran.
 Then use the [incident report template](../docs/templates/incident-report.md).
