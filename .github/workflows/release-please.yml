@@ -80,7 +80,9 @@ jobs:
       inputs.release_pr == '' && needs.plan.result == 'success' &&
       needs.plan.outputs.errors == '[]' &&
       (needs.release.result == 'success' || needs.release.result == 'skipped')
-    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04-firewall
     steps:
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
