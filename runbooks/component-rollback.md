@@ -186,10 +186,15 @@ Stop the change first. Roll back after the stop.
      done
      ```
 
-     Verify that no pod of the obsolete workload remains before you continue. A failed list or scale command is a stop, not a warning. A pod created after the initial list is still caught by this check.
+     Verify that no pod of the obsolete workload remains before you continue. Capture the final list in a variable and check the command status first. Continue only when the command succeeds and the result is empty. A pod created after the initial list is still caught by this check.
 
      ```sh
-     if [ -n "$(kubectl get pods -n <namespace> -l '<selector>' -o name 2>/dev/null)" ]; then
+     if ! remaining=$(kubectl get pods -n <namespace> -l '<selector>' -o name); then
+         rm -rf "$tmpdir"
+         echo "stop: failed to list the pods of the obsolete Deployment; stop the rollback" >&2
+         exit 1
+     fi
+     if [ -n "$remaining" ]; then
          rm -rf "$tmpdir"
          echo "stop: pods of the obsolete Deployment still remain; the rollback is not safe to proceed" >&2
          exit 1
@@ -233,10 +238,15 @@ Stop the change first. Roll back after the stop.
      done
      ```
 
-     Verify that no pod of the obsolete workload remains before you continue. A pod created after the initial list is still caught by this check:
+     Verify that no pod of the obsolete workload remains before you continue. Capture the final list in a variable and check the command status first. Continue only when the command succeeds and the result is empty. A pod created after the initial list is still caught by this check:
 
      ```sh
-     if [ -n "$(kubectl get pods -n <namespace> -l '<selector>' -o name 2>/dev/null)" ]; then
+     if ! remaining=$(kubectl get pods -n <namespace> -l '<selector>' -o name); then
+         rm -rf "$tmpdir"
+         echo "stop: failed to list the pods of the obsolete StatefulSet; stop the rollback" >&2
+         exit 1
+     fi
+     if [ -n "$remaining" ]; then
          rm -rf "$tmpdir"
          echo "stop: pods of the obsolete StatefulSet still remain; the rollback is not safe to proceed" >&2
          exit 1
@@ -265,10 +275,15 @@ Stop the change first. Roll back after the stop.
      done
      ```
 
-     Verify that no pod of the obsolete workload remains before you continue. A pod created after the initial list is still caught by this check:
+     Verify that no pod of the obsolete workload remains before you continue. Capture the final list in a variable and check the command status first. Continue only when the command succeeds and the result is empty. A pod created after the initial list is still caught by this check:
 
      ```sh
-     if [ -n "$(kubectl get pods -n <namespace> -l '<selector>' -o name 2>/dev/null)" ]; then
+     if ! remaining=$(kubectl get pods -n <namespace> -l '<selector>' -o name); then
+         rm -rf "$tmpdir"
+         echo "stop: failed to list the pods of the obsolete DaemonSet; stop the rollback" >&2
+         exit 1
+     fi
+     if [ -n "$remaining" ]; then
          rm -rf "$tmpdir"
          echo "stop: pods of the obsolete DaemonSet still remain; the rollback is not safe to proceed" >&2
          exit 1
