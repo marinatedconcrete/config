@@ -153,7 +153,8 @@ Stop the change first. Roll back after the stop.
    The target must preview without namespace errors, through step 7, before any workload is
    stopped here. If the target fails the preview, stop and escalate now; nothing is deleted yet.
    For each workload you stop, record the pods it owns before you stop it. Wait for those pods
-   to terminate before the apply in step 8. Stop and escalate when the wait times out.
+   to terminate before the apply in step 8. Verify that no pod of the obsolete workload remains
+   after the stop. Stop and escalate when a list, scale, delete, or wait fails or times out.
    The pod selector is the `.spec.selector.matchLabels` of the workload you are stopping,
    not the workload name. For the Mosquitto Deployment the selector is
    `app.kubernetes.io/name=mosquitto`.
@@ -166,8 +167,16 @@ Stop the change first. Roll back after the stop.
    - For a Deployment, record the pods it owns before you stop it, then scale it to zero. `kubectl scale` updates the desired replica count, and it can return while the old pods are still writing data. For example, a replacement Mosquitto Deployment can mount the same claim on the same node before the old pod exits. Wait for those pods to terminate before the apply in step 8:
 
      ```sh
-     pods=$(kubectl get pods -n <namespace> -l '<selector>' -o name)
-     kubectl scale deployment/<name> -n <namespace> --replicas=0
+     if ! pods=$(kubectl get pods -n <namespace> -l '<selector>' -o name); then
+         rm -rf "$tmpdir"
+         echo "stop: failed to list the pods of the obsolete Deployment; stop the rollback" >&2
+         exit 1
+     fi
+     if ! kubectl scale deployment/<name> -n <namespace> --replicas=0; then
+         rm -rf "$tmpdir"
+         echo "stop: failed to scale the obsolete Deployment; stop the rollback" >&2
+         exit 1
+     fi
      for pod in $pods; do
          kubectl wait --for=delete "$pod" -n <namespace> --timeout=300s || {
              rm -rf "$tmpdir"
@@ -177,7 +186,15 @@ Stop the change first. Roll back after the stop.
      done
      ```
 
-     A failed wait is a stop, not a warning.
+     Verify that no pod of the obsolete workload remains before you continue. A failed list or scale command is a stop, not a warning. A pod created after the initial list is still caught by this check.
+
+     ```sh
+     if [ -n "$(kubectl get pods -n <namespace> -l '<selector>' -o name 2>/dev/null)" ]; then
+         rm -rf "$tmpdir"
+         echo "stop: pods of the obsolete Deployment still remain; the rollback is not safe to proceed" >&2
+         exit 1
+     fi
+     ```
 
    - For a StatefulSet, check the claim retention policy before the delete:
 
@@ -192,13 +209,21 @@ Stop the change first. Roll back after the stop.
      Record the pods the StatefulSet owns before you delete it:
 
      ```sh
-     pods=$(kubectl get pods -n <namespace> -l '<selector>' -o name)
+     if ! pods=$(kubectl get pods -n <namespace> -l '<selector>' -o name); then
+         rm -rf "$tmpdir"
+         echo "stop: failed to list the pods of the obsolete StatefulSet; stop the rollback" >&2
+         exit 1
+     fi
      ```
 
      Then delete the workload object and wait for the recorded pods to terminate. `kubectl delete` removes the workload object with a background cascade, so it returns while the pods are still going down:
 
      ```sh
-     kubectl delete statefulset/<name> -n <namespace>
+     if ! kubectl delete statefulset/<name> -n <namespace>; then
+         rm -rf "$tmpdir"
+         echo "stop: failed to delete the obsolete StatefulSet; stop the rollback" >&2
+         exit 1
+     fi
      for pod in $pods; do
          kubectl wait --for=delete "$pod" -n <namespace> --timeout=300s || {
              rm -rf "$tmpdir"
@@ -206,13 +231,31 @@ Stop the change first. Roll back after the stop.
              exit 1
          }
      done
+     ```
+
+     Verify that no pod of the obsolete workload remains before you continue. A pod created after the initial list is still caught by this check:
+
+     ```sh
+     if [ -n "$(kubectl get pods -n <namespace> -l '<selector>' -o name 2>/dev/null)" ]; then
+         rm -rf "$tmpdir"
+         echo "stop: pods of the obsolete StatefulSet still remain; the rollback is not safe to proceed" >&2
+         exit 1
+     fi
      ```
 
    - For a DaemonSet, delete the workload object. `kubectl delete` removes it with a background cascade, so it returns while the pods are still going down. Record the pods first, then wait for the recorded pods to terminate:
 
      ```sh
-     pods=$(kubectl get pods -n <namespace> -l '<selector>' -o name)
-     kubectl delete daemonset/<name> -n <namespace>
+     if ! pods=$(kubectl get pods -n <namespace> -l '<selector>' -o name); then
+         rm -rf "$tmpdir"
+         echo "stop: failed to list the pods of the obsolete DaemonSet; stop the rollback" >&2
+         exit 1
+     fi
+     if ! kubectl delete daemonset/<name> -n <namespace>; then
+         rm -rf "$tmpdir"
+         echo "stop: failed to delete the obsolete DaemonSet; stop the rollback" >&2
+         exit 1
+     fi
      for pod in $pods; do
          kubectl wait --for=delete "$pod" -n <namespace> --timeout=300s || {
              rm -rf "$tmpdir"
@@ -221,6 +264,17 @@ Stop the change first. Roll back after the stop.
          }
      done
      ```
+
+     Verify that no pod of the obsolete workload remains before you continue. A pod created after the initial list is still caught by this check:
+
+     ```sh
+     if [ -n "$(kubectl get pods -n <namespace> -l '<selector>' -o name 2>/dev/null)" ]; then
+         rm -rf "$tmpdir"
+         echo "stop: pods of the obsolete DaemonSet still remain; the rollback is not safe to proceed" >&2
+         exit 1
+     fi
+     ```
+
    - Keep the PersistentVolumeClaims of the removed workload. The claims hold data.
    - Keep the Secrets of the removed workload. Remaining workloads may still
      read them.
@@ -320,5 +374,8 @@ instances that do not appear in the consumer inventory, and deleting it deletes 
 across the cluster.
 Escalate when the wait for an obsolete pod to terminate times out in step 6. The replacement
 workload must not apply over a pod that is still writing data.
+Escalate when a list, scale, delete, or wait command fails in step 6. A failed command must not
+be read as a successful stop. A pod list that fails leaves the wait loop empty. The rollback
+would then proceed over a workload that is still running.
 In each case, write the symptoms and the commands you ran.
 Then use the [incident report template](../docs/templates/incident-report.md).
