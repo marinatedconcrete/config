@@ -152,14 +152,33 @@ Stop the change first. Roll back after the stop.
 6. Verify the target first, then stop the obsolete objects deliberately.
    The target must preview without namespace errors, through step 7, before any workload is
    stopped here. If the target fails the preview, stop and escalate now; nothing is deleted yet.
+   For each workload you stop, record the pods it owns before you stop it. Wait for those pods
+   to terminate before the apply in step 8. Stop and escalate when the wait times out.
+   The pod selector is the `.spec.selector.matchLabels` of the workload you are stopping,
+   not the workload name. For the Mosquitto Deployment the selector is
+   `app.kubernetes.io/name=mosquitto`.
 
    Before any deletion instruction in this step, check the obsolete inventory for objects that must never be deleted and stop on them:
    - A Namespace in the obsolete inventory. Stop and escalate; never delete a Namespace.
    - A CustomResourceDefinition in the obsolete inventory. A CRD can have live instances that do not appear in the consumer inventory. Deleting the definition deletes those instances across the cluster. Stop and escalate, and leave the CRD for a separate migration procedure.
 
    Then check that no workload in the target inventory depends on the obsolete object.
-   - For a Deployment, scale it to zero:
-     `kubectl scale deployment/<name> -n <namespace> --replicas=0`.
+   - For a Deployment, record the pods it owns before you stop it, then scale it to zero. `kubectl scale` updates the desired replica count, and it can return while the old pods are still writing data. For example, a replacement Mosquitto Deployment can mount the same claim on the same node before the old pod exits. Wait for those pods to terminate before the apply in step 8:
+
+     ```sh
+     pods=$(kubectl get pods -n <namespace> -l '<selector>' -o name)
+     kubectl scale deployment/<name> -n <namespace> --replicas=0
+     for pod in $pods; do
+         kubectl wait --for=delete "$pod" -n <namespace> --timeout=300s || {
+             rm -rf "$tmpdir"
+             echo "stop: obsolete pod $pod has not terminated; the rollback is not safe to proceed" >&2
+             exit 1
+         }
+     done
+     ```
+
+     A failed wait is a stop, not a warning.
+
    - For a StatefulSet, check the claim retention policy before the delete:
 
      ```sh
@@ -170,10 +189,38 @@ Stop the change first. Roll back after the stop.
      `volumeClaimTemplates`. Stop and escalate in that case, before you run the
      delete command. With `Retain`, the claims are kept.
 
-     Then delete the workload object: `kubectl delete statefulset/<name> -n <namespace>`.
+     Record the pods the StatefulSet owns before you delete it:
 
-   - For a DaemonSet, delete the workload object:
-     `kubectl delete daemonset/<name> -n <namespace>`.
+     ```sh
+     pods=$(kubectl get pods -n <namespace> -l '<selector>' -o name)
+     ```
+
+     Then delete the workload object and wait for the recorded pods to terminate. `kubectl delete` removes the workload object with a background cascade, so it returns while the pods are still going down:
+
+     ```sh
+     kubectl delete statefulset/<name> -n <namespace>
+     for pod in $pods; do
+         kubectl wait --for=delete "$pod" -n <namespace> --timeout=300s || {
+             rm -rf "$tmpdir"
+             echo "stop: obsolete pod $pod has not terminated; the rollback is not safe to proceed" >&2
+             exit 1
+         }
+     done
+     ```
+
+   - For a DaemonSet, delete the workload object. `kubectl delete` removes it with a background cascade, so it returns while the pods are still going down. Record the pods first, then wait for the recorded pods to terminate:
+
+     ```sh
+     pods=$(kubectl get pods -n <namespace> -l '<selector>' -o name)
+     kubectl delete daemonset/<name> -n <namespace>
+     for pod in $pods; do
+         kubectl wait --for=delete "$pod" -n <namespace> --timeout=300s || {
+             rm -rf "$tmpdir"
+             echo "stop: obsolete pod $pod has not terminated; the rollback is not safe to proceed" >&2
+             exit 1
+         }
+     done
+     ```
    - Keep the PersistentVolumeClaims of the removed workload. The claims hold data.
    - Keep the Secrets of the removed workload. Remaining workloads may still
      read them.
@@ -271,5 +318,7 @@ object is stopped.
 Escalate when the obsolete inventory holds a CustomResourceDefinition. A CRD can have live
 instances that do not appear in the consumer inventory, and deleting it deletes those instances
 across the cluster.
+Escalate when the wait for an obsolete pod to terminate times out in step 6. The replacement
+workload must not apply over a pod that is still writing data.
 In each case, write the symptoms and the commands you ran.
 Then use the [incident report template](../docs/templates/incident-report.md).
