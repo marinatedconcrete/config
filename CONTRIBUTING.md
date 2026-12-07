@@ -30,6 +30,7 @@ The host does not need pnpm, `just`, Minikube, kcov, or `ansible-lint`. The cont
 - Use the [pull request template](.github/pull_request_template.md). The pull request title must follow [Conventional Commits](https://www.conventionalcommits.org/).
 - Use `style:` for a commit or pull request that only changes formatting. Release Please skips releases that contain only these commits.
 - Read the QA page in [docs/qa/](docs/qa) for the part that you change. It lists the checks that the part needs.
+- Ask for a reviewer in the pull request when you are ready for review. The repository has two code owners. A pull request with no requested reviewer cannot get a first approval.
 
 ## Report a problem or ask for a feature
 
