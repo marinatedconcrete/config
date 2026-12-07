@@ -1,6 +1,6 @@
 # See https://kairos.io/docs/reference/kairos-factory/ for more information.
 
-FROM quay.io/kairos/kairos-init:v4.8.0@sha256:c2c46efef57e043e4573d9028f745989ea40fa1ab2b7c0925d244d231d7fb3fb AS kairos-init
+FROM quay.io/kairos/kairos-init:v4.9.0@sha256:54562a1a4ca029e4e775fe4aa84cbf2be4d00847089007292813814daed3c4ec AS kairos-init
 
 # Make build scripts available without copies in the final image.
 FROM scratch AS ctx
