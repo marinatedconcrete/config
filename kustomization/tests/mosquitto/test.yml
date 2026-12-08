@@ -40,29 +40,26 @@
           - app.kubernetes.io/name=mosquitto
         namespace: "{{ minikube_test__namespace }}"
       register: mosquitto_pod
-    - name: Put a user on the PVC that the Secret does not hold
+    - name: Check that the broker accepts the user before removal
       kubernetes.core.k8s_exec:
-        command: >-
-          sh -c 'mosquitto_passwd -b /mosquitto/data/password.conf stale-user stale-password'
+        command: "{{ mqtt_subscribe }} -u removed-user -P removed-password"
         container: mosquitto
         context: "{{ minikube_test__context }}"
         namespace: "{{ minikube_test__namespace }}"
         pod: "{{ (mosquitto_pod.resources | first).metadata.name }}"
+      register: initial_login
       changed_when: false
-      failed_when: stale_user_exec.rc != 0
-      register: stale_user_exec
-    - name: Check that the stale user is in the file
-      kubernetes.core.k8s_exec:
-        command: >-
-          sh -c 'test -f /mosquitto/data/password.conf &&
-          test "$(grep -c ^stale-user: /mosquitto/data/password.conf)" -eq 1'
-        container: mosquitto
+      failed_when: initial_login.rc != 0
+    - name: Remove the user from the Secret
+      kubernetes.core.k8s_json_patch:
+        api_version: v1
+        kind: Secret
         context: "{{ minikube_test__context }}"
         namespace: "{{ minikube_test__namespace }}"
-        pod: "{{ (mosquitto_pod.resources | first).metadata.name }}"
-      changed_when: false
-      failed_when: stale_user_check.rc != 0
-      register: stale_user_check
+        name: mosquitto-password-conf-secret
+        patch:
+          - op: remove
+            path: /data/removed-user
     - name: Replace the pod
       kubernetes.core.k8s:
         api_version: v1
@@ -95,27 +92,26 @@
         namespace: "{{ minikube_test__namespace }}"
       register: mosquitto_pod
       changed_when: false
-    - name: Check that the stale user is gone
+    - name: Check that the broker accepts the remaining user
       kubernetes.core.k8s_exec:
-        command: >-
-          sh -c 'test -f /mosquitto/data/password.conf &&
-          test -z "$(grep -E ^stale-user: /mosquitto/data/password.conf)"'
+        command: "{{ mqtt_subscribe }} -u someuser -P super-secure-unhashed-password"
         container: mosquitto
         context: "{{ minikube_test__context }}"
         namespace: "{{ minikube_test__namespace }}"
         pod: "{{ (mosquitto_pod.resources | first).metadata.name }}"
+      register: retained_login
       changed_when: false
-      failed_when: stale_user_gone_check.rc != 0
-      register: stale_user_gone_check
-    - name: Check that the replacement Pod retains a user from the Secret
+      failed_when: retained_login.rc != 0
+    - name: Check that the broker rejects the removed user
       kubernetes.core.k8s_exec:
-        command: >-
-          sh -c 'test -f /mosquitto/data/password.conf &&
-          test "$(grep -c ^someuser: /mosquitto/data/password.conf)" -eq 1'
+        command: "{{ mqtt_subscribe }} -u removed-user -P removed-password"
         container: mosquitto
         context: "{{ minikube_test__context }}"
         namespace: "{{ minikube_test__namespace }}"
         pod: "{{ (mosquitto_pod.resources | first).metadata.name }}"
+      register: removed_login
       changed_when: false
-      failed_when: secret_user_check.rc != 0
-      register: secret_user_check
+      # MQTT 3.1.1 return code 5 means that the broker refused authorization.
+      failed_when: removed_login.rc != 5
+  vars:
+    mqtt_subscribe: mosquitto_sub -h 127.0.0.1 -p 1883 -V mqttv311 -t test/login -E -W 5
