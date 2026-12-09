@@ -49,6 +49,10 @@ function setup(t) {
   return { dir, bin };
 }
 
+function shellQuote(text) {
+  return `'${text.replaceAll("'", `'\\''`)}'`;
+}
+
 // Write a fake command that prints one line. A test then picks the output
 // that the tool in the image would print.
 function fakeCommand(bin, name, output) {
@@ -57,10 +61,6 @@ function fakeCommand(bin, name, output) {
     `#!/bin/sh\nprintf '%s\\n' ${shellQuote(output)}\n`,
   );
   chmodSync(join(bin, name), 0o755);
-}
-
-function shellQuote(text) {
-  return `'${text.replaceAll("'", `'\\''`)}'`;
 }
 
 // Run a components script with /bin/sh, like `docker run --entrypoint /bin/sh`
@@ -75,18 +75,34 @@ function run(script, bin) {
   return result.stdout;
 }
 
+const kairosPathLine = "kairos_release=/etc/kairos-release";
+
 // The Kairos script reads a fixed path. Copy the script and replace that path
-// with a file in the test directory. The copy is otherwise the same file. A
+// with a path in the test directory. The copy is otherwise the same file. A
 // change to the path line stops the test, so no test reads the real file.
-function kairosRun(t, dir, bin, release) {
+// A replacement callback gives the quoted path to the script as literal text,
+// so a space in the temporary directory cannot split the assignment.
+function kairosCopy(dir, releasePath) {
   const source = readFileSync(scriptOf("kairos-fedora"), "utf8");
-  const line = "kairos_release=/etc/kairos-release";
-  assert.ok(source.includes(line), `the Kairos script must contain ${line}`);
+  assert.ok(
+    source.includes(kairosPathLine),
+    `the Kairos script must contain ${kairosPathLine}`,
+  );
+  const copy = join(dir, "kairos-components.sh");
+  writeFileSync(
+    copy,
+    source.replace(
+      kairosPathLine,
+      () => `kairos_release=${shellQuote(releasePath)}`,
+    ),
+  );
+  return copy;
+}
+
+function kairosRun(t, dir, bin, release) {
   const path = join(dir, "kairos-release");
   writeFileSync(path, release);
-  const copy = join(dir, "kairos-components.sh");
-  writeFileSync(copy, source.replace(line, `kairos_release=${path}`));
-  return run(copy, bin);
+  return run(kairosCopy(dir, path), bin);
 }
 
 test("the Kairos script prints the agent, init, Kubernetes, variant, and model rows", (t) => {
@@ -160,15 +176,7 @@ test("the Kairos script omits a row when the release file has no value", (t) => 
 test("the Kairos script prints no rows when the release file is absent", (t) => {
   const { dir, bin } = setup(t);
   fakeCommand(bin, "kairos-agent", "kairos-agent version 4.9.0");
-  const source = readFileSync(scriptOf("kairos-fedora"), "utf8");
-  const line = "kairos_release=/etc/kairos-release";
-  assert.ok(source.includes(line), `the Kairos script must contain ${line}`);
-  const copy = join(dir, "kairos-components.sh");
-  writeFileSync(
-    copy,
-    source.replace(line, `kairos_release=${join(dir, "absent")}`),
-  );
-  assert.equal(run(copy, bin), "");
+  assert.equal(run(kairosCopy(dir, join(dir, "absent")), bin), "");
 });
 
 test("the Devcontainer Base script prints the just row", (t) => {
