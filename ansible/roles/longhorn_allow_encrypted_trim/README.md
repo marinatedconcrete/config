@@ -16,10 +16,13 @@ This role has no variables that a playbook sets.
 It reads the settings of each volume from the cluster.
 The role sets these internal facts:
 
-| Fact                                                 | Meaning                                                                                                                |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `longhorn_allow_encrypted_trim_storage_classes_yaml` | YAML text. Each key is the name of an encrypted `StorageClass`. Each value holds the secret namespace and secret name. |
-| `longhorn_allow_encrypted_trim_storage_class`        | The name of the `StorageClass` of the current volume.                                                                  |
+| Fact                                                 | Meaning                                                                                                                                                              |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `longhorn_allow_encrypted_trim_storage_classes_yaml` | YAML text that holds a map keyed by `StorageClass` name. Each key is the name of an encrypted `StorageClass`. Each value holds the secret namespace and secret name. |
+| `longhorn_allow_encrypted_trim_storage_class`        | The name of the `StorageClass` of the current volume.                                                                                                                |
+
+The role stores `longhorn_allow_encrypted_trim_storage_classes_yaml` as text, not as a map.
+It builds the text with a block scalar and runs it through `from_yaml` before it indexes the result by `StorageClass` name.
 
 Dependencies
 ------------
@@ -27,7 +30,7 @@ Dependencies
 This role needs the [kubernetes.core collection](https://galaxy.ansible.com/ui/repo/published/kubernetes/core/).
 
 The role selects the encrypted `StorageClass` objects and the attached, encrypted `Volume` objects.
-It skips an attached volume whose `spec.encrypted` value is not `true`.
+It skips an attached volume whose `spec.encrypted` value is not `true`, so an attached unencrypted volume is left alone.
 For each volume, it runs `cryptsetup --allow-discards --persistent refresh` on the node that owns the volume.
 The role reads the encryption key from the `Secret` that the `StorageClass` names.
 The role uses the `CRYPTO_KEY_VALUE` key of that secret.
