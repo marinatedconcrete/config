@@ -12,10 +12,26 @@ The target systems must have [`pexpect`](https://pypi.org/project/pexpect/) inst
 Role Variables
 --------------
 
+This role has no variables that a playbook sets.
+It reads the settings of each volume from the cluster.
+The role sets these internal facts:
+
+| Fact                                                 | Meaning                                                                                                     |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `longhorn_allow_encrypted_trim_storage_classes_yaml` | A YAML map. Each key is an encrypted `StorageClass`. Each value holds the secret namespace and secret name. |
+| `longhorn_allow_encrypted_trim_storage_class`        | The `StorageClass` of the current volume.                                                                   |
+
 Dependencies
 ------------
 
 This role needs the [kubernetes.core collection](https://galaxy.ansible.com/ui/repo/published/kubernetes/core/).
+
+The role selects the encrypted `StorageClass` objects and the attached `Volume` objects.
+For each volume, it runs `cryptsetup --allow-discards --persistent refresh` on the node that owns the volume.
+The role reads the encryption key from the `Secret` that the `StorageClass` names.
+The role uses the `CRYPTO_KEY_VALUE` key of that secret.
+The role sets `no_log: true` on that task, so the task output holds no secret.
+The task that runs `cryptsetup` sets `become: true`, because `cryptsetup` needs `root` on the node.
 
 Example Playbook
 ----------------
@@ -27,6 +43,9 @@ Example Playbook
   roles:
       - role: marinatedconcrete.config.longhorn_allow_encrypted_trim
 ```
+
+The `hosts` value is `localhost`, but the role runs each `cryptsetup` task on the node that owns the volume.
+The role delegates the task to the first host whose name starts with the `status.ownerID` value of the volume.
 
 License
 -------
