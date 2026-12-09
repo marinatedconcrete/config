@@ -12,7 +12,7 @@ For the VS Code path, install the Dev Containers extension (`ms-vscode-remote.re
 Run `Dev Containers: Reopen in Container` from the command palette.
 The extension talks to Docker through the local Docker engine.
 
-Install Node.js 20 or newer and npm on the host. The CLI requires Node.js 20 or newer (`npm view @devcontainers/cli engines` gives `node: >=20.0.0`).
+Install Node.js 22.12.0 or newer and npm on the host. The CLI requires Node.js 22.12.0 or newer (`npm view @devcontainers/cli engines` gives `node: >=22.12.0`).
 Install the CLI with `npm install -g @devcontainers/cli`.
 Run `devcontainer up --workspace-folder .` from the repository root.
 Run a recipe with `devcontainer exec --workspace-folder . just check-format`.
