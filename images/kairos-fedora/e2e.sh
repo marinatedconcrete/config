@@ -44,7 +44,7 @@ E2E_WEBUI_PORT="${E2E_WEBUI_PORT:-18080}"
 E2E_SSH_PORT="${E2E_SSH_PORT:-10022}"
 KAIROS_E2E_VERSION="${KAIROS_E2E_VERSION:-0.0.0-e2e}"
 # renovate: datasource=docker depName=quay.io/kairos/auroraboot
-AURORABOOT_IMAGE="${AURORABOOT_IMAGE:-quay.io/kairos/auroraboot:v4.8.0@sha256:b3f593b36d5dee9b4492a6c7c2535045b818b49ded500eb439c01a1b2c63a686}"
+AURORABOOT_IMAGE="${AURORABOOT_IMAGE:-quay.io/kairos/auroraboot:v4.9.1@sha256:12aef1591201b3b22418c310b2dd9a09be0e7414c82343548babc2f9a8b84d82}"
 
 logs_dir="${E2E_WORKDIR}/logs"
 guest_hostname="kairos-fedora-e2e"
