@@ -25,7 +25,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 // The script writes to an absolute path. The copy replaces that path with the
 // temporary directory. The rest of the script is unchanged.
 function prepare(dir) {
-  const source = readFileSync(join(here, "../../components/unifi-network-application/configmap/generate-init-mongo.sh"), "utf8");
+  const source = readFileSync(
+    join(
+      here,
+      "../../components/unifi-network-application/configmap/generate-init-mongo.sh",
+    ),
+    "utf8",
+  );
   const target = join(dir, "docker-entrypoint-initdb.d/");
   mkdirSync(target);
   const copy = join(dir, "generate-init-mongo.sh");
