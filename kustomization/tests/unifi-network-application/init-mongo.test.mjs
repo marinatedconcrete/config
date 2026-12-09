@@ -22,8 +22,10 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-// The script writes to an absolute path. The copy replaces that path with the
-// temporary directory. The rest of the script is unchanged.
+// The script writes to an absolute path. The copy replaces the path with a
+// fixed relative path, and the copy runs with the temporary directory as its
+// working directory. A temporary directory that has a space in its name then
+// cannot break the redirect. The rest of the script is unchanged.
 function prepare(dir) {
   const source = readFileSync(
     join(
@@ -32,16 +34,22 @@ function prepare(dir) {
     ),
     "utf8",
   );
-  const target = join(dir, "docker-entrypoint-initdb.d/");
-  mkdirSync(target);
+  mkdirSync(join(dir, "docker-entrypoint-initdb.d"));
   const copy = join(dir, "generate-init-mongo.sh");
-  writeFileSync(copy, source.replace("/docker-entrypoint-initdb.d/", target));
+  writeFileSync(
+    copy,
+    source.replace(
+      "/docker-entrypoint-initdb.d/",
+      "./docker-entrypoint-initdb.d/",
+    ),
+  );
   chmodSync(copy, 0o755);
   return copy;
 }
 
-function run(script, env) {
-  return spawnSync("/bin/sh", [script], {
+function run(dir, env) {
+  return spawnSync("/bin/sh", ["./generate-init-mongo.sh"], {
+    cwd: dir,
     encoding: "utf8",
     env: { PATH: process.env.PATH, ...env },
   });
@@ -50,7 +58,8 @@ function run(script, env) {
 function withScript(action) {
   const dir = mkdtempSync(join(tmpdir(), "init-mongo-test-"));
   try {
-    return action(dir, prepare(dir));
+    prepare(dir);
+    return action(dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -60,8 +69,8 @@ const readOutput = (dir) =>
   readFileSync(join(dir, "docker-entrypoint-initdb.d/init-mongo.js"), "utf8");
 
 test("an absent password stops the script before it writes", () => {
-  withScript((dir, script) => {
-    const result = run(script, {});
+  withScript((dir) => {
+    const result = run(dir, {});
     assert.equal(result.status, 1);
     assert.equal(result.stdout, "MONGO_PASS must be set!\n");
     assert.throws(() => readOutput(dir), /ENOENT/);
@@ -69,8 +78,8 @@ test("an absent password stops the script before it writes", () => {
 });
 
 test("an empty password stops the script before it writes", () => {
-  withScript((dir, script) => {
-    const result = run(script, { MONGO_PASS: "" });
+  withScript((dir) => {
+    const result = run(dir, { MONGO_PASS: "" });
     assert.equal(result.status, 1);
     assert.equal(result.stdout, "MONGO_PASS must be set!\n");
     assert.throws(() => readOutput(dir), /ENOENT/);
@@ -78,8 +87,8 @@ test("an empty password stops the script before it writes", () => {
 });
 
 test("the script writes the three users and the version command", () => {
-  withScript((dir, script) => {
-    const result = run(script, { MONGO_PASS: "word-1" });
+  withScript((dir) => {
+    const result = run(dir, { MONGO_PASS: "word-1" });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, "");
     assert.equal(result.stderr, "");
@@ -118,8 +127,8 @@ test("the script writes the three users and the version command", () => {
 });
 
 test("a password that is not a word runs in both users and the admin command", () => {
-  withScript((dir, script) => {
-    const result = run(script, { MONGO_PASS: "pass word" });
+  withScript((dir) => {
+    const result = run(dir, { MONGO_PASS: "pass word" });
     assert.equal(result.status, 0, result.stderr);
     const text = readOutput(dir);
     assert.equal(text.match(/pwd: "pass word"/g)?.length, 3);
