@@ -46,7 +46,7 @@ spec:
           image: ghcr.io/esphome/esphome
           volumeMounts:
             - mountPath: "/config"
-              name: esphome-config
+              name: data
           # Add other ESPHome settings here.
           # Add the sidecar.
         - name: ssh-server
@@ -71,6 +71,7 @@ spec:
           persistentVolumeClaim:
             claimName: esphome-configs
 
+        # Use one of these options.
         # Option 1 (recommended): Let the SSH server generate its host key.
         # The server stores the host key in this volume.
         - name: config
@@ -79,10 +80,11 @@ spec:
 
         # Option 2: Supply an existing host key with a Kubernetes Secret.
         # Include ssh_host_ed25519_key and the related ssh_host_ed25519_key.pub in the Secret.
-        - name: config
-          secret:
-            secretName: ssh-host-keys
-            defaultMode: 0400
+        # Delete the option 1 entry before you use the option 2 entry.
+        # - name: config
+        #   secret:
+        #     secretName: ssh-host-keys
+        #     defaultMode: 0400
 
 ---
 # Mount this PVC at /data in the SSH container for ESPHome configuration files.
