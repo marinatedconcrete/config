@@ -14,6 +14,8 @@ The `enforce-privileged` component sets it on the `Namespace`.
 A Kata virtual machine contains them.
 The `Pod` uses `runtimeClassName: kata-qemu-runtime-rs`.
 A kernel escape from the job reaches the guest and not the node.
+The worker does not use `hostUsers: false` like `worker-buildah`.
+In a user namespace, dind starts but cannot start a container, because it cannot write the cgroup tree.
 The job can start privileged job containers (`allowPrivilegedJobContainers: true`).
 
 The `format-scratch` init container makes a sparse loop file of 40 GiB on the scratch volume.

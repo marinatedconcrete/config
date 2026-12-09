@@ -11,6 +11,7 @@ The job runs untrusted code, so this worker has a narrow design.
 The `Pod` has no Kata isolation and no `privileged: true`.
 It runs as root with `hostUsers: false`.
 Kubernetes maps UID 0 in the `Pod` to an unprivileged UID on the node.
+This isolation is sufficient for buildah, and a Kata virtual machine makes builds slower.
 The container drops all capabilities and adds the set that buildah needs.
 The set includes `SYS_ADMIN` and `SYS_CHROOT`.
 `SYS_ADMIN` in a user namespace is a known source of kernel bugs.
@@ -24,8 +25,9 @@ The `enforce-privileged` component sets it on the `Namespace`.
 The `Pod` has no `/dev/fuse`, so the storage driver is `overlay` in the kernel.
 `storage-override.conf` from the runner base sets it.
 The graph root is a generic ephemeral volume of 100 GiB.
-The `Pod` requests 1 CPU and has no CPU limit.
-`maxCapacity` is `2`.
+The `Pod` requests 1 CPU and has no CPU limit, so a build can use each free core.
+A larger request can keep jobs `Pending` on a busy cluster, because the `continuous-integration` class does not preempt other `Pod` objects.
+`maxCapacity` is `2`, which limits how many jobs try to schedule at the same time.
 
 The component sets these values.
 Do not patch them.
