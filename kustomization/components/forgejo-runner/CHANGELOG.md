@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.3](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.0.2...kustomize-forgejo-runner@v1.0.3) (2026-12-09)
+
+
+### Documentation Updates
+
+* **forgejo-runner:** explain the isolation and CPU choices of the workers ([#1333](https://github.com/marinatedconcrete/config/issues/1333)) ([93dbffc](https://github.com/marinatedconcrete/config/commit/93dbffcb128da1ec7d54b2a78a573d921c5c2460))
+
+
+### Other Changes
+
+* **package:** update docker.io/library/docker:29.10.1-dind-rootless docker digest to d12e914 ([#1325](https://github.com/marinatedconcrete/config/issues/1325)) ([95c31a0](https://github.com/marinatedconcrete/config/commit/95c31a0251963b8a9c78e8a66c4b712d08c3df41))
+
 ## [1.0.2](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.0.1...kustomize-forgejo-runner@v1.0.2) (2026-12-01)
 
 
