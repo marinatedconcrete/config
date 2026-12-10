@@ -41,13 +41,13 @@ const kairosRelease = (overrides = {}) => {
 };
 
 // A directory that exists, for `mkdtempSync` to create the test directory in.
-// `tmpdir()` takes the first entry of TMPDIR that exists, so a TMPDIR that
-// names no directory would reach `mkdtempSync`. Check that each candidate is a
-// directory, which a TMPDIR that names a regular file is not, and fall back to
-// /tmp and then to the OS temporary directory.
+// `tmpdir()` returns the path that TMPDIR names. It does not check that the
+// path exists. The helper checks each candidate and picks a directory. A
+// TMPDIR that names a regular file thus does not pass the check. The helper
+// falls back to /tmp and then to the OS temporary directory.
 const existingTmpdir = () =>
-  [tmpdir(), "/tmp", "/var/tmp"].find(
-    (path) => statSync(path, { throwIfNoEntry: false })?.isDirectory(),
+  [tmpdir(), "/tmp", "/var/tmp"].find((path) =>
+    statSync(path, { throwIfNoEntry: false })?.isDirectory(),
   ) ?? tmpdir();
 
 // Make a temporary directory with a bin directory that holds the fake
