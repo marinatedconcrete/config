@@ -16,10 +16,10 @@ This role has no variables that a playbook sets.
 It reads the settings of each volume from the cluster.
 The role sets these internal facts:
 
-| Fact                                                 | Meaning                                                                                                                                                              |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `longhorn_allow_encrypted_trim_storage_classes_yaml` | YAML text that holds a map keyed by `StorageClass` name. Each key is the name of an encrypted `StorageClass`. Each value holds the secret namespace and secret name. |
-| `longhorn_allow_encrypted_trim_storage_class`        | The name of the `StorageClass` of the current volume.                                                                                                                |
+| Fact                                                 | Meaning                                               |
+| ---------------------------------------------------- | ----------------------------------------------------- |
+| `longhorn_allow_encrypted_trim_storage_classes_yaml` | YAML text: a map keyed by `StorageClass` name.        |
+| `longhorn_allow_encrypted_trim_storage_class`        | The name of the `StorageClass` of the current volume. |
 
 The role stores `longhorn_allow_encrypted_trim_storage_classes_yaml` as text, not as a map.
 It builds the text with a block scalar and runs it through `from_yaml` before it indexes the result by `StorageClass` name.
