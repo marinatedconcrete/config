@@ -43,6 +43,17 @@ test("a plain string is a glob", () => {
   assert.ok(!patternToRegExp("a?.json").test("a.json"));
 });
 
+// A "**" that no "/" follows is the last part of a glob. Renovate reads it as
+// any remaining text, so the part before it must match the whole path up to
+// that point. renovate.json uses the form in ignorePaths: "**/node_modules/**".
+// A "**/" inside a glob is not this form, so the test reads both forms.
+test("a glob that ends in ** matches files at any depth", () => {
+  assert.ok(patternToRegExp("**/node_modules/**").test("a/b/node_modules/x"));
+  assert.ok(patternToRegExp("**/node_modules/**").test("node_modules/a/b"));
+  assert.ok(!patternToRegExp("node_modules/**").test("a/node_modules/x"));
+  assert.ok(patternToRegExp("node_modules/**").test("node_modules/a/b"));
+});
+
 // The script runs only when Node starts the file, so a test that calls
 // checkRenovateConfig() would still pass if the block stopped calling main().
 // Start the script in a temporary repository that has one Renovate file and
@@ -145,6 +156,15 @@ test("a manager with no managerFilePatterns matches no file", () => {
   assert.match(failure, /managerFilePatterns undefined/);
   assert.match(failure, /matches no file/);
   assert.doesNotMatch(failure, /matches \d+ file\(s\)/);
+});
+
+test("a manager that reads a glob with no slash after ** finds the file", () => {
+  const contents = { "a.yml": "version: 1" };
+  const managers = [
+    manager({ managerFilePatterns: ["**/a.yml"] }),
+    manager({ managerFilePatterns: ["**"] }),
+  ];
+  assert.deepEqual(run(managers, contents), []);
 });
 
 test("a manager whose matchStrings match no text fails", () => {
