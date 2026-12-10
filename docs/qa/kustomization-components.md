@@ -38,6 +38,20 @@ The components are:
 
 The release setup is in [release tooling](./release-tooling.md).
 
+The [component rollback runbook](../../runbooks/component-rollback.md) returns a component to the last version that ran well.
+
+### A rollback change
+
+- Compare the current and target object inventories before anything is stopped. Use the command in the runbook, not a plain `kubectl diff`. The comparison normalizes an omitted namespace on a namespaced kind to the namespace used for apply, and keeps cluster-scoped kinds distinct. Stop before removal when the scope is unclear.
+- Stop on a failed current build. A shell redirection creates the current inventory file even when the build fails, and an empty file makes the comparison report no obsolete workloads, so the old and replacement workloads can run together.
+- Stop on a failed target build. A shell redirection creates the target inventory file even when the build fails, and an empty file makes the comparison report every current object as obsolete. The same target file is used for the comparison, the preview, and the apply. Do not re-render.
+- Before any deletion instruction, stop on an obsolete Namespace or CustomResourceDefinition. A CRD can have live instances that do not appear in the consumer inventory; deleting it deletes those instances across the cluster.
+- Preview the target before anything is stopped. Preview and apply with the context's default namespace, without `--namespace`: an explicit flag enforces that namespace on namespaced input and rejects an object that declares its own namespace, so a move between namespaces fails the preview instead of applying. The comparison detects the move; the apply command must not reject it.
+- Check the `persistentVolumeClaimRetentionPolicy` of a StatefulSet before you delete it. With `whenDeleted: Delete`, the deletion also deletes claims from `volumeClaimTemplates`. Stop and escalate in that case.
+- Record the pods of each obsolete workload before you stop it, and wait for those pods to terminate before the apply in step 8. `kubectl scale` and `kubectl delete` return while the pods are still going down, and with a background cascade in `kubectl delete` the dependent pods outlast the workload object. Verify that no pod of the obsolete workload remains after the stop. Capture the final list in a variable and check the command status first; continue only when the command succeeds and the result is empty. A pod created after the initial list is still caught by that check. Stop and escalate when a pod list, a scale, a delete, or a wait fails or times out. This applies to a Deployment scaled to zero and to a StatefulSet or a DaemonSet deleted in step 6.
+- Keep the PersistentVolumeClaims and Secrets of a removed workload. They hold data and may be referenced by remaining workloads.
+- Wait on `kubectl rollout status daemonset/<name>` for each rendered DaemonSet before you test connectivity. A single `kubectl get daemonset` can succeed while the pods run the previous revision.
+
 ## Review checklist
 
 Apply each item to the files that the change touches.
