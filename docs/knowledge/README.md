@@ -18,6 +18,7 @@ Each file in this directory is one knowledge entry for agents. The format is the
 - [breaking-change-reaches-every-touched-package.md](breaking-change-reaches-every-touched-package.md): A `!` or `BREAKING CHANGE:` in a squash commit makes a major release of each package that the commit touches. How to prevent it and how to recover.
 - [component-tests-on-github-runners.md](component-tests-on-github-runners.md): Remove the host Mosquitto AppArmor profile in each job that runs component tests on a GitHub runner.
 - [devcontainer-git-worktrees.md](devcontainer-git-worktrees.md): Git and the recipes that use git fail in a devcontainer that you open on a git worktree.
+- [github-actions-egress-firewall-tls.md](github-actions-egress-firewall-tls.md): The native egress firewall terminates TLS. Clients cannot validate the origin certificate with their standard trust stores.
 - [kcov-shell-coverage.md](kcov-shell-coverage.md): kcov drops script lines after a quoted string inside `"$(...)"`. Put a `jq` program in a `.jq` file.
 - [minikube-pinned-kubernetes-version.md](minikube-pinned-kubernetes-version.md): Each `minikube start` with the pinned Kubernetes version needs `--force`.
 - [pull-request-states-are-not-flow-problems.md](pull-request-states-are-not-flow-problems.md): Open release pull requests from `app/formwork-remover`, `renovate/stability-days` holds, `CHANGES_REQUESTED`, and `BLOCKED` are normal states, not flow problems.
