@@ -42,30 +42,23 @@
         that:
           - endpoints.resources | length | bool # Check that an endpoint exists.
           - (endpoints.resources | first).subsets | length | bool
-          - (endpoints.resources | first).subsets | first | map(attribute='addresses', default=[]) | length | bool
     - name: Set a key through the Service
       kubernetes.core.k8s_exec:
-        api_version: v1
-        context: "{{ minikube_test__context }}"
-        kind: Pod
-        namespace: "{{ minikube_test__namespace }}"
-        label_selectors:
-          - app.kubernetes.io/name=redis
-        container: redis
         command: sh -c 'redis-cli -h redis-svc -p 6379 SET test-key test-value'
+        container: redis
+        context: "{{ minikube_test__context }}"
+        namespace: "{{ minikube_test__namespace }}"
+        pod: "{{ (endpoints.resources | first).subsets[0].addresses[0].targetRef.name }}"
       changed_when: false
       failed_when: set_key.rc != 0 or set_key.stdout != 'OK'
       register: set_key
     - name: Read the key through the Service
       kubernetes.core.k8s_exec:
-        api_version: v1
-        context: "{{ minikube_test__context }}"
-        kind: Pod
-        namespace: "{{ minikube_test__namespace }}"
-        label_selectors:
-          - app.kubernetes.io/name=redis
-        container: redis
         command: sh -c 'redis-cli -h redis-svc -p 6379 GET test-key'
+        container: redis
+        context: "{{ minikube_test__context }}"
+        namespace: "{{ minikube_test__namespace }}"
+        pod: "{{ (endpoints.resources | first).subsets[0].addresses[0].targetRef.name }}"
       changed_when: false
       failed_when: get_key.rc != 0 or get_key.stdout != 'test-value'
       register: get_key
