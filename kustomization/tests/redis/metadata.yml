@@ -2,3 +2,9 @@
 ---
 podSecurity:
   level: restricted
+requires:
+  - paperless
+  - priorityclass
+test:
+  localPathStorage: true
+  userNamespaces: true
