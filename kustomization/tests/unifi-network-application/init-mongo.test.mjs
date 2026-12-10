@@ -126,7 +126,7 @@ test("the script writes the three users and the version command", () => {
   });
 });
 
-test("a password that is not a word runs in both users and the admin command", () => {
+test("a password with a space lands unchanged in the three entries", () => {
   withScript((dir) => {
     const result = run(dir, { MONGO_PASS: "pass word" });
     assert.equal(result.status, 0, result.stderr);
