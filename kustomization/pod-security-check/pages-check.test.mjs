@@ -420,8 +420,9 @@ const privilegedMetadata = {
 // Run a copy of the module in a temporary tree. The reader resolves its tests
 // directory from the location of the module file, so the copy reads the files
 // of the tree, not the real files. The child prints one JSON list. An empty
-// result is an error, not an empty tree: the reader of a tree always returns a
-// name of each directory that has a metadata file in this test.
+// tree and a tree whose metadata files the reader skips both print the valid
+// JSON list [], so a blank stdout means the child did not reach the print, and
+// the comparison below decides what the reader returned.
 function readCopy(script) {
   const result = spawnSync(
     process.execPath,
