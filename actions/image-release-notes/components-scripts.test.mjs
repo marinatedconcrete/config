@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -39,10 +40,16 @@ const kairosRelease = (overrides = {}) => {
   );
 };
 
+// A temporary directory for one test. `tmpdir()` takes the first entry of
+// TMPDIR that exists, so a TMPDIR that names no directory does not fail the
+// test setup. Fall back to /tmp and then to the OS temporary directory.
+const existingTmpdir = () =>
+  [tmpdir(), "/tmp", "/var/tmp"].find((path) => existsSync(path)) ?? tmpdir();
+
 // Make a temporary directory with a bin directory that holds the fake
 // commands. The test context removes the directory after the test.
 function setup(t) {
-  const dir = mkdtempSync(join(tmpdir(), "components-script-test-"));
+  const dir = mkdtempSync(join(existingTmpdir(), "components-script-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const bin = join(dir, "bin");
   mkdirSync(bin);
