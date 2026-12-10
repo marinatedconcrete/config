@@ -86,7 +86,7 @@ test("an empty password stops the script before it writes", () => {
   });
 });
 
-test("the script writes the version command and the three user entries", () => {
+test("the script writes the three users and the version command", () => {
   withScript((dir) => {
     const result = run(dir, { MONGO_PASS: "word-1" });
     assert.equal(result.status, 0, result.stderr);
@@ -126,7 +126,7 @@ test("the script writes the version command and the three user entries", () => {
   });
 });
 
-test("a password with a space lands unchanged in the three entries", () => {
+test("a password that is not a word runs in both users and the admin command", () => {
   withScript((dir) => {
     const result = run(dir, { MONGO_PASS: "pass word" });
     assert.equal(result.status, 0, result.stderr);
