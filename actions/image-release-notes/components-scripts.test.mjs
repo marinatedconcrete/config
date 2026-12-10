@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,11 +40,15 @@ const kairosRelease = (overrides = {}) => {
   );
 };
 
-// A temporary directory for one test. `tmpdir()` takes the first entry of
-// TMPDIR that exists, so a TMPDIR that names no directory does not fail the
-// test setup. Fall back to /tmp and then to the OS temporary directory.
+// A directory that exists, for `mkdtempSync` to create the test directory in.
+// `tmpdir()` takes the first entry of TMPDIR that exists, so a TMPDIR that
+// names no directory would reach `mkdtempSync`. Check that each candidate is a
+// directory, which a TMPDIR that names a regular file is not, and fall back to
+// /tmp and then to the OS temporary directory.
 const existingTmpdir = () =>
-  [tmpdir(), "/tmp", "/var/tmp"].find((path) => existsSync(path)) ?? tmpdir();
+  [tmpdir(), "/tmp", "/var/tmp"].find(
+    (path) => statSync(path, { throwIfNoEntry: false })?.isDirectory(),
+  ) ?? tmpdir();
 
 // Make a temporary directory with a bin directory that holds the fake
 // commands. The test context removes the directory after the test.
