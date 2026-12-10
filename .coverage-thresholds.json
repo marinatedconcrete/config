@@ -50,10 +50,6 @@
   "components": {
     "allowlist": [
       {
-        "name": "redis",
-        "reason": "The paperless test uses this component. It has no test of its own."
-      },
-      {
         "name": "gdp-coraltpu",
         "reason": "The component has no test yet. Minikube has no Coral TPU device."
       }
