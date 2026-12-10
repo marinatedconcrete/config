@@ -743,3 +743,24 @@ test("publish-cli.mjs reads IMAGE_DIGEST and puts it in the release receipt", ()
   assert.notEqual(missing.result.status, 0);
   assert.match(missing.result.stderr, /Missing tested image digest/);
 });
+
+test("a manifest flag on an empty artifact stops before any write", async () => {
+  const { state, api } = server();
+  await assert.rejects(
+    publishCli.run({
+      candidate: component,
+      repository,
+      api,
+      readSync: readSyncOf({
+        "artifacts/kustomize-example.yml": Buffer.alloc(0),
+        "artifacts/validation.json": manifest(true),
+      }),
+      hasSync: (file) =>
+        file === "artifacts/kustomize-example.yml" ||
+        file === "artifacts/validation.json",
+      appendSync: () => {},
+    }),
+    /Validated manifest is missing or unexpected/,
+  );
+  assert(state.operations.every((operation) => operation.startsWith("GET ")));
+});
