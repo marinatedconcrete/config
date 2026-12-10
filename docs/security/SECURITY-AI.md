@@ -86,7 +86,7 @@ gh api graphql -f query='
 This query does not show the ruleset. Do not use the REST `required_pull_request_reviews` endpoint. It returns default values when the review rule is off.
 
 - Branch protection does not require an approving review (`requiresApprovingReviews` is `false`). The ruleset adds the review rule.
-- The required status checks are the build, the format check, the lint check, and six of the twelve component tests. The `kube-vip-wireguard` test and the five `pod-security-*` tests are not required.
+- The required status checks are the build, the format check, the lint check, and a set of the component tests. The `kube-vip-wireguard` test and the five `pod-security-*` tests are not required. To read the current required checks, run the command in [Risk tiers](../risk-tiers.md#how-the-tier-is-set). To count the tests in the tree, run `ls kustomization/tests/*/test.yml | wc -l`.
 - No other check is required. Examples are the image checks, the coverage gate, and the pull request title check. See the known gaps in [container images](../qa/images.md).
 - The repository permits only squash merge, and `main` must have a linear history.
 - Signed commits are not required. Neither the ruleset nor branch protection requires them. [AGENTS.md](../../AGENTS.md) tells you to sign commits when possible.
