@@ -545,10 +545,13 @@ test("the reader reads the real pages and their levels", () => {
 // The reader resolves the tests directory from its own file location. A copy
 // of the module in a temporary tree therefore reads that tree. The real tests
 // directory holds a file entry (pod_security.py) and a directory with no
-// metadata file (forgejo-runner-crds), so neither skip mask removal of the
-// directory guard: readdirSync reports crds as a directory, which only
-// isDirectory() skips, and the file fails at its metadata path, which the
-// catch already ignores. Only a directory link added here covers the guard.
+// metadata file (forgejo-runner-crds), so both skips run against the real tree:
+// readdirSync reports the file as not a directory, which isDirectory() skips,
+// and the real directory passes isDirectory(), then fails its metadata read
+// with ENOENT, which the catch skips. Neither entry masks removal of the
+// directory guard, so only a directory link added here covers it: a link reads
+// as a link, not a directory, so the guard drops it, and without the guard its
+// metadata read follows the link and adds a second entry.
 test("the reader skips a file entry and a directory with no metadata file", () => {
   const dir = tempDir("pages-reader-");
   try {
@@ -569,9 +572,9 @@ test("the reader skips a file entry and a directory with no metadata file", () =
       join(tests, "kube-vip", "metadata.yml"),
       "podSecurity:\n  level: privileged\n",
     );
-    // A link to a directory reads as a directory only with the directory
-    // guard. Without the guard the reader adds a second entry and the test
-    // fails.
+    // A link to a directory reads as a link, not a directory, so the
+    // directory guard skips it. Without the guard its metadata read follows
+    // the link, so the reader adds a second entry and the test fails.
     symlinkSync(join(tests, "kube-vip"), join(tests, "kube-vip-link"));
     assert.deepEqual(readCopy(script), new Map([["kube-vip", "privileged"]]));
   } finally {
