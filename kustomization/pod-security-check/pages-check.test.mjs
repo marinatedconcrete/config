@@ -544,8 +544,11 @@ test("the reader reads the real pages and their levels", () => {
 
 // The reader resolves the tests directory from its own file location. A copy
 // of the module in a temporary tree therefore reads that tree. The real tests
-// directory has no file entry and no directory without a metadata file, so
-// this is the only way to cover the two skip guards.
+// directory holds a file entry (pod_security.py) and a directory with no
+// metadata file (forgejo-runner-crds), so neither skip mask removal of the
+// directory guard: readdirSync reports crds as a directory, which only
+// isDirectory() skips, and the file fails at its metadata path, which the
+// catch already ignores. Only a directory link added here covers the guard.
 test("the reader skips a file entry and a directory with no metadata file", () => {
   const dir = tempDir("pages-reader-");
   try {
