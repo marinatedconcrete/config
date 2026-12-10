@@ -4,7 +4,7 @@ type: reference
 layer: project
 state: approved
 tags: [repo:marinatedconcrete/config, github-actions, egress-firewall, tls]
-source: github-early-access/actions-native-egress-firewall, marinatedconcrete/config#1285, #1311, #1312, #1356
+source: "github-early-access/actions-native-egress-firewall, marinatedconcrete/config#1285, #1311, #1312, #1356"
 scope:
   paths: [.github/egress-firewall.yaml, .github/workflows/labeler.yml]
   labels: [area/ci, area/dev-tooling]
@@ -19,12 +19,12 @@ The firewall runs outside the runner VM. It inspects DNS and HTTP/HTTPS traffic.
 
 A job uses the firewall when it selects the label `ubuntu-24.04-firewall`. The firewall reads `.github/egress-firewall.yaml` on the ref that triggers the run. The file must stay in `.github/`, not in `.github/workflows/`. The name is case sensitive. Each firewall job must grant its `GITHUB_TOKEN` the `contents: read` permission. A job-level block overrides the workflow-level block. A job with no `contents: read` runs without any policy, with no warning.
 
-The policy file has a `mode` field and an `allow` list. The default `allow` covers `github.com`, `*blob.core.windows.net`, `codeload.github.com`, and `*actions.githubusercontent.com`. Set `no-default-urls: true` to drop the defaults. Then list every endpoint the workflow needs.
+The policy file has a `mode` field and an `allow` list. The default `allow` covers `github.com`, `*blob.core.windows.net`, `codeload.github.com`, and `*actions.githubusercontent.com`. The two starred entries are GitHub-managed defaults, not user-configurable wildcard patterns. The firewall expands them to matching URLs returned by the GitHub `/meta` endpoint, so the allowed set cannot escape GitHub-controlled endpoints. Those entries must not be read as suffix wildcards that allow every Azure Blob endpoint. Set `no-default-urls: true` to drop the defaults. Then list every endpoint the workflow needs.
 
-| Mode | Behavior |
-| ---- | -------- |
-| `log` | Records traffic. It does not block anything intentionally. The proxy sits inline, so a proxy-generated 4xx can fail a request (early access issue #14). |
-| `audit` | Allows traffic. Marks requests outside the list with `wouldBlock=true`. Use it to review what enforcement would block. |
+| Mode      | Behavior                                                                                                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `log`     | Records traffic. It does not block anything intentionally. The proxy sits inline, so a proxy-generated 4xx can fail a request (early access issue #14).                                    |
+| `audit`   | Allows traffic. Marks requests outside the list with `wouldBlock=true`. Use it to review what enforcement would block.                                                                     |
 | `enforce` | Blocks and logs disallowed traffic. A denied request fails in the step as a failed connection or request error. The run summary identifies the denied traffic and the rule that denied it. |
 
 Events are surfaced in the run summary and as a workflow run artifact. An event has the binary name without flags or environment variables, and the URL without query arguments or fragments. Do not put secrets in command names or URL paths.
@@ -44,7 +44,7 @@ The #1356 validation plan is: run the unmodified Node feature and the component 
 
 ## What this means here
 
-Only `.github/workflows/labeler.yml` uses the firewall today. Its job runs `ubuntu-24.04-firewall` in `enforce` mode with one host allowed, `api.github.com`. The `contents: read` permission comes from the workflow-level block.
+Only `.github/workflows/labeler.yml` uses the firewall today. Its job runs `ubuntu-24.04-firewall` in `enforce` mode with one host added on top of the defaults, `api.github.com`. The `allow` list in `.github/egress-firewall.yaml` is therefore not the whole picture: `github.com`, `codeload.github.com`, and the two GitHub-managed starred defaults stay enabled, so the labeler can also reach those. The `contents: read` permission comes from the workflow-level block.
 
 The firewall is the mechanism behind #1285. The formatting and lint job (#1310), the devcontainer build (#1311), and the component tests (#1312) are still open. #1311 is blocked on this TLS behavior. Do not move a job to the firewall runner without a complete allow list and the `contents: read` permission.
 
