@@ -106,6 +106,60 @@ test("an allowlist entry for a missing component fails", () => {
   assert.match(errors[0], /"gone" is not a component/);
 });
 
+// The thresholds file holds an allowlist entry as an object with a name and a
+// reason. A gate that gives checkComponents the entry itself, rather than its
+// name, matches no component. Every check then repeats that mismatch.
+function allowlistRepo() {
+  const { dir, root } = makeRepo(
+    goodThresholds({
+      components: { allowlist: [{ name: "redis", reason: "A test" }] },
+    }),
+  );
+  mkdirSync(path.join(root, "kustomization/components/redis"));
+  writeFileSync(
+    path.join(root, "kustomization/components/redis/kustomization.yml"),
+    "resources: []\n",
+  );
+  const stub = path.join(dir, "stub");
+  mkdirSync(stub);
+  stubKcov(stub, path.join(root, "shell/s.sh"));
+  return { dir, root, stub };
+}
+
+const withStubKcov = (stub) => ({
+  pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+  uid: 1000,
+});
+
+test("main reads the name of an allowlist entry", () => {
+  const { dir, root, stub } = allowlistRepo();
+  const badges = path.join(dir, "badges");
+  try {
+    const code = asStandaloneGate(() =>
+      main({
+        root,
+        argv: ["node", "gate.mjs", "--badge-dir", badges],
+        ...withStubKcov(stub),
+      }),
+    );
+    assert.equal(code, 0);
+    assert.ok(existsSync(path.join(badges, "coverage.json")));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// A mapping that returns the whole entry still passes the test above, because
+// checkComponents compares the string "redis" with an object whose name is
+// "redis", and it finds that name. This test gives checkComponents the whole
+// entry, as a gate that reads the entry itself does, and shows the mismatch.
+test("a gate that gives checkComponents the whole allowlist entry fails", () => {
+  assert.notDeepEqual(
+    checkComponents({ ...base, allowlist: [{ name: "redis" }] }),
+    [],
+  );
+});
+
 const workflow = `jobs:
   kustomization-test:
     strategy:
