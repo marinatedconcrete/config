@@ -3,6 +3,13 @@ kind: Deployment
 metadata:
   name: redis
 spec:
+  # The Redis Pod mounts a ReadWriteOnce claim at /data.  Two replicas of a
+  # Deployment share the claim, so an update that runs a new Pod before the
+  # old one stops makes two Redis processes write the same data directory.
+  # Recreate stops the old Pod first.  An update can wait for the volume
+  # while the old Pod holds it.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: redis
