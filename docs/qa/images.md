@@ -171,9 +171,12 @@ A person must check these items, because no automation covers them.
    docker run --rm buildah-action-runner:qa bash -lc 'buildah --version && curl --version && jq --version && node --version'
    ```
 
-   For another image, copy the commands from the smoke test step of its workflow.
-   Only `e2fsprogs` has a smoke test script, `images/e2fsprogs/smoke-test.sh`.
-   The other images have no smoke test script, so use the commands in the version step of the image workflow.
+   For another image, copy the commands from the `Smoke Test Image` step of its workflow.
+   `e2fsprogs` runs `images/e2fsprogs/smoke-test.sh` in that step.
+   `buildah-action-runner`, `github-runner-ci`, and `vscode-ssh-server` run the commands inline in that step.
+   Read the step in the image workflow, `.github/workflows/image-<name>.yml`.
+   `devcontainer-base` and `kairos-fedora` have no `Smoke Test Image` step.
+   For those images, use the image-specific check in the table above: the full CI pipeline for `devcontainer-base` and `just e2e-kairos-fedora` for `kairos-fedora`.
 
 3. For `kairos-fedora`, run `just e2e-kairos-fedora` in the devcontainer.
    The container user needs read and write access to `/dev/kvm`.
