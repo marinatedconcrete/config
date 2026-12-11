@@ -10,6 +10,3 @@ ansible/.ansible
 
 # pnpm generates this lock file.
 pnpm-lock.yaml
-
-# Vendored CRDs are byte-identical to the upstream files and must not be reformatted.
-kustomization/tests/forgejo-runner-operator/cert-manager.crds.yaml
