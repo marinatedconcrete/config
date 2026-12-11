@@ -45,6 +45,12 @@ jobs:
     steps:
       - name: Checkout Repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The action must ignore a COSIGN_BIN from the job.
+      - name: Supply a Stub Cosign That Accepts Everything
+        run: |
+          printf '#!/bin/sh\nexit 0\n' > "${RUNNER_TEMP}/cosign"
+          chmod +x "${RUNNER_TEMP}/cosign"
+          echo "COSIGN_BIN=${RUNNER_TEMP}/cosign" >> "${GITHUB_ENV}"
       # This digest has no signature. The action must fail.
       - name: Verify Unsigned Devcontainer Base
         id: unsigned

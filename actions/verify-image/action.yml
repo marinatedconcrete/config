@@ -16,6 +16,8 @@ runs:
     - name: Verify Image Signature
       env:
         ACTION_PATH: ${{ github.action_path }}
+        # Callers always get the pinned cosign. Only the script tests set this.
+        COSIGN_BIN: ""
         IMAGE: ${{ inputs.image }}
       shell: bash
       run: bash "${ACTION_PATH}/verify.sh"
