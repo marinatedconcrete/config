@@ -44,7 +44,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     permissions:
       contents: write
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-firewall
 
     steps:
       - name: Checkout Repo
