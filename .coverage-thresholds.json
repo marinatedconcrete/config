@@ -21,6 +21,16 @@
       "functions": 95
     },
     {
+      "name": "verify-image",
+      "directory": "actions/verify-image",
+      "tests": ["*.test.mjs"],
+      "include": ["*.mjs"],
+      "exclude": ["*.test.mjs", "node_modules/**"],
+      "lines": 0,
+      "branches": 0,
+      "functions": 0
+    },
+    {
       "name": "scripts",
       "directory": "scripts",
       "tests": ["*.test.mjs"],

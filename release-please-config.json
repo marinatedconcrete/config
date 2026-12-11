@@ -40,6 +40,12 @@
       "release-type": "simple",
       "tag-separator": "-"
     },
+    "actions/verify-image": {
+      "include-v-in-tag": false,
+      "package-name": "verify-image",
+      "release-type": "simple",
+      "tag-separator": "-"
+    },
     "ansible": {
       "extra-files": [
         {

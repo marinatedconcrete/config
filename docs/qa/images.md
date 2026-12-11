@@ -135,6 +135,8 @@ For an image, check these items.
 - Only a sign job has `id-token: write`.
   A sign job runs no code from the repository or the image.
 - A new image has a `Signature Verification` section in its README with the exact `cosign verify` command.
+- A new signed image has a line in `actions/verify-image/signed-images.txt`.
+  A test in `actions/verify-image` compares that file with the workflows that sign images.
 
 ## Automated validation coverage
 
@@ -197,6 +199,7 @@ A person must check these items, because no automation covers them.
 8. After a release, pull the image by digest from `ghcr.io/marinatedconcrete/<image>`.
    Confirm that the digest equals the digest in the release record.
    Run the `cosign verify` command in the image README for that digest.
+   The `verify-image` action in `actions/verify-image` runs the same check.
 
 ## Known gaps
 

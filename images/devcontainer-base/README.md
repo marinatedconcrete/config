@@ -76,3 +76,6 @@ cosign verify ghcr.io/marinatedconcrete/devcontainer-base@sha256:... \
 ```
 
 The command fails if the digest has no signature from this workflow on the `main` branch.
+
+A workflow can run the same check with the [`verify-image` action](../../actions/verify-image/README.md).
+Pass the digest of the image index to the action.
