@@ -130,6 +130,11 @@ For an image, check these items.
   It runs a smoke test before the release publishes the image.
 - The release publishes the tested digest.
   The release does not rebuild the image.
+- The release signs the tested digest before any version tag, `latest` tag, or release points to it.
+  The sign step then verifies the signature with the identity in the image README.
+- Only a sign job has `id-token: write`.
+  A sign job runs no code from the repository or the image.
+- A new image has a `Signature Verification` section in its README with the exact `cosign verify` command.
 
 ## Automated validation coverage
 
@@ -156,6 +161,7 @@ Read `.github/workflows` to see which checks run on a pull request.
 | Release notes action helper code    | `npm test --prefix actions/image-release-notes` | The helper code for the release notes works                                                                                                  | The tests do not run Syft or the CycloneDX CLI.                                                                                  |
 | Release planner and publisher       | `npm test --prefix .github/release`             | The release planner and publisher work                                                                                                       | The tests do not run a real release.                                                                                             |
 | Release publishes the tested digest | manual                                          | The tested digest, not a rebuild, gets the release version                                                                                   | It runs after the merge. No check runs on the pull request.                                                                      |
+| Image signature                     | manual                                          | The sign step signs the tested digest and verifies it with the identity in the image README                                                  | It runs only in a release. No check runs on the pull request.                                                                    |
 
 ## Manual QA
 
@@ -190,6 +196,7 @@ A person must check these items, because no automation covers them.
    Read the file `build/release/<component>-notes.md`.
 8. After a release, pull the image by digest from `ghcr.io/marinatedconcrete/<image>`.
    Confirm that the digest equals the digest in the release record.
+   Run the `cosign verify` command in the image README for that digest.
 
 ## Known gaps
 
