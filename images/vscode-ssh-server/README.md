@@ -58,7 +58,7 @@ spec:
             # The value is the 64 lowercase hexadecimal characters from `sha256sum keys | cut -d ' ' -f 1`.
             - name: AUTHORIZED_KEYS_SHA256
               value: "<64 lowercase hexadecimal characters>"
-          image: ghcr.io/marinatedconcrete/config/vscode-ssh-server
+          image: ghcr.io/marinatedconcrete/vscode-ssh-server:0.1.8
           ports:
             - containerPort: 2222
           volumeMounts:
