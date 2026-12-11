@@ -161,6 +161,54 @@ jobs:
       version: ${{ fromJson(inputs.candidate).version }}
     secrets: inherit
 
+  # Sign the tested digest before the publisher writes a tag or a release.
+  # This job runs no code from the repository or the image.
+  sign:
+    needs:
+      [
+        kairos-fedora,
+        buildah-action-runner,
+        github-runner-ci,
+        vscode-ssh-server,
+        e2fsprogs,
+      ]
+    # Name each image job.  needs.* can include the indirect recover job.
+    if: >-
+      always() && !cancelled() &&
+      (needs.kairos-fedora.result == 'success' || needs.buildah-action-runner.result == 'success' ||
+      needs.github-runner-ci.result == 'success' || needs.vscode-ssh-server.result == 'success' ||
+      needs.e2fsprogs.result == 'success') &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    outputs:
+      digest: ${{ steps.sign.outputs.digest }}
+    permissions:
+      id-token: write
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Verify the identity that consumers use, with a fixed workflow path and
+      # ref. A signature from another workflow or ref fails here.
+      - name: Sign and Verify Image
+        id: sign
+        env:
+          DIGEST: ${{ needs.kairos-fedora.outputs.digest || needs.buildah-action-runner.outputs.digest || needs.github-runner-ci.outputs.digest || needs.vscode-ssh-server.outputs.digest || needs.e2fsprogs.outputs.digest }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/${{ fromJson(inputs.candidate).project }}
+        run: |
+          [[ "${DIGEST}" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "Missing tested image digest" >&2; exit 1; }
+          image="${IMAGE,,}@${DIGEST}"
+          cosign sign --yes "${image}"
+          cosign verify "${image}" \
+            --certificate-identity "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/.github/workflows/release-package.yml@refs/heads/main" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          echo "digest=${DIGEST}" >> "${GITHUB_OUTPUT}"
+
   publish:
     needs:
       [
@@ -172,13 +220,12 @@ jobs:
         github-runner-ci,
         vscode-ssh-server,
         e2fsprogs,
+        sign,
       ]
     if: >-
       always() && !cancelled() && needs.recover.outputs.recovered == 'false' &&
       (needs.component.result == 'success' || needs.source.result == 'success' ||
-      needs.kairos-fedora.result == 'success' || needs.buildah-action-runner.result == 'success' ||
-      needs.github-runner-ci.result == 'success' || needs.vscode-ssh-server.result == 'success' ||
-      needs.e2fsprogs.result == 'success') &&
+      needs.sign.result == 'success') &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     steps:
@@ -215,6 +262,6 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           CANDIDATE: ${{ inputs.candidate }}
-          IMAGE_DIGEST: ${{ needs.kairos-fedora.outputs.digest || needs.buildah-action-runner.outputs.digest || needs.github-runner-ci.outputs.digest || needs.vscode-ssh-server.outputs.digest || needs.e2fsprogs.outputs.digest }}
+          IMAGE_DIGEST: ${{ needs.sign.outputs.digest }}
           IMAGE_NOTES: ${{ (needs.kairos-fedora.outputs.release-notes-artifact || needs.github-runner-ci.outputs.release-notes-artifact) != '' }}
         run: node .github/release/publish-cli.mjs

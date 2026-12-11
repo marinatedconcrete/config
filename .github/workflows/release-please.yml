@@ -46,6 +46,12 @@ jobs:
   release:
     needs: plan
     if: needs.plan.outputs.candidates != '[]'
+    # A called workflow cannot get more permissions than this job. The release
+    # workflow uses id-token to sign images.
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
     strategy:
       fail-fast: false
       matrix:

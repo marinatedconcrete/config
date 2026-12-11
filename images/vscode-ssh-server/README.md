@@ -58,7 +58,7 @@ spec:
             # The value is the 64 lowercase hexadecimal characters from `sha256sum keys | cut -d ' ' -f 1`.
             - name: AUTHORIZED_KEYS_SHA256
               value: "<64 lowercase hexadecimal characters>"
-          image: ghcr.io/marinatedconcrete/config/vscode-ssh-server
+          image: ghcr.io/marinatedconcrete/vscode-ssh-server:0.1.8
           ports:
             - containerPort: 2222
           volumeMounts:
@@ -111,3 +111,19 @@ spec:
     requests:
       storage: 20Mi
 ```
+
+## Signature Verification
+
+The release workflow signs each release image with a [Sigstore](https://www.sigstore.dev/) keyless signature.
+The signature applies to the image digest, so each tag of that digest has the signature.
+Releases from before the workflow signed images do not have a signature.
+
+Use cosign 3 to verify the digest that you use:
+
+```sh
+cosign verify ghcr.io/marinatedconcrete/vscode-ssh-server@sha256:... \
+  --certificate-identity https://github.com/marinatedconcrete/config/.github/workflows/release-package.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The command fails if the digest has no signature from this workflow on the `main` branch.

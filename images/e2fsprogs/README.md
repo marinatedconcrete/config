@@ -21,3 +21,19 @@ mkfs.ext4 -F -O ^has_journal /scratch/disk.img
 ## Releases
 
 We publish semantically-versioned releases via release-please.
+
+## Signature Verification
+
+The release workflow signs each release image with a [Sigstore](https://www.sigstore.dev/) keyless signature.
+The signature applies to the image digest, so each tag of that digest has the signature.
+Releases from before the workflow signed images do not have a signature.
+
+Use cosign 3 to verify the digest that you use:
+
+```sh
+cosign verify ghcr.io/marinatedconcrete/e2fsprogs@sha256:... \
+  --certificate-identity https://github.com/marinatedconcrete/config/.github/workflows/release-package.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The command fails if the digest has no signature from this workflow on the `main` branch.
