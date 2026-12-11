@@ -172,6 +172,8 @@ A person must check these items, because no automation covers them.
    ```
 
    For another image, copy the commands from the smoke test step of its workflow.
+   Only `e2fsprogs` has a smoke test script, `images/e2fsprogs/smoke-test.sh`.
+   The other images have no smoke test script, so use the commands in the version step of the image workflow.
 
 3. For `kairos-fedora`, run `just e2e-kairos-fedora` in the devcontainer.
    The container user needs read and write access to `/dev/kvm`.
