@@ -149,10 +149,11 @@ test("main reads the name of an allowlist entry", () => {
   }
 });
 
-// A mapping that returns the whole entry still passes the test above, because
-// checkComponents compares the string "redis" with an object whose name is
-// "redis", and it finds that name. This test gives checkComponents the whole
-// entry, as a gate that reads the entry itself does, and shows the mismatch.
+// A mapping that returns the whole entry also fails the test above. The entry
+// is not a component, so the allowlist pass reports it as a missing component,
+// and "redis" no longer lines up with its allowlist entry, so the component
+// pass reports the missing test directory and matrix entry. This test gives
+// checkComponents the whole entry, as such a gate does, and shows the mismatch.
 test("a gate that gives checkComponents the whole allowlist entry fails", () => {
   assert.notDeepEqual(
     checkComponents({ ...base, allowlist: [{ name: "redis" }] }),
