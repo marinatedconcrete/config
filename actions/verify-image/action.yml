@@ -1,0 +1,21 @@
+---
+name: Verify Image
+description: Verify the keyless Sigstore signature of a container image that marinatedconcrete/config publishes.
+
+inputs:
+  image:
+    description: The image reference in the form `ghcr.io/marinatedconcrete/{name}[:{tag}]@sha256:{digest}`. The digest must be the digest of the image index.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # A nested `uses` step for cosign cannot work on both GitHub and Forgejo.
+    # GitHub rejects a URL in `uses`, and Forgejo reads a short name from its own
+    # default actions instance. The script downloads cosign and checks its digest.
+    - name: Verify Image Signature
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        IMAGE: ${{ inputs.image }}
+      shell: bash
+      run: bash "${ACTION_PATH}/verify.sh"
