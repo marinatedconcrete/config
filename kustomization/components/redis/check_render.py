@@ -10,6 +10,7 @@ This script renders the component and checks the strategy.  It needs
 `kustomize` and `python3` with PyYAML.
 """
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -27,7 +28,7 @@ def check_render():
         kustomization = {
             "apiVersion": "kustomize.config.k8s.io/v1beta1",
             "kind": "Kustomization",
-            "components": [str(COMPONENT)],
+            "components": [os.path.relpath(COMPONENT, directory)],
         }
         (directory / "kustomization.yml").write_text(yaml.safe_dump(kustomization))
         result = subprocess.run(
