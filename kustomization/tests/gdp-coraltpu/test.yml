@@ -15,15 +15,6 @@
           - products | map('string') | list == ['089a', '9302']
         fail_msg: The component did not add the Coral TPU device definition to the plugin DaemonSet.
         quiet: true
-      vars:
-        resources: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir) | from_yaml_all }}"
-        daemonset: "{{ resources | selectattr('kind', 'equalto', 'DaemonSet') | first }}"
-        plugin: "{{ daemonset.spec.template.spec.containers | selectattr('name', 'equalto', 'generic-device-plugin') | first }}"
-        device_args: "{{ plugin.args }}"
-        device: "{{ device_args | select('ne', '--device') | list | first | from_yaml }}"
-        usb_groups: "{{ device.groups | map(attribute='usb') | flatten }}"
-        vendors: "{{ usb_groups | map(attribute='vendor') | list }}"
-        products: "{{ usb_groups | map(attribute='product') | list }}"
   roles:
     - role: marinatedconcrete.config.minikube_test
       vars:
@@ -58,3 +49,14 @@
           - (pods.resources | first).spec.containers | selectattr('name', 'equalto', 'generic-device-plugin') | map(attribute='args') | first == device_args
         fail_msg: The API server accepted the device definition, but the Pod does not use it.
         quiet: true
+  # The play-level vars are visible to pre_tasks, roles, and tasks, so both
+  # assertions read the same render of the test kustomization.
+  vars:
+    resources: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir) | from_yaml_all }}"
+    daemonset: "{{ resources | selectattr('kind', 'equalto', 'DaemonSet') | first }}"
+    plugin: "{{ daemonset.spec.template.spec.containers | selectattr('name', 'equalto', 'generic-device-plugin') | first }}"
+    device_args: "{{ plugin.args }}"
+    device: "{{ device_args | select('ne', '--device') | list | first | from_yaml }}"
+    usb_groups: "{{ device.groups | map(attribute='usb') | flatten }}"
+    vendors: "{{ usb_groups | map(attribute='vendor') | list }}"
+    products: "{{ usb_groups | map(attribute='product') | list }}"
