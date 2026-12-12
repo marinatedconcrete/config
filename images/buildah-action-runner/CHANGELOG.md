@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.0](https://github.com/marinatedconcrete/config/compare/buildah-action-runner-1.2.0...buildah-action-runner-1.3.0) (2026-12-12)
+
+
+### Features
+
+* **verify-image:** add an action that verifies the signature of a published image ([#1386](https://github.com/marinatedconcrete/config/issues/1386)) ([c26a2be](https://github.com/marinatedconcrete/config/commit/c26a2be7c42ada7f013eccd46a919b04671d646e))
+
+
+### Documentation Updates
+
+* document how to verify the image signatures ([#1379](https://github.com/marinatedconcrete/config/issues/1379)) ([e84a173](https://github.com/marinatedconcrete/config/commit/e84a1735ffe615a90df1cb4df0d9672108aa4ab0))
+
 ## [1.2.0](https://github.com/marinatedconcrete/config/compare/buildah-action-runner-1.1.0...buildah-action-runner-1.2.0) (2026-11-19)
 
 
