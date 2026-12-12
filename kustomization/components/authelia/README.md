@@ -35,7 +35,9 @@ resources:
   - https://github.com/marinatedconcrete/config/releases/download/kustomize-authelia@v{version}/kustomize-authelia.yml
 ```
 
-# Required setup
+# Requirements
+
+Include the `priorityclass` component to supply the `application-infra` PriorityClass.
 
 Set a default StorageClass or set `spec.storageClassName` on the `authelia-data` claim.
 Configure your HTTPS reverse proxy to use `authelia-svc` on port 9091.
