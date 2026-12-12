@@ -6,20 +6,24 @@ on: # yamllint disable-line rule:truthy
     branches:
       - main
     paths:
-      - .devcontainer/Containerfile
+      - .devcontainer/**
       - .github/workflows/image-kairos-fedora.yml
       - actions/image-release-notes/**
+      - ansible/**
       - images/kairos-fedora/**
       - justfile
+      - kustomization/**
   pull_request:
     branches:
       - main
     paths:
-      - .devcontainer/Containerfile
+      - .devcontainer/**
       - .github/workflows/image-kairos-fedora.yml
       - actions/image-release-notes/**
+      - ansible/**
       - images/kairos-fedora/**
       - justfile
+      - kustomization/**
   workflow_call:
     inputs:
       sha:
@@ -36,7 +40,12 @@ on: # yamllint disable-line rule:truthy
 
 jobs:
   build-container:
+    name: E2E (${{ matrix.component }})
     runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        component: ${{ inputs.sha && fromJSON('["priorityclass"]') || fromJSON('["kube-vip", "priorityclass"]') }}
     outputs:
       digest: ${{ steps.publish.outputs.digest }}
       release-notes-artifact: ${{ steps.release_notes.outputs.artifact-name }}
@@ -84,7 +93,19 @@ jobs:
       - name: Install E2E Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends --yes curl openssh-client ovmf qemu-system-x86 qemu-utils
+          sudo apt-get install --no-install-recommends --yes curl openssh-client ovmf python3-venv qemu-system-x86 qemu-utils
+
+          python3 -m venv "${RUNNER_TEMP}/kairos-e2e-venv"
+          "${RUNNER_TEMP}/kairos-e2e-venv/bin/pip" install --requirement ansible/requirements.txt
+          "${RUNNER_TEMP}/kairos-e2e-venv/bin/ansible-galaxy" collection install --force ansible
+          echo "${RUNNER_TEMP}/kairos-e2e-venv/bin" >> "$GITHUB_PATH"
+
+          mkdir -p "${RUNNER_TEMP}/kustomize-bin"
+          kustomize_container="$(docker create registry.k8s.io/kustomize/kustomize:v5.8.1@sha256:899fcd3bc898160e62bcaf82932b0cb29ba38d16272353db2e7acbba82129429)"
+          trap 'docker rm --force "$kustomize_container" >/dev/null' EXIT
+          docker cp "${kustomize_container}:/app/kustomize" "${RUNNER_TEMP}/kustomize-bin/kustomize"
+          chmod 0755 "${RUNNER_TEMP}/kustomize-bin/kustomize"
+          echo "${RUNNER_TEMP}/kustomize-bin" >> "$GITHUB_PATH"
       - name: Enable KVM Access
         run: |
           test -e /dev/kvm
@@ -99,13 +120,14 @@ jobs:
         run: sudo iptables -I OUTPUT -d 169.254.169.254 -m owner --uid-owner "$(id -u)" -j REJECT
       - name: Run Kairos Fedora E2E
         env:
+          E2E_KUSTOMIZATION_TEST: ${{ matrix.component }}
           KAIROS_IMAGE: ghcr.io/${{ github.repository_owner }}/kairos-fedora:${{ steps.version_tag.outputs.tag }}
         run: bash images/kairos-fedora/e2e.sh
       - name: Upload E2E Logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kairos-fedora-e2e-${{ inputs.sha || github.sha }}
+          name: kairos-fedora-e2e-${{ matrix.component }}-${{ inputs.sha || github.sha }}
           path: |
             build/e2e/kairos-fedora/install-cloud-config.yaml
             build/e2e/kairos-fedora/id_ed25519.pub
@@ -124,6 +146,7 @@ jobs:
       # the notes and the package changes in the job summary and in an artifact.
       # A release run publishes the artifact after it creates the release.
       - name: Generate Image Release Notes
+        if: matrix.component == 'priorityclass'
         id: release_notes
         uses: ./actions/image-release-notes
         with:
