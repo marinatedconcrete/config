@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../ansible/roles/minikube_test/files/metadata.schema.json
+---
+podSecurity:
+  level: baseline
+  reason: The Frigate container starts s6-overlay as root to set the user IDs of its services.
+requires:
+  - priorityclass
+test:
+  localPathStorage: true
