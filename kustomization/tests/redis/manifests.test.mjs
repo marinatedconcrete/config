@@ -8,8 +8,9 @@ import { fileURLToPath } from "node:url";
 // ReadWriteOnce claim.  The paperless play renders this component, but it
 // asserts only the paperless Pod, the paperless claims, and the connection.
 // No play asserts the redis Deployment, the redis-svc Service, or the
-// redis-storage claim.  These checks read the component files directly.
-// They need no cluster and no kustomize binary, so they run here.
+// redis-storage claim.  The paperless play runs this file through a command
+// task after its own tasks.  These checks read the component files directly.
+// They need no cluster and no kustomize binary.
 //
 // The checks read the current file layout.  A key that moves to a new indent
 // fails a check, so a format change cannot skip a check without a red run.
@@ -32,7 +33,10 @@ test("the Deployment stops the old Pod before a new one starts", () => {
 
 test("the container runs as UID 999 without capabilities", () => {
   const text = read("deployment.yml");
-  assert.match(text, /^        fsGroup: 999$/m);
+  assert.match(
+    text,
+    /^      securityContext:\n^        fsGroup: 999\n^        fsGroupChangePolicy: OnRootMismatch$/m,
+  );
   assert.match(text, /^            runAsNonRoot: true$/m);
   assert.match(text, /^            runAsUser: 999$/m);
   assert.match(text, /^            runAsGroup: 999$/m);
