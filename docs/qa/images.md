@@ -3,9 +3,10 @@
 This page tells a reviewer what a good change to a container image looks like.
 It also lists what automation already proves and what a person must check.
 A reviewer can be a human or an agent.
-A pull request that changes an image directory or an image workflow starts that image's checks.
-`kairos-fedora` runs its boot and install test this way. `devcontainer-base` runs only its build.
-That check is not required, so it can fail and the pull request can still merge.
+A pull request that changes an image directory or an image workflow starts the checks of that image.
+`kairos-fedora` runs its build and its boot and install test this way.
+`devcontainer-base` runs only its build.
+These checks are not required. A failed check does not block the merge.
 See the first item in [Known gaps](#known-gaps).
 
 ## Scope
