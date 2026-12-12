@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.4.0](https://github.com/marinatedconcrete/config/compare/github-runner-ci-1.3.1...github-runner-ci-1.4.0) (2026-12-12)
+
+
+### Features
+
+* **verify-image:** add an action that verifies the signature of a published image ([#1386](https://github.com/marinatedconcrete/config/issues/1386)) ([c26a2be](https://github.com/marinatedconcrete/config/commit/c26a2be7c42ada7f013eccd46a919b04671d646e))
+
+
+### Bug Fixes
+
+* verify downloads in image and devcontainer build scripts ([#1201](https://github.com/marinatedconcrete/config/issues/1201)) ([51df996](https://github.com/marinatedconcrete/config/commit/51df99608e7b8f6a5c963d2b64adcfc39a027370))
+
+
+### Documentation Updates
+
+* document how to verify the image signatures ([#1379](https://github.com/marinatedconcrete/config/issues/1379)) ([e84a173](https://github.com/marinatedconcrete/config/commit/e84a1735ffe615a90df1cb4df0d9672108aa4ab0))
+
+
+### Other Changes
+
+* **package:** update ghcr.io/marinatedconcrete/devcontainer-base docker tag to v2026.11.3 ([#1167](https://github.com/marinatedconcrete/config/issues/1167)) ([3f403f8](https://github.com/marinatedconcrete/config/commit/3f403f830c7b67e08b3de307a602c005a9f601e2))
+* **package:** update ghcr.io/marinatedconcrete/devcontainer-base docker tag to v2026.11.4 ([#1174](https://github.com/marinatedconcrete/config/issues/1174)) ([edcf193](https://github.com/marinatedconcrete/config/commit/edcf1936b34055c415dcd07a88a5e0f7a20154e5))
+* **package:** update ghcr.io/marinatedconcrete/devcontainer-base docker tag to v2026.11.5 ([#1175](https://github.com/marinatedconcrete/config/issues/1175)) ([861179c](https://github.com/marinatedconcrete/config/commit/861179ce1764da3613e08dee49e87f1e1b956c40))
+* **package:** update ghcr.io/marinatedconcrete/devcontainer-base docker tag to v2026.12.0 ([#1297](https://github.com/marinatedconcrete/config/issues/1297)) ([83367f6](https://github.com/marinatedconcrete/config/commit/83367f63cc014093e86008d337c48fff2ef2c705))
+* **package:** update ghcr.io/marinatedconcrete/devcontainer-base docker tag to v2026.12.1 ([#1376](https://github.com/marinatedconcrete/config/issues/1376)) ([78ad76b](https://github.com/marinatedconcrete/config/commit/78ad76b7f64830389b60bd4de3fc279e8dd78002))
+* **package:** update ghcr.io/marinatedconcrete/devcontainer-base docker tag to v2026.12.2 ([#1388](https://github.com/marinatedconcrete/config/issues/1388)) ([8026472](https://github.com/marinatedconcrete/config/commit/80264727185c1d1e9b9f13cce79db122e15fb1fe))
+
 ## [1.3.1](https://github.com/marinatedconcrete/config/compare/github-runner-ci-1.3.0...github-runner-ci-1.3.1) (2026-11-20)
 
 
