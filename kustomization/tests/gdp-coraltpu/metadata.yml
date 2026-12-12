@@ -1,4 +1,4 @@
 # yaml-language-server: $schema=../../../ansible/roles/minikube_test/files/metadata.schema.json
 ---
 podSecurity:
-  level: none
+  level: restricted

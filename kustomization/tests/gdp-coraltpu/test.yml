@@ -1,0 +1,60 @@
+---
+- name: gdp-coraltpu Tests
+  gather_facts: false
+  hosts: localhost
+  pre_tasks:
+    # The component patches the DaemonSet of the plugin, which is not in this
+    # repository. The test directory holds a stub with that DaemonSet. This task
+    # fails before Minikube starts when the component does not patch the stub.
+    - name: Check the device argument of the plugin
+      ansible.builtin.assert:
+        that:
+          - device_args | select('equalto', '--device') | list | length == 1
+          - device.name == 'coraltpu'
+          - vendors == ['1a6e', '18d1']
+          - products | map('string') | list == ['089a', '9302']
+        fail_msg: The component did not add the Coral TPU device definition to the plugin DaemonSet.
+        quiet: true
+      vars:
+        resources: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir) | from_yaml_all }}"
+        daemonset: "{{ resources | selectattr('kind', 'equalto', 'DaemonSet') | first }}"
+        plugin: "{{ daemonset.spec.template.spec.containers | selectattr('name', 'equalto', 'generic-device-plugin') | first }}"
+        device_args: "{{ plugin.args }}"
+        device: "{{ device_args | select('ne', '--device') | list | first | from_yaml }}"
+        usb_groups: "{{ device.groups | map(attribute='usb') | flatten }}"
+        vendors: "{{ usb_groups | map(attribute='vendor') | list }}"
+        products: "{{ usb_groups | map(attribute='product') | list }}"
+  roles:
+    - role: marinatedconcrete.config.minikube_test
+      vars:
+        minikube_test__test_dir: kustomization/tests/gdp-coraltpu
+  tasks:
+    - name: Wait for the plugin DaemonSet
+      kubernetes.core.k8s:
+        api_version: apps/v1
+        context: "{{ minikube_test__context }}"
+        kind: DaemonSet
+        name: generic-device-plugin
+        namespace: "{{ minikube_test__namespace }}"
+        state: present
+        wait: true
+        wait_timeout: 300 # 5 minutes.
+      changed_when: false
+    - name: Get the Pods of the plugin
+      kubernetes.core.k8s_info:
+        api_version: v1
+        context: "{{ minikube_test__context }}"
+        kind: Pod
+        label_selectors:
+          - app.kubernetes.io/name=generic-device-plugin
+        namespace: "{{ minikube_test__namespace }}"
+      register: pods
+      until: pods.resources | length | bool
+      retries: 60
+      delay: 5
+    - name: Ensure the running plugin uses the device definition
+      ansible.builtin.assert:
+        that:
+          - (pods.resources | first).spec.containers | selectattr('name', 'equalto', 'generic-device-plugin') | map(attribute='args') | first == device_args
+        fail_msg: The API server accepted the device definition, but the Pod does not use it.
+        quiet: true
