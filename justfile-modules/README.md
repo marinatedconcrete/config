@@ -21,6 +21,7 @@ fetch-just-modules:
 Run `just fetch-just-modules` to download the module.
 Run `just justfmt::check` to check the format of your justfile.
 Run `just justfmt::format` to format it.
+The commands use the justfile that Just found, even when you run them from a subdirectory.
 Give a file path as an argument to select a different justfile.
 
 See the [Just manual](https://just.systems/man/en/remote-justfiles.html) for remote modules.
