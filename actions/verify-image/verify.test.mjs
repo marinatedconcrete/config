@@ -245,6 +245,34 @@ test("both cosign pins use the same version", () => {
   assert.equal(new Set(versions).size, 1);
 });
 
+test("both cosign digests have 64 lower case hex characters", () => {
+  const text = readFileSync(scriptPath, "utf8");
+  const digests = [...text.matchAll(/^COSIGN_\w+_DIGEST=(\S*)$/gm)].map(
+    (match) => match[1],
+  );
+  assert.equal(digests.length, 2);
+  for (const digest of digests) {
+    assert.match(
+      digest,
+      /^[a-f0-9]{64}$/,
+      `the digest "${digest}" is not a sha256 in the form that Renovate reads`,
+    );
+  }
+});
+
+test("the cosign pins have different digests", () => {
+  const text = readFileSync(scriptPath, "utf8");
+  const digests = [...text.matchAll(/^COSIGN_\w+_DIGEST=(\S*)$/gm)].map(
+    (match) => match[1],
+  );
+  assert.equal(digests.length, 2);
+  assert.notEqual(
+    digests[0],
+    digests[1],
+    "AMD64 and ARM64 have the same digest, so one pin is wrong",
+  );
+});
+
 // The table must match the workflows that sign images. A workflow that signs an
 // image and has no table entry makes the action reject a valid image.
 const workflowDirectory = join(repository, ".github", "workflows");
