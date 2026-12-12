@@ -59,7 +59,8 @@ jobs:
     uses: ./.github/workflows/release-package.yml
     with:
       candidate: ${{ toJson(matrix.candidate) }}
-    secrets: inherit
+    secrets:
+      FORMWORK_REMOVER_PRIVATE_KEY: ${{ secrets.FORMWORK_REMOVER_PRIVATE_KEY }}
 
   rejected-candidates:
     needs: plan
