@@ -58,7 +58,7 @@ Drains respect PodDisruptionBudgets and refuse to delete pods with local data in
 The playbooks uncordon a node after Kubernetes reports the new boot and the node is Ready.
 If maintenance fails after it cordons the node, examine the node before you uncordon it manually.
 
-The upgrade playbook defaults to `ghcr.io/marinatedconcrete/kairos-fedora:1.1.1`.
+The upgrade playbook uses `ghcr.io/marinatedconcrete/kairos-fedora` with the [default image version](playbooks/vars/kairos.yml).
 Set `kairos_image` to a different tag or digest to select a different image.
 Make sure the Kairos upgrade configuration has automatic reboot disabled.
 See the [Kairos upgrade documentation](https://kairos.io/docs/upgrade/manual/).

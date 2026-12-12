@@ -5,6 +5,8 @@
   gather_facts: false
   serial: 1
   any_errors_fatal: true
+  vars_files:
+    - vars/kairos.yml
   vars:
     kairos_node: "{{ kairos_kubernetes_node | default(inventory_hostname) }}"
     kairos_kubectl:
@@ -69,7 +71,7 @@
                 kairos-agent,
                 upgrade,
                 --source,
-                "oci:{{ kairos_image | default('ghcr.io/marinatedconcrete/kairos-fedora:1.1.1') }}",
+                "oci:{{ kairos_image | default('ghcr.io/marinatedconcrete/kairos-fedora:' ~ kairos_fedora_version) }}",
               ]
           changed_when: true
           when: kairos_operation == 'upgrade'
