@@ -8,6 +8,13 @@ Load the `dm_crypt` module and install `cryptsetup` on each node that uses encry
 Create the Secret before you mount an encrypted volume.
 Keep a secure copy of the passphrase for volume recovery.
 
+## Volume retention
+
+The StorageClass sets `reclaimPolicy: Retain` for new volumes.
+When you delete a claim, Kubernetes keeps the PersistentVolume and the Longhorn volume.
+Keep the encryption Secret until you no longer need the data.
+An administrator must remove the retained resources manually.
+
 ## Component example
 
 Replace `{version}` with the release version.
