@@ -60,45 +60,40 @@
         patch:
           - op: remove
             path: /data/removed-user
-    - name: Replace the pod
+    - name: Delete the original pod
       kubernetes.core.k8s:
         api_version: v1
         context: "{{ minikube_test__context }}"
-        delete_all: true
         kind: Pod
-        label_selectors:
-          - app.kubernetes.io/name=mosquitto
+        name: "{{ (mosquitto_pod.resources | first).metadata.name }}"
         namespace: "{{ minikube_test__namespace }}"
         state: absent
-        wait: true
-    - name: Wait for the replacement pod to be ready
-      kubernetes.core.k8s:
-        api_version: apps/v1
-        context: "{{ minikube_test__context }}"
-        kind: StatefulSet
-        name: mosquitto-statefulset
-        namespace: "{{ minikube_test__namespace }}"
-        state: present
-        wait: true
-        wait_timeout: 300 # 5 minutes.
-      changed_when: false
-    - name: Get the replacement pod of the StatefulSet
+        wait: false
+    # The StatefulSet uses the same name for the replacement pod.
+    - name: Wait for a new pod UID and a ready broker
       kubernetes.core.k8s_info:
         api_version: v1
         context: "{{ minikube_test__context }}"
         kind: Pod
-        label_selectors:
-          - app.kubernetes.io/name=mosquitto
+        name: "{{ (mosquitto_pod.resources | first).metadata.name }}"
         namespace: "{{ minikube_test__namespace }}"
-      register: mosquitto_pod
-      changed_when: false
+      register: replacement_pod
+      until:
+        - replacement_pod.resources | length == 1
+        - replacement_pod.resources[0].metadata.uid != mosquitto_pod.resources[0].metadata.uid
+        - >-
+          replacement_pod.resources[0].status.conditions | default([])
+          | selectattr('type', 'equalto', 'Ready')
+          | selectattr('status', 'equalto', 'True') | list | length > 0
+      retries: 60
+      delay: 5
     - name: Check that the broker accepts the remaining user
       kubernetes.core.k8s_exec:
         command: "{{ mqtt_subscribe }} -u someuser -P super-secure-unhashed-password"
         container: mosquitto
         context: "{{ minikube_test__context }}"
         namespace: "{{ minikube_test__namespace }}"
-        pod: "{{ (mosquitto_pod.resources | first).metadata.name }}"
+        pod: "{{ (replacement_pod.resources | first).metadata.name }}"
       register: retained_login
       changed_when: false
       failed_when: retained_login.rc != 0
@@ -108,7 +103,7 @@
         container: mosquitto
         context: "{{ minikube_test__context }}"
         namespace: "{{ minikube_test__namespace }}"
-        pod: "{{ (mosquitto_pod.resources | first).metadata.name }}"
+        pod: "{{ (replacement_pod.resources | first).metadata.name }}"
       register: removed_login
       changed_when: false
       # MQTT 3.1.1 return code 5 means that the broker refused authorization.
