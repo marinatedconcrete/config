@@ -98,6 +98,7 @@ jobs:
           - pod-security-enforce-restricted
           - pod-security-enforce-privileged
           - priorityclass
+          - redis
           - unifi-network-application
   lint:
     needs: build

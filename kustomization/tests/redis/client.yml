@@ -1,0 +1,25 @@
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: redis-client
+  labels:
+    # Redis needs a Pod with the Paperless label on the same node.
+    app.kubernetes.io/name: paperless
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: client
+      image: redis
+      command: ["sleep", "infinity"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    seccompProfile:
+      type: RuntimeDefault

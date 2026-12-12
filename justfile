@@ -369,7 +369,7 @@ kustomization-tests:
     set -euo pipefail
     find kustomization/tests/*/test.yml -print | while read -r file; do
         echo -n "Running tests in ${file}..."
-        ansible-playbook ${file}
+        just kustomization-test "$(basename "$(dirname "$file")")"
         echo "{{ BOLD + GREEN }}OK{{ NORMAL }}"
     done
 
