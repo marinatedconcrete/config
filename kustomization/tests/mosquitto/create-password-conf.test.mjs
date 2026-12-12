@@ -30,6 +30,9 @@ import { fileURLToPath } from "node:url";
 // the arguments to a log and writes the entry to the file. The stub can fail,
 // so the test also covers the set -e path.
 //
+// The test sets TMPDIR to the data directory, so the temporary file lands in
+// the directory that the test reads.
+//
 // The first check reads the unchanged script. The script must keep the exact
 // lines that the copy below rewrites, so a refactor cannot silently disable
 // the rewrite.
