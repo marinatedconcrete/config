@@ -8,12 +8,13 @@ The release sequence is:
 
 1. Select a merged release PR.
 2. Build and test its commit.
-3. Create its Git tag.
-4. Create a draft release with a validation record.
-5. Upload the validated artifacts.
-6. Verify the artifacts.
-7. Publish the release.
-8. Update the release PR labels.
+3. Sign and verify the tested image digest. Only image packages have this step.
+4. Create its Git tag.
+5. Create a draft release with a validation record.
+6. Upload the validated artifacts.
+7. Verify the artifacts.
+8. Publish the release.
+9. Update the release PR labels.
 
 The Git tag does not exist before validation succeeds.
 The tag can exist before the release artifacts are available.
@@ -42,6 +43,14 @@ They do not upload an empty manifest.
 Image validation can upload a temporary `candidate-` tag to GHCR.
 This tag is not a release version.
 The publisher assigns the release version to the tested digest without a rebuild.
+
+The `sign` job signs the tested digest with a Sigstore keyless signature before the publisher starts.
+The job then verifies the signature with the identity that the image README gives.
+A failure stops the release before the publisher writes a tag, a release, or an image tag.
+The publisher uses the digest that the `sign` job signed.
+The signature goes to GHCR next to the image. It is not a release asset.
+The `sign` job is the only job that gets the `id-token: write` permission.
+It runs no code from the repository or the image.
 PR and branch image checks keep their existing publication rules.
 Image tag pushes do not start another build.
 
@@ -103,6 +112,8 @@ It then completes the PR labels without a rebuild or image publication.
 A verification failure stops recovery without a label change.
 New releases and drafts run validation again.
 If a draft already contains an image digest, publication uses that previously validated digest.
+The `sign` job of that earlier run signed this digest.
+A draft from a run before image signing can have a digest with no signature.
 Keep candidate images available until publication succeeds.
 If the saved digest is unavailable, publication stops.
 

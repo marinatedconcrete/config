@@ -743,3 +743,55 @@ test("publish-cli.mjs reads IMAGE_DIGEST and puts it in the release receipt", ()
   assert.notEqual(missing.result.status, 0);
   assert.match(missing.result.stderr, /Missing tested image digest/);
 });
+
+test("a manifest flag on an empty artifact stops before any write", async () => {
+  const { state, api } = server();
+  await assert.rejects(
+    publishCli.run({
+      candidate: component,
+      repository,
+      api,
+      readSync: readSyncOf({
+        "artifacts/kustomize-example.yml": Buffer.alloc(0),
+        "artifacts/validation.json": manifest(true),
+      }),
+      hasSync: (file) =>
+        file === "artifacts/kustomize-example.yml" ||
+        file === "artifacts/validation.json",
+      appendSync: () => {},
+    }),
+    /Validated manifest is missing or unexpected/,
+  );
+  assert(state.operations.every((operation) => operation.startsWith("GET ")));
+});
+
+// The tests above import recover-cli.mjs. The guard that starts it as a
+// command has a successful run only in a production release. A child process
+// reads the three variables that the guard passes and writes the step output.
+test("recover-cli.mjs reads CANDIDATE, GITHUB_REPOSITORY, and GITHUB_OUTPUT", () => {
+  const dir = mkdtempSync(join(tmpdir(), "release-cli-test-"));
+  const output = join(dir, "output.txt");
+  writeFileSync(output, "");
+  writeFileSync(join(dir, "runner.mjs"), runner);
+  const result = spawnSync(process.execPath, [join(dir, "runner.mjs")], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      CANDIDATE: JSON.stringify(component),
+      GITHUB_OUTPUT: output,
+      GITHUB_REPOSITORY: repository,
+      GH_TOKEN: "test-token",
+      SCRIPT_PATH: `${cliDir}/recover-cli.mjs`,
+      CALLS_FILE: join(dir, "calls.json"),
+    },
+  });
+  const calls = JSON.parse(readFileSync(join(dir, "calls.json"), "utf8"));
+  const text = readFileSync(output, "utf8");
+  rmSync(dir, { recursive: true, force: true });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(text, "recovered=false\n");
+  assert.deepEqual(
+    calls.map((call) => `${call.method} ${new URL(call.url).pathname}`),
+    ["GET /repos/marinatedconcrete/config/releases"],
+  );
+});

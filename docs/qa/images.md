@@ -130,6 +130,13 @@ For an image, check these items.
   It runs a smoke test before the release publishes the image.
 - The release publishes the tested digest.
   The release does not rebuild the image.
+- The release signs the tested digest before any version tag, `latest` tag, or release points to it.
+  The sign step then verifies the signature with the identity in the image README.
+- Only a sign job has `id-token: write`.
+  A sign job runs no code from the repository or the image.
+- A new image has a `Signature Verification` section in its README with the exact `cosign verify` command.
+- A new signed image has a line in `actions/verify-image/signed-images.txt`.
+  A test in `actions/verify-image` compares that file with the workflows that sign images.
 
 ## Automated validation coverage
 
@@ -152,10 +159,11 @@ Read `.github/workflows` to see which checks run on a pull request.
 | `kairos-fedora` boot and install    | `just e2e-kairos-fedora`                        | The ISO installs through the WebUI. The installed system reboots. SSH works. The hostname is correct. The `k3s` node is `Ready`.             | It runs in one virtual machine setup. It does not cover real hardware, an upgrade, or Longhorn, `iscsid`, and firewall behavior. |
 | `vscode-ssh-server` build           | manual                                          | The image builds. `/init.sh` and `sshd` are executable. User `dev` exists.                                                                   | No test starts `sshd` or opens an SSH connection.                                                                                |
 | `devcontainer-base` full pipeline   | manual                                          | The image builds. `just check-format && just lint && just test` pass in a devcontainer that uses the candidate image.                        | The pipeline covers what this repository needs. Other consumers can need more.                                                   |
-| Image release notes and SBOM        | `just release-notes-<image>`                    | The notes and the SBOM generate for `kairos-fedora`, `github-runner-ci`, and `devcontainer-base`                                             | `buildah-action-runner` and `vscode-ssh-server` have no notes or SBOM.                                                           |
+| Image release notes and SBOM        | `just release-notes-<image>`                    | The notes and the SBOM generate for `kairos-fedora`, `github-runner-ci`, and `devcontainer-base`                                             | `buildah-action-runner`, `e2fsprogs`, and `vscode-ssh-server` have no notes or SBOM.                                             |
 | Release notes action helper code    | `npm test --prefix actions/image-release-notes` | The helper code for the release notes works                                                                                                  | The tests do not run Syft or the CycloneDX CLI.                                                                                  |
 | Release planner and publisher       | `npm test --prefix .github/release`             | The release planner and publisher work                                                                                                       | The tests do not run a real release.                                                                                             |
 | Release publishes the tested digest | manual                                          | The tested digest, not a rebuild, gets the release version                                                                                   | It runs after the merge. No check runs on the pull request.                                                                      |
+| Image signature                     | manual                                          | The sign step signs the tested digest and verifies it with the identity in the image README                                                  | It runs only in a release. No check runs on the pull request.                                                                    |
 
 ## Manual QA
 
@@ -171,7 +179,12 @@ A person must check these items, because no automation covers them.
    docker run --rm buildah-action-runner:qa bash -lc 'buildah --version && curl --version && jq --version && node --version'
    ```
 
-   For another image, copy the commands from the smoke test step of its workflow.
+   For another image, copy the commands from the `Smoke Test Image` step of its workflow.
+   `e2fsprogs` runs `images/e2fsprogs/smoke-test.sh` in that step.
+   `buildah-action-runner`, `github-runner-ci`, and `vscode-ssh-server` run the commands inline in that step.
+   Read the step in the image workflow, `.github/workflows/image-<name>.yml`.
+   `devcontainer-base` and `kairos-fedora` have no `Smoke Test Image` step.
+   For those images, use the image-specific check in the table above: the full CI pipeline for `devcontainer-base` and `just e2e-kairos-fedora` for `kairos-fedora`.
 
 3. For `kairos-fedora`, run `just e2e-kairos-fedora` in the devcontainer.
    The container user needs read and write access to `/dev/kvm`.
@@ -190,6 +203,8 @@ A person must check these items, because no automation covers them.
    Read the file `build/release/<component>-notes.md`.
 8. After a release, pull the image by digest from `ghcr.io/marinatedconcrete/<image>`.
    Confirm that the digest equals the digest in the release record.
+   Run the `cosign verify` command in the image README for that digest.
+   The `verify-image` action in `actions/verify-image` runs the same check.
 
 ## Known gaps
 
@@ -198,7 +213,7 @@ Each gap can become an issue.
 - No image check is required.
   A pull request that breaks an image can merge when the path-filtered check fails.
   An aggregate job that always runs and reads the path-filtered results can fix this.
-- `buildah-action-runner` and `vscode-ssh-server` have no release notes or SBOM.
+- `buildah-action-runner`, `e2fsprogs`, and `vscode-ssh-server` have no release notes or SBOM.
 - No test starts `sshd` in `vscode-ssh-server`.
   No test runs a `buildah build` in `buildah-action-runner`.
 - No scan checks the images for known vulnerabilities.

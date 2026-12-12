@@ -46,6 +46,12 @@ jobs:
   release:
     needs: plan
     if: needs.plan.outputs.candidates != '[]'
+    # A called workflow cannot get more permissions than this job. The release
+    # workflow uses id-token to sign images.
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -80,7 +86,9 @@ jobs:
       inputs.release_pr == '' && needs.plan.result == 'success' &&
       needs.plan.outputs.errors == '[]' &&
       (needs.release.result == 'success' || needs.release.result == 'skipped')
-    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04-firewall
     steps:
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
@@ -104,7 +112,7 @@ jobs:
           fi
       - name: Update Release PRs
         if: steps.head.outputs.current == 'true'
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5
         with:
           token: ${{ steps.app-token.outputs.token }}
           target-branch: main

@@ -99,6 +99,7 @@
       "area": "area/docs",
       "paths": [
         "docs/**",
+        "runbooks/**",
         ".github/prompts/**",
         "skills/**",
         ".github/ISSUE_TEMPLATE/**",

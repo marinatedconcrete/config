@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.3.0](https://github.com/marinatedconcrete/config/compare/kairos-fedora-1.2.0...kairos-fedora-1.3.0) (2026-12-11)
+
+
+### Features
+
+* **package:** update quay.io/kairos/kairos-init docker tag to v4.9.0 ([#1319](https://github.com/marinatedconcrete/config/issues/1319)) ([400a119](https://github.com/marinatedconcrete/config/commit/400a11900ade4d3394b546fe3d3848bcfaed8a16))
+
+
+### Documentation Updates
+
+* document how to verify the image signatures ([#1379](https://github.com/marinatedconcrete/config/issues/1379)) ([e84a173](https://github.com/marinatedconcrete/config/commit/e84a1735ffe615a90df1cb4df0d9672108aa4ab0))
+
+
+### Other Changes
+
+* **package:** update quay.io/kairos/kairos-init docker tag to v4.9.1 ([#1335](https://github.com/marinatedconcrete/config/issues/1335)) ([ea483d2](https://github.com/marinatedconcrete/config/commit/ea483d2dd4d041cffa939c1c370b78f70294b5a8))
+
 ## [1.2.0](https://github.com/marinatedconcrete/config/compare/kairos-fedora-1.1.1...kairos-fedora-1.2.0) (2026-12-01)
 
 

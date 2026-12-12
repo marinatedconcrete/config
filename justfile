@@ -350,9 +350,16 @@ e2e-kairos-fedora:
     set -euo pipefail
     bash images/kairos-fedora/e2e.sh
 
-# Run one component test.
+# Run one component test. Run the Node tests of the component first, when the directory has one.
 [group('test')]
 kustomization-test component:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for test_file in kustomization/tests/{{ component }}/*.test.mjs; do
+        if [[ -f "${test_file}" ]]; then
+            node --test "${test_file}"
+        fi
+    done
     ansible-playbook kustomization/tests/{{ component }}/test.yml
 
 # Run all Kustomize component tests.

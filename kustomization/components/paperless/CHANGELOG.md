@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.3.0](https://github.com/marinatedconcrete/config/compare/kustomize-paperless@v2.2.3...kustomize-paperless@v2.3.0) (2026-12-11)
+
+
+### Features
+
+* **package:** update ghcr.io/paperless-ngx/paperless-ngx docker tag to v3.6.0 ([#1372](https://github.com/marinatedconcrete/config/issues/1372)) ([fcb1ed1](https://github.com/marinatedconcrete/config/commit/fcb1ed13000d8b62b290a3561e5d548330438ebc))
+
+## [2.2.3](https://github.com/marinatedconcrete/config/compare/kustomize-paperless@v2.2.2...kustomize-paperless@v2.2.3) (2026-12-10)
+
+
+### Documentation Updates
+
+* link the kustomize-&lt;name&gt;.yml release asset in the component READMEs ([#1190](https://github.com/marinatedconcrete/config/issues/1190)) ([bd58444](https://github.com/marinatedconcrete/config/commit/bd5844482558293e135097a8ae33cb479008cb02))
+* name the required components in the component READMEs ([5a218e7](https://github.com/marinatedconcrete/config/commit/5a218e767cf988263f2d49ca1754606120faf69e))
+
 ## [2.2.2](https://github.com/marinatedconcrete/config/compare/kustomize-paperless@v2.2.1...kustomize-paperless@v2.2.2) (2026-11-27)
 
 

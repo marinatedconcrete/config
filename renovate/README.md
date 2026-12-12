@@ -54,6 +54,8 @@ Branch names and tags such as `v5.1.0-rc.1` are outside this format.
 Renovate can still pin these references to commit SHAs and keep their names in the comments.
 To select versions from other tag formats, add a package rule for that dependency after the preset.
 Set `extractVersion` and `versioning` for the tag format that the dependency uses.
+The preset already does this for the actions in this repository.
+Their tags have the action name before the version, for example `verify-image-1.0.0`.
 
 Add this preset to your `extends` list:
 

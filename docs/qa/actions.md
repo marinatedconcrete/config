@@ -7,7 +7,7 @@ A reviewer can be a person or an agent.
 ## Scope
 
 The `actions/` directory holds the composite GitHub Actions that this repository publishes.
-The directory has one action: `actions/image-release-notes`.
+The directory has two actions: `actions/image-release-notes` and `actions/verify-image`.
 
 - `actions/image-release-notes/action.yml` generates the release notes and the SBOM for a container image.
 - `actions/image-release-notes/publish/action.yml` adds the notes to a release and attaches the SBOM.
@@ -24,6 +24,18 @@ This repository uses it as `./actions/image-release-notes` in the image workflow
 Only one image workflow uses the `publish` action.
 Release Please releases the action as the package `image-release-notes`.
 See [Release tooling](release-tooling.md).
+
+The `actions/verify-image` action verifies the Sigstore signature of an image that this repository publishes.
+
+- `actions/verify-image/action.yml` runs `verify.sh`.
+- `actions/verify-image/verify.sh` checks the image reference, downloads a pinned cosign binary, checks its digest, and runs `cosign verify`.
+- `actions/verify-image/signed-images.txt` lists each signed image and the workflow that signs it.
+- `actions/verify-image/verify.test.mjs` runs `verify.sh` with stub commands and compares the table with the workflows.
+- `actions/verify-image/renovate-manager.test.mjs` applies the regex manager in `renovate.json` to `verify.sh`.
+- `.github/workflows/verify-image.yml` runs the action on real images in a pull request.
+- `actions/verify-image/README.md` documents the input and shows the use on GitHub and on Forgejo.
+
+Release Please releases this action as the package `verify-image`.
 
 The images that call the action and the Kustomize components are out of scope for this page.
 
@@ -109,6 +121,8 @@ Apply each item to the diff.
 | `publish.sh` with a stub `gh`       | `npm test --prefix actions/image-release-notes`                  | A second run with the same tag gives the same release body and one SBOM asset. On a published immutable release with the same SBOM, the script keeps the SBOM and writes the notes. If the SBOM is not there, is different, or has no digest, the script stops and does not change the release.                                                          | That the real GitHub CLI and API accept the same calls.                                      |
 | `previous-sbom.sh` with a stub `gh` | `npm test --prefix actions/image-release-notes`                  | The script selects the highest release below the current tag, skips drafts, ignores tags of other components or a non-semver form, and downloads the SBOM of that release. The first release gives an empty tag and downloads nothing. A previous release with no SBOM asset leaves no file. A failed download or a broken asset query stops the script. | That the real GitHub CLI and API accept the same calls.                                      |
 | README tables                       | `npm test --prefix actions/image-release-notes`                  | Each input in `action.yml` and `publish/action.yml` has the same name, requirement, default, and description in the README tables. Each output in `action.yml` has the same name and description. The test does not read outputs in `publish/action.yml`, which has none now.                                                                            | The prose of the README outside the tables.                                                  |
+| Script and table of verify-image    | `npm test --prefix actions/verify-image`                         | The script rejects a reference with no digest, another owner, or an unknown name before it downloads anything. It builds the `cosign verify` command with the identity from the table. It rejects a cosign download with a wrong digest. The table matches the workflows that sign images.                                                               | That a real cosign accepts a real signature. The next row shows this.                        |
+| Verify-image on real images         | Open a PR that changes `actions/verify-image/**`.                | The action passes for a signed `kairos-fedora` image and a signed `devcontainer-base` image. It fails for an unsigned `devcontainer-base` digest.                                                                                                                                                                                                        | Images that the job does not name. The check runs only when the path filter matches.         |
 | Shell scripts                       | `just shellcheck-lint`                                           | The scripts have no ShellCheck findings.                                                                                                                                                                                                                                                                                                                 | ShellCheck does not find logic errors.                                                       |
 | Action inputs in the workflows      | `just actionlint-lint`                                           | Each workflow step that uses the action gives all required inputs and only the inputs that `action.yml` defines.                                                                                                                                                                                                                                         | The action runs correctly with these inputs.                                                 |
 | Formatting                          | `just check-format`                                              | Prettier accepts the files.                                                                                                                                                                                                                                                                                                                              | ASD-STE100 wording.                                                                          |

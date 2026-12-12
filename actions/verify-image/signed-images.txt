@@ -1,0 +1,8 @@
+# The images that this repository signs and the workflow that signs each one.
+# Each line has an image name and a workflow file name, separated by a space.
+buildah-action-runner release-package.yml
+devcontainer-base image-devcontainer-base.yml
+e2fsprogs release-package.yml
+github-runner-ci release-package.yml
+kairos-fedora release-package.yml
+vscode-ssh-server release-package.yml
