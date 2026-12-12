@@ -108,9 +108,12 @@ test("the container has the requests and limits that the size class needs", () =
 test("the kustomization pins the image digest and lists every file", () => {
   const text = read("kustomization.yml");
   assert.match(text, /^kind: Component$/m);
+  // Match the version format and the digest length. Do not match a fixed
+  // version, so an image update needs no test edit. A tag without a digest or
+  // a short digest fails this check.
   assert.match(
     text,
-    /^  - name: redis\n^    newTag: 8\.12\.1@sha256:[0-9a-f]{64}$/m,
+    /^  - name: redis\n^    newTag: "?[0-9]+(\.[0-9]+){2}@sha256:[0-9a-f]{64}"?$/m,
   );
   for (const file of ["pvc.yml", "deployment.yml", "service.yml"]) {
     assert.match(text, new RegExp(`^  - ${file.replace(".", "\\.")}$`, "m"));
