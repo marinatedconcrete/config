@@ -88,3 +88,12 @@
       changed_when: false
       failed_when: consume.rc != 0
       register: consume
+    # The paperless render includes the redis component. Run the redis
+    # manifest checks in this job, so a broken redis file fails a PR.
+    - name: Run the redis manifest checks
+      ansible.builtin.command:
+        argv:
+          - node
+          - --test
+          - "{{ playbook_dir }}/../redis/manifests.test.mjs"
+      changed_when: false
