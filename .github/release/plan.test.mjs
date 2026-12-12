@@ -5,7 +5,12 @@ import { planReleases, collectPlan } from "./plan.mjs";
 
 const sha = "a".repeat(40);
 const path = "kustomization/components/pod-security-enforce-privileged";
-function fixture({ version = "1.0.0", merged = true, tagged = false } = {}) {
+function fixture({
+  version = "1.0.0",
+  merged = true,
+  tagged = false,
+  labels = [tagged ? "autorelease: tagged" : "autorelease: pending"],
+} = {}) {
   const pr = {
     number: 894,
     sha,
@@ -15,7 +20,7 @@ function fixture({ version = "1.0.0", merged = true, tagged = false } = {}) {
     title:
       "chore(main): release kustomize-pod-security-enforce-privileged 1.0.0",
     body: ":robot: I have created a release *beep* *boop*\n---\n\n## 1.0.0 (2026-09-19)\n\n### Features\n\n* Add Namespace labels.\n\n---\nThis PR was generated with [Release Please](https://github.com/googleapis/release-please).",
-    labels: [tagged ? "autorelease: tagged" : "autorelease: pending"],
+    labels,
     files: [],
   };
   const github = {
@@ -170,6 +175,31 @@ test("unmerged PR cannot be recovered", async () => {
   await assert.rejects(
     planReleases({ ...fixture({ merged: false }), requested: "894" }),
     /must be merged/,
+  );
+});
+
+test("a merged PR that does not base on main cannot be recovered", async () => {
+  const context = fixture();
+  const api = async (endpoint) => {
+    if (endpoint.startsWith("pulls/"))
+      return {
+        number: Number(endpoint.split("/")[1]),
+        merged: true,
+        base: { ref: "next" },
+        merge_commit_sha: sha,
+      };
+    return context.api(endpoint);
+  };
+  await assert.rejects(planReleases({ ...context, api, requested: "894" }), {
+    message: "The release PR must be merged into main",
+  });
+});
+
+test("a merged PR without a release label cannot be recovered", async () => {
+  const context = fixture({ labels: ["bug"] });
+  await assert.rejects(
+    planReleases({ ...context, requested: "894" }),
+    /does not have a release label/,
   );
 });
 
