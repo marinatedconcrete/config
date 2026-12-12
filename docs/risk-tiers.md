@@ -19,7 +19,7 @@ The tier comes from what the repository does with the change:
 
 Each pull request to `main` needs the approval of a code owner. An organization admin and the Renovate app can bypass this rule. See [Rules on main](security/SECURITY-AI.md#rules-on-main).
 Branch protection requires no image check, and it does not require the tests for `kube-vip-wireguard` and the five Pod Security components.
-To see the current required checks, run `gh api repos/marinatedconcrete/config/branches/main/protection/required_status_checks --jq .contexts`.
+To see the current required checks, run `gh api repos/marinatedconcrete/config/branches/main/protection/required_status_checks --jq .contexts`. That endpoint needs the Administration repository permission, so an owner or an administrator must run it. A reader with only read access can open the checks list of a pull request instead. The `Required` label on a check in the branch settings gives the current list.
 
 ## Map
 

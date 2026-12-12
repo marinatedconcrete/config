@@ -56,6 +56,11 @@ Each rule in the result has a `ruleset_id`. Read the bypass list of a ruleset wi
 ### Branch protection
 
 Branch protection requires status checks. It does not require a review.
+The `branchProtectionRules` field needs the Administration repository permission.
+An owner or an administrator must run the query below.
+A reader with only read access gets `Resource not accessible by integration`.
+That reader can read the checks list of a pull request instead.
+A reader who can open the branch settings sees `Required` next to each required check.
 Read the settings with this command:
 
 ```sh
