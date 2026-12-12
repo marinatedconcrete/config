@@ -88,6 +88,10 @@ jobs:
           - forgejo-runner-worker-buildah
           - forgejo-runner-worker-container
           - forgejo-runner-worker-docker
+          - frigate
+          - frigate-coral
+          - frigate-va-amd
+          - frigate-va-intel
           - kube-vip
           - kube-vip-wireguard
           - mosquitto
