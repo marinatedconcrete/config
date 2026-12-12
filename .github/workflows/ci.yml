@@ -90,6 +90,8 @@ jobs:
           - forgejo-runner-worker-docker
           - kube-vip
           - kube-vip-wireguard
+          - longhorn-encrypted-storage
+          - longhorn-s3-backup
           - mosquitto
           - paperless
           - pod-security-audit-warn-baseline
