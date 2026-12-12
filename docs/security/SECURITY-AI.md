@@ -62,7 +62,7 @@ A token without the permission gets `Resource not accessible by integration`.
 That message is an example for an integration without the permission.
 The account role alone does not show whether a token can run the query.
 A reader without the permission can identify the required checks in a pull request.
-See the command in [Risk tiers](../risk-tiers.md#how-the-tier-is-set).
+The third item of the list below gives that command.
 Read the settings with this command:
 
 ```sh
@@ -94,7 +94,36 @@ This query does not show the ruleset. Do not use the REST `required_pull_request
 
 - Branch protection does not require an approving review (`requiresApprovingReviews` is `false`). The ruleset adds the review rule.
 - The required status checks are the build, the format check, the lint check, and a set of the component tests. The `kube-vip-wireguard` test and the five `pod-security-*` tests are not required. To read the current required checks, run the command in [Risk tiers](../risk-tiers.md#how-the-tier-is-set). To count the tests in the tree, run `ls kustomization/tests/*/test.yml | wc -l`.
-- A reader without the Administration (read) permission can identify the required checks among the runs that reported. Read `CheckRun.isRequired(pullRequestNumber: <number>)` on the check runs of the head commit. The command in [Risk tiers](../risk-tiers.md#how-the-tier-is-set) gives the same field. This field returns `false` for a required check that never ran. Thus the field cannot list a required check that is absent from the pull request.
+- A reader without the Administration (read) permission can identify the required checks among the runs that reported. The field `CheckRun.isRequired` gives that value. To read it, run the command in the next block with a pull request number. This query reads the pull request and its head commit, so it does not need the permission that the command above needs.
+
+  ```sh
+  gh api graphql -f query='
+    query($number: Int!) {
+      repository(owner: "marinatedconcrete", name: "config") {
+        pullRequest(number: $number) {
+          commits(last: 1) {
+            nodes {
+              commit {
+                checkSuites(first: 10) {
+                  nodes {
+                    checkRuns(first: 50) {
+                      nodes {
+                        name
+                        isRequired(pullRequestNumber: $number)
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }' -F number=<number> --jq '.data.repository.pullRequest.commits.nodes[].commit.checkSuites.nodes[].checkRuns.nodes[] | select(.isRequired) | .name'
+  ```
+
+  A value of `true` identifies a required check. A value of `false` means the run is optional. If a check never ran, there is no run to query, so this field cannot list a check that is absent from the pull request.
+
 - No other check is required. Examples are the image checks, the coverage gate, and the pull request title check. See the known gaps in [container images](../qa/images.md).
 - The repository permits only squash merge, and `main` must have a linear history.
 - Signed commits are not required. Neither the ruleset nor branch protection requires them. [AGENTS.md](../../AGENTS.md) tells you to sign commits when possible.
