@@ -56,11 +56,13 @@ Each rule in the result has a `ruleset_id`. Read the bypass list of a ruleset wi
 ### Branch protection
 
 Branch protection requires status checks. It does not require a review.
-The `branchProtectionRules` field needs the Administration repository permission.
-An owner or an administrator must run the query below.
-A reader with only read access gets `Resource not accessible by integration`.
-That reader can read the checks list of a pull request instead.
-A reader who can open the branch settings sees `Required` next to each required check.
+The `branchProtectionRules` field needs the Administration (read) repository permission.
+An owner or an administrator holds that permission.
+A token without the permission gets `Resource not accessible by integration`.
+That message is an example for an integration without the permission.
+The account role alone does not show whether a token can run the query.
+A reader without the permission can identify the required checks in a pull request.
+See the command in [Risk tiers](../risk-tiers.md#how-the-tier-is-set).
 Read the settings with this command:
 
 ```sh
@@ -92,6 +94,7 @@ This query does not show the ruleset. Do not use the REST `required_pull_request
 
 - Branch protection does not require an approving review (`requiresApprovingReviews` is `false`). The ruleset adds the review rule.
 - The required status checks are the build, the format check, the lint check, and a set of the component tests. The `kube-vip-wireguard` test and the five `pod-security-*` tests are not required. To read the current required checks, run the command in [Risk tiers](../risk-tiers.md#how-the-tier-is-set). To count the tests in the tree, run `ls kustomization/tests/*/test.yml | wc -l`.
+- A reader without the Administration (read) permission can identify the required checks among the runs that reported. Read `CheckRun.isRequired(pullRequestNumber: <number>)` on the check runs of the head commit. The command in [Risk tiers](../risk-tiers.md#how-the-tier-is-set) gives the same field. This field returns `false` for a required check that never ran. Thus the field cannot list a required check that is absent from the pull request.
 - No other check is required. Examples are the image checks, the coverage gate, and the pull request title check. See the known gaps in [container images](../qa/images.md).
 - The repository permits only squash merge, and `main` must have a linear history.
 - Signed commits are not required. Neither the ruleset nor branch protection requires them. [AGENTS.md](../../AGENTS.md) tells you to sign commits when possible.

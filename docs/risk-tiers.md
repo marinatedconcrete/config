@@ -19,7 +19,7 @@ The tier comes from what the repository does with the change:
 
 Each pull request to `main` needs the approval of a code owner. An organization admin and the Renovate app can bypass this rule. See [Rules on main](security/SECURITY-AI.md#rules-on-main).
 Branch protection requires no image check, and it does not require the tests for `kube-vip-wireguard` and the five Pod Security components.
-To see the current required checks, run `gh api repos/marinatedconcrete/config/branches/main/protection/required_status_checks --jq .contexts`. That endpoint needs the Administration repository permission, so an owner or an administrator must run it. A reader with only read access can open the checks list of a pull request instead. The `Required` label on a check in the branch settings gives the current list.
+To see the current required checks, run `gh api repos/marinatedconcrete/config/branches/main/protection/required_status_checks --jq .contexts`. That endpoint and the `branchProtectionRules` query in [Rules on main](security/SECURITY-AI.md#branch-protection) need the Administration (read) repository permission. Thus only an owner or an administrator can run them. The account role alone does not show whether a token can run the query. A token without the permission gets `Resource not accessible by integration`. That message is an example for an integration without the permission. To identify the required checks without the permission, read `CheckRun.isRequired(pullRequestNumber: <number>)` on the check runs of the head commit in the pull request. The field returns `false` for a required check that never ran. Thus it cannot list a check that is absent from the pull request.
 
 ## Map
 
