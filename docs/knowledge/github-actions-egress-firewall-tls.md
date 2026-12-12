@@ -4,9 +4,17 @@ type: reference
 layer: project
 state: approved
 tags: [repo:marinatedconcrete/config, github-actions, egress-firewall, tls]
-source: "github-early-access/actions-native-egress-firewall, marinatedconcrete/config#1285, #1311, #1312, #1356"
+source: "github-early-access/actions-native-egress-firewall, marinatedconcrete/config#1285, #1306, #1307, #1308, #1311, #1312, #1356"
 scope:
-  paths: [.github/egress-firewall.yaml, .github/workflows/labeler.yml]
+  paths:
+    - .github/egress-firewall.yaml
+    - .github/workflows/coverage-gate.yml
+    - .github/workflows/image-devcontainer-base.yml
+    - .github/workflows/labeler.yml
+    - .github/workflows/nightly.yml
+    - .github/workflows/pr-metrics.yml
+    - .github/workflows/release-please.yml
+    - .github/workflows/semantic-commits.yml
   labels: [area/ci, area/dev-tooling]
   lanes: []
 ---
@@ -44,7 +52,17 @@ The #1356 validation plan is: run the unmodified Node feature and the component 
 
 ## What this means here
 
-Only `.github/workflows/labeler.yml` uses the firewall today. Its job runs `ubuntu-24.04-firewall` in `enforce` mode with one host added on top of the defaults, `api.github.com`. The `allow` list in `.github/egress-firewall.yaml` is therefore not the whole picture: `github.com`, `codeload.github.com`, and the two GitHub-managed starred defaults stay enabled, so the labeler can also reach those. The `contents: read` permission comes from the workflow-level block.
+These workflows use the firewall today. Each job below runs `ubuntu-24.04-firewall` in `enforce` mode with one host added on top of the defaults, `api.github.com`:
+
+- `.github/workflows/coverage-gate.yml`, the `publish-badge` job.
+- `.github/workflows/image-devcontainer-base.yml`, the `version` job.
+- `.github/workflows/labeler.yml`, the `label` job.
+- `.github/workflows/nightly.yml`, the `list-tests` job.
+- `.github/workflows/pr-metrics.yml`, the `pr-metrics` job.
+- `.github/workflows/release-please.yml`, the `update-prs` job.
+- `.github/workflows/semantic-commits.yml`, the `semantic-pull-request` job.
+
+The `allow` list in `.github/egress-firewall.yaml` is therefore not the whole picture: `github.com`, `codeload.github.com`, and the two GitHub-managed starred defaults stay enabled, so each firewall job can also reach those. The `contents: read` permission comes from a workflow-level or a job-level block.
 
 The firewall is the mechanism behind #1285. The formatting and lint job (#1310), the devcontainer build (#1311), and the component tests (#1312) are still open. #1311 is blocked on this TLS behavior. Do not move a job to the firewall runner without a complete allow list and the `contents: read` permission.
 
