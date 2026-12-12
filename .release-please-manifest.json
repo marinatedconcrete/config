@@ -11,7 +11,7 @@
   "kustomization/components/factorio": "1.0.0",
   "kustomization/components/forgejo-runner": "1.0.3",
   "kustomization/components/kube-vip": "5.1.1",
-  "kustomization/components/kube-vip-wireguard": "1.0.1",
+  "kustomization/components/kube-vip-wireguard": "1.0.2",
   "kustomization/components/mosquitto": "2.0.8",
   "kustomization/components/paperless": "2.3.0",
   "kustomization/components/pod-security": "1.1.0",
