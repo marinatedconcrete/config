@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The mosquitto StatefulSet runs this script in an init container on each
+// The mosquitto Deployment runs this script in an init container on each
 // start. The script builds password.conf from password-conf-data/. It refuses
 // to write an empty file. The mosquitto play checks a login and a removed
 // user, but it never starts a Pod with an empty password-conf-data, and it
@@ -30,8 +30,10 @@ import { fileURLToPath } from "node:url";
 // the arguments to a log and writes the entry to the file. The stub can fail,
 // so the test also covers the set -e path.
 //
-// The test sets TMPDIR to the data directory, so the temporary file lands in
-// the directory that the test reads.
+// The script calls mktemp after it changes to the data directory. The
+// relative template therefore lands in that directory. The test also sets
+// TMPDIR to that directory, so a mktemp that reads TMPDIR lands in the same
+// place.
 //
 // The first check reads the unchanged script. The script must keep the exact
 // lines that the copy below rewrites, so a refactor cannot silently disable
