@@ -156,7 +156,6 @@ Automation cannot check these items. A person must do them.
 
 - No test checks that a README example builds. A broken example is not found.
 - No test covers `redis` on its own. It has no release package. The allowlist in `.coverage-thresholds.json` records this gap, and the coverage gate fails when an entry gains a test.
-- The `gdp-coraltpu` test has no `kustomization-test` matrix entry in `ci.yml` yet. The coverage gate fails until a maintainer adds it. The nightly job builds its list from the test directories, so the test does run each night.
 - No test covers an upgrade from an earlier release of a component.
 - Only the person who last changed the schedule gets a message about a failed nightly run. No issue opens. Look at the run history of the nightly run.
 - GitHub stops a nightly run after 60 days with no repository activity in a public repository. No message tells anyone that the runs stopped.

@@ -88,6 +88,7 @@ jobs:
           - forgejo-runner-worker-buildah
           - forgejo-runner-worker-container
           - forgejo-runner-worker-docker
+          - gdp-coraltpu
           - kube-vip
           - kube-vip-wireguard
           - mosquitto
