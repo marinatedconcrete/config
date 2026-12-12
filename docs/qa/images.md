@@ -159,7 +159,7 @@ Read `.github/workflows` to see which checks run on a pull request.
 | `kairos-fedora` boot and install    | `just e2e-kairos-fedora`                        | The ISO installs through the WebUI. The installed system reboots. SSH works. The hostname is correct. The `k3s` node is `Ready`.             | It runs in one virtual machine setup. It does not cover real hardware, an upgrade, or Longhorn, `iscsid`, and firewall behavior. |
 | `vscode-ssh-server` build           | manual                                          | The image builds. `/init.sh` and `sshd` are executable. User `dev` exists.                                                                   | No test starts `sshd` or opens an SSH connection.                                                                                |
 | `devcontainer-base` full pipeline   | manual                                          | The image builds. `just check-format && just lint && just test` pass in a devcontainer that uses the candidate image.                        | The pipeline covers what this repository needs. Other consumers can need more.                                                   |
-| Image release notes and SBOM        | `just release-notes-<image>`                    | The notes and the SBOM generate for `kairos-fedora`, `github-runner-ci`, and `devcontainer-base`                                             | `buildah-action-runner` and `vscode-ssh-server` have no notes or SBOM.                                                           |
+| Image release notes and SBOM        | `just release-notes-<image>`                    | The notes and the SBOM generate for `kairos-fedora`, `github-runner-ci`, and `devcontainer-base`                                             | `buildah-action-runner`, `e2fsprogs`, and `vscode-ssh-server` have no notes or SBOM.                                             |
 | Release notes action helper code    | `npm test --prefix actions/image-release-notes` | The helper code for the release notes works                                                                                                  | The tests do not run Syft or the CycloneDX CLI.                                                                                  |
 | Release planner and publisher       | `npm test --prefix .github/release`             | The release planner and publisher work                                                                                                       | The tests do not run a real release.                                                                                             |
 | Release publishes the tested digest | manual                                          | The tested digest, not a rebuild, gets the release version                                                                                   | It runs after the merge. No check runs on the pull request.                                                                      |
@@ -179,7 +179,12 @@ A person must check these items, because no automation covers them.
    docker run --rm buildah-action-runner:qa bash -lc 'buildah --version && curl --version && jq --version && node --version'
    ```
 
-   For another image, copy the commands from the smoke test step of its workflow.
+   For another image, copy the commands from the `Smoke Test Image` step of its workflow.
+   `e2fsprogs` runs `images/e2fsprogs/smoke-test.sh` in that step.
+   `buildah-action-runner`, `github-runner-ci`, and `vscode-ssh-server` run the commands inline in that step.
+   Read the step in the image workflow, `.github/workflows/image-<name>.yml`.
+   `devcontainer-base` and `kairos-fedora` have no `Smoke Test Image` step.
+   For those images, use the image-specific check in the table above: the full CI pipeline for `devcontainer-base` and `just e2e-kairos-fedora` for `kairos-fedora`.
 
 3. For `kairos-fedora`, run `just e2e-kairos-fedora` in the devcontainer.
    The container user needs read and write access to `/dev/kvm`.
@@ -208,7 +213,7 @@ Each gap can become an issue.
 - No image check is required.
   A pull request that breaks an image can merge when the path-filtered check fails.
   An aggregate job that always runs and reads the path-filtered results can fix this.
-- `buildah-action-runner` and `vscode-ssh-server` have no release notes or SBOM.
+- `buildah-action-runner`, `e2fsprogs`, and `vscode-ssh-server` have no release notes or SBOM.
 - No test starts `sshd` in `vscode-ssh-server`.
   No test runs a `buildah build` in `buildah-action-runner`.
 - No scan checks the images for known vulnerabilities.
