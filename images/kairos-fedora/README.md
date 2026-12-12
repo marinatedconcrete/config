@@ -4,6 +4,8 @@
 
 ## Use the Published Image
 
+These instructions apply to x86-64 nodes.
+Check the target architecture before you drain or install a node.
 Select a version from the [Kairos Fedora releases](https://github.com/marinatedconcrete/config/releases?q=kairos-fedora).
 Use the version number from the release tag as the OCI image tag.
 For example, release `kairos-fedora-1.1.1` supplies `ghcr.io/marinatedconcrete/kairos-fedora:1.1.1`.
