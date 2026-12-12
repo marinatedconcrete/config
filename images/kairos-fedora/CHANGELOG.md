@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/marinatedconcrete/config/compare/kairos-fedora-1.3.0...kairos-fedora-1.4.0) (2026-12-12)
+
+
+### Features
+
+* **verify-image:** add an action that verifies the signature of a published image ([#1386](https://github.com/marinatedconcrete/config/issues/1386)) ([c26a2be](https://github.com/marinatedconcrete/config/commit/c26a2be7c42ada7f013eccd46a919b04671d646e))
+
 ## [1.3.0](https://github.com/marinatedconcrete/config/compare/kairos-fedora-1.2.0...kairos-fedora-1.3.0) (2026-12-11)
 
 
