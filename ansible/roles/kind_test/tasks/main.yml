@@ -79,6 +79,24 @@
       - --wait=5m
   changed_when: true
   notify: delete kind
+# File mounts over sysfs can prevent a Pod in a user namespace from mounting sysfs.
+- name: Remove the DMI file mounts from the Kind node for user namespaces
+  when: kind_test__settings.userNamespaces
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ kind_test__cluster_name }}-control-plane"
+      - sh
+      - -ec
+      - |
+        awk '$5 ~ "^/sys/devices/virtual/dmi/id/[a-z0-9_]+$" { print $5 }' /proc/self/mountinfo |
+        while read -r path; do
+          umount "$path"
+          echo "$path"
+        done
+  register: kind_test__dmi_mounts
+  changed_when: kind_test__dmi_mounts.stdout != ''
 - name: Setup local path storage class
   when: kind_test__settings.localPathStorage
   block:
