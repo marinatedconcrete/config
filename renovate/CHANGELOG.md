@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.11.1](https://github.com/marinatedconcrete/config/compare/renovate-config-2.11.0...renovate-config-2.11.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **renovate:** select versions of the actions in this repository ([#1392](https://github.com/marinatedconcrete/config/issues/1392)) ([725c313](https://github.com/marinatedconcrete/config/commit/725c313e3f2bf4c5309809df66b5cc6739096e4f))
+
 ## [2.11.0](https://github.com/marinatedconcrete/config/compare/renovate-config-2.10.0...renovate-config-2.11.0) (2026-12-02)
 
 

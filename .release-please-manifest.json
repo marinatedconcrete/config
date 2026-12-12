@@ -17,5 +17,5 @@
   "kustomization/components/pod-security": "1.1.0",
   "kustomization/components/priorityclass": "1.1.0",
   "kustomization/components/unifi-network-application": "2.0.1",
-  "renovate": "2.11.0"
+  "renovate": "2.11.1"
 }
