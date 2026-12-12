@@ -36,7 +36,10 @@ resources:
   - https://github.com/marinatedconcrete/config/releases/download/kustomize-frigate@v{version}/kustomize-frigate.yml
 ```
 
-# Required Setup
+# Requirements
+
+Add [`priorityclass`](../priorityclass/README.md) to the same `kustomization.yml`.
+It defines the `application` PriorityClass for the Frigate Pod.
 
 Use a CNI that enforces NetworkPolicy.
 The ingress policy permits TCP port 8971 and protects the unauthenticated interface on port 5000.
