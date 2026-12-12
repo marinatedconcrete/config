@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.0.2](https://github.com/marinatedconcrete/config/compare/kustomize-unifi-network-application@v2.0.1...kustomize-unifi-network-application@v2.0.2) (2026-12-12)
+
+
+### Documentation Updates
+
+* link the kustomize-&lt;name&gt;.yml release asset in the component READMEs ([#1190](https://github.com/marinatedconcrete/config/issues/1190)) ([bd58444](https://github.com/marinatedconcrete/config/commit/bd5844482558293e135097a8ae33cb479008cb02))
+* name the required components in the component READMEs ([5a218e7](https://github.com/marinatedconcrete/config/commit/5a218e767cf988263f2d49ca1754606120faf69e))
+
+
+### Other Changes
+
+* **package:** update lscr.io/linuxserver/unifi-network-application:10.6.109 docker digest to a353d99 ([#1329](https://github.com/marinatedconcrete/config/issues/1329)) ([7ccd8b4](https://github.com/marinatedconcrete/config/commit/7ccd8b4815d194551bc5199fc65d793d7e4b5a38))
+* **package:** update lscr.io/linuxserver/unifi-network-application:10.6.109 docker digest to f513921 ([#1276](https://github.com/marinatedconcrete/config/issues/1276)) ([83291c2](https://github.com/marinatedconcrete/config/commit/83291c231299cc1b52f02fb8c8a737b2dc0a7a52))
+* **package:** update unifi ([#1114](https://github.com/marinatedconcrete/config/issues/1114)) ([67ead57](https://github.com/marinatedconcrete/config/commit/67ead576625325dfa75722af1fcf727d35a2e1b2))
+
 ## [2.0.1](https://github.com/marinatedconcrete/config/compare/kustomize-unifi-network-application@v2.0.0...kustomize-unifi-network-application@v2.0.1) (2026-11-19)
 
 
