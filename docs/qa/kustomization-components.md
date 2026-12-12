@@ -17,24 +17,26 @@ This page covers these paths:
 
 The components are:
 
-| Component                          | Released package                      | Pod Security level in README | Test                                |
-| ---------------------------------- | ------------------------------------- | ---------------------------- | ----------------------------------- |
-| `docker-hub-proxy`                 | `kustomize-docker-hub-proxy`          | restricted                   | `docker-hub-proxy`                  |
-| `factorio`                         | `kustomize-factorio`                  | restricted                   | `factorio`                          |
-| `forgejo-runner/base`              | `kustomize-forgejo-runner` (shared)   | none                         | `forgejo-runner-base`               |
-| `forgejo-runner/operator`          | `kustomize-forgejo-runner` (shared)   | restricted                   | `forgejo-runner-operator`           |
-| `forgejo-runner/worker-buildah`    | `kustomize-forgejo-runner` (shared)   | privileged                   | `forgejo-runner-worker-buildah`     |
-| `forgejo-runner/worker-container`  | `kustomize-forgejo-runner` (shared)   | restricted                   | `forgejo-runner-worker-container`   |
-| `forgejo-runner/worker-docker`     | `kustomize-forgejo-runner` (shared)   | privileged                   | `forgejo-runner-worker-docker`      |
-| `kube-vip`                         | `kustomize-kube-vip`                  | privileged                   | `kube-vip`                          |
-| `kube-vip-wireguard`               | `kustomize-kube-vip-wireguard`        | privileged                   | `kube-vip-wireguard`                |
-| `mosquitto`                        | `kustomize-mosquitto`                 | restricted                   | `mosquitto`                         |
-| `paperless`                        | `kustomize-paperless`                 | baseline                     | `paperless`                         |
-| `pod-security/*` (five components) | `kustomize-pod-security` (one shared) | not applicable               | `pod-security-*` (five tests)       |
-| `priorityclass`                    | `kustomize-priorityclass`             | restricted                   | `priorityclass`                     |
-| `unifi-network-application`        | `kustomize-unifi-network-application` | baseline                     | `unifi-network-application`         |
-| `redis`                            | none                                  | restricted                   | none. The `paperless` test uses it. |
-| `gdp-coraltpu`                     | none                                  | none                         | none                                |
+| Component                          | Released package                      | Pod Security level in README | Test                              |
+| ---------------------------------- | ------------------------------------- | ---------------------------- | --------------------------------- |
+| `docker-hub-proxy`                 | `kustomize-docker-hub-proxy`          | restricted                   | `docker-hub-proxy`                |
+| `factorio`                         | `kustomize-factorio`                  | restricted                   | `factorio`                        |
+| `forgejo-runner/base`              | `kustomize-forgejo-runner` (shared)   | none                         | `forgejo-runner-base`             |
+| `forgejo-runner/operator`          | `kustomize-forgejo-runner` (shared)   | restricted                   | `forgejo-runner-operator`         |
+| `forgejo-runner/worker-buildah`    | `kustomize-forgejo-runner` (shared)   | privileged                   | `forgejo-runner-worker-buildah`   |
+| `forgejo-runner/worker-container`  | `kustomize-forgejo-runner` (shared)   | restricted                   | `forgejo-runner-worker-container` |
+| `forgejo-runner/worker-docker`     | `kustomize-forgejo-runner` (shared)   | privileged                   | `forgejo-runner-worker-docker`    |
+| `kube-vip`                         | `kustomize-kube-vip`                  | privileged                   | `kube-vip`                        |
+| `kube-vip-wireguard`               | `kustomize-kube-vip-wireguard`        | privileged                   | `kube-vip-wireguard`              |
+| `mosquitto`                        | `kustomize-mosquitto`                 | restricted                   | `mosquitto`                       |
+| `paperless`                        | `kustomize-paperless`                 | baseline                     | `paperless`                       |
+| `pod-security/*` (five components) | `kustomize-pod-security` (one shared) | not applicable               | `pod-security-*` (five tests)     |
+| `priorityclass`                    | `kustomize-priorityclass`             | restricted                   | `priorityclass`                   |
+| `unifi-network-application`        | `kustomize-unifi-network-application` | baseline                     | `unifi-network-application`       |
+| `redis`                            | none                                  | restricted                   | unit test [#1359]                 |
+| `gdp-coraltpu`                     | none                                  | none                         | none                              |
+
+The `redis` unit test is `kustomization/tests/redis/manifests.test.mjs`. It reads the component files and asserts the Deployment, the Service, and the claim. It runs in no CI job until the `kustomization-test` matrix in `.github/workflows/ci.yml` has a `redis` entry, which is [issue #1359](https://github.com/marinatedconcrete/config/issues/1359).
 
 The release setup is in [release tooling](./release-tooling.md).
 
