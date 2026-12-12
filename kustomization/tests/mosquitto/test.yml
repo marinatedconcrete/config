@@ -7,12 +7,12 @@
       vars:
         minikube_test__test_dir: kustomization/tests/mosquitto
   tasks:
-    - name: Wait for deployment
+    - name: Wait for the StatefulSet replica to become ready
       kubernetes.core.k8s:
         api_version: apps/v1
         context: "{{ minikube_test__context }}"
-        kind: Deployment
-        name: mosquitto-deployment
+        kind: StatefulSet
+        name: mosquitto-statefulset
         namespace: "{{ minikube_test__namespace }}"
         state: present
         wait: true
@@ -31,7 +31,7 @@
         that:
           - endpoints.resources | length | bool # Check that an endpoint exists.
           - (endpoints.resources | first).subsets | length | bool
-    - name: Get the pod of the deployment
+    - name: Get the pod of the StatefulSet
       kubernetes.core.k8s_info:
         api_version: v1
         context: "{{ minikube_test__context }}"
@@ -71,18 +71,18 @@
         namespace: "{{ minikube_test__namespace }}"
         state: absent
         wait: true
-    - name: Wait for the new deployment to be ready
+    - name: Wait for the replacement pod to be ready
       kubernetes.core.k8s:
         api_version: apps/v1
         context: "{{ minikube_test__context }}"
-        kind: Deployment
-        name: mosquitto-deployment
+        kind: StatefulSet
+        name: mosquitto-statefulset
         namespace: "{{ minikube_test__namespace }}"
         state: present
         wait: true
         wait_timeout: 300 # 5 minutes.
       changed_when: false
-    - name: Get the pod of the new deployment
+    - name: Get the replacement pod of the StatefulSet
       kubernetes.core.k8s_info:
         api_version: v1
         context: "{{ minikube_test__context }}"
