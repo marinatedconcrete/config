@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.0.3...kustomize-forgejo-runner@v1.1.0) (2026-12-12)
+
+
+### Features
+
+* **package:** update ghcr.io/marinatedconcrete/e2fsprogs docker tag to v1.1.0 ([#1393](https://github.com/marinatedconcrete/config/issues/1393)) ([68f694e](https://github.com/marinatedconcrete/config/commit/68f694e02e7c563736b832ae9be02e4a9d47c891))
+
 ## [1.0.3](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.0.2...kustomize-forgejo-runner@v1.0.3) (2026-12-09)
 
 
