@@ -26,5 +26,6 @@ dnf install \
 /ctx/packages/docker.sh
 /ctx/packages/github-cli.sh
 /ctx/packages/helm.sh
+/ctx/packages/kind.sh
 /ctx/packages/kubectl.sh
 /ctx/packages/minikube.sh
