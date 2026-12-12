@@ -14,7 +14,7 @@
   "kustomization/components/kube-vip-wireguard": "1.0.1",
   "kustomization/components/mosquitto": "2.0.8",
   "kustomization/components/paperless": "2.3.0",
-  "kustomization/components/pod-security": "1.1.0",
+  "kustomization/components/pod-security": "1.1.1",
   "kustomization/components/priorityclass": "1.1.0",
   "kustomization/components/unifi-network-application": "2.0.1",
   "renovate": "2.11.1"
