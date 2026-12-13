@@ -61,7 +61,7 @@ export function checkComponents({
     if (allowed.has(component)) {
       if (hasTest || hasMatrix) {
         errors.push(
-          `Component "${component}" is on the allowlist but now has a test. Remove it from the allowlist.`,
+          `Component "${component}" is on the allowlist but has a "${testName}" entry in the ${MATRIX_KEY} matrix of ${CI_WORKFLOW}. Remove it from the allowlist.`,
         );
       }
       continue;

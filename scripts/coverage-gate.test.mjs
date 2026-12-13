@@ -88,7 +88,10 @@ test("an allowlist entry that has a test fails", () => {
     testDirs: [...base.testDirs, "redis"],
   });
   assert.equal(errors.length, 1);
-  assert.match(errors[0], /"redis" is on the allowlist but now has a test/);
+  assert.match(
+    errors[0],
+    /"redis" is on the allowlist but has a "redis" entry/,
+  );
 });
 
 test("an allowlist entry that has a matrix entry fails", () => {
