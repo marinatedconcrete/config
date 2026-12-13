@@ -59,7 +59,9 @@ export function checkComponents({
     const hasTest = tests.has(testName);
     const hasMatrix = matrix.has(testName);
     if (allowed.has(component)) {
-      if (hasTest || hasMatrix) {
+      // A component with Node tests but no playbook has no matrix entry. The
+      // paperless test runs those Node tests. A matrix entry still needs a play.
+      if (hasMatrix) {
         errors.push(
           `Component "${component}" is on the allowlist but now has a test. Remove it from the allowlist.`,
         );

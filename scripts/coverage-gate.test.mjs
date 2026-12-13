@@ -82,13 +82,12 @@ test("a component with no matrix entry fails", () => {
   assert.match(errors[0], /no "pod-security-enforce-baseline" entry/);
 });
 
-test("an allowlist entry that has a test fails", () => {
+test("an allowlist entry that has a test and no matrix entry passes", () => {
   const errors = checkComponents({
     ...base,
     testDirs: [...base.testDirs, "redis"],
   });
-  assert.equal(errors.length, 1);
-  assert.match(errors[0], /"redis" is on the allowlist but now has a test/);
+  assert.deepEqual(errors, []);
 });
 
 test("an allowlist entry that has a matrix entry fails", () => {
