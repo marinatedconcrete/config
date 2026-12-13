@@ -82,7 +82,7 @@ test("a component with no matrix entry fails", () => {
   assert.match(errors[0], /no "pod-security-enforce-baseline" entry/);
 });
 
-test("an allowlist entry that has a test fails", () => {
+test("an allowlist entry that has only a test fails and names the test file", () => {
   const errors = checkComponents({
     ...base,
     testDirs: [...base.testDirs, "redis"],
@@ -90,17 +90,20 @@ test("an allowlist entry that has a test fails", () => {
   assert.equal(errors.length, 1);
   assert.match(
     errors[0],
-    /"redis" is on the allowlist but has a "redis" entry/,
+    /"redis" is on the allowlist but has the test file "kustomization\/tests\/redis\/test.yml"/,
   );
 });
 
-test("an allowlist entry that has a matrix entry fails", () => {
+test("an allowlist entry that has only a matrix entry fails and names the matrix entry", () => {
   const errors = checkComponents({
     ...base,
     matrixEntries: [...base.matrixEntries, "redis"],
   });
   assert.equal(errors.length, 1);
-  assert.match(errors[0], /"redis" is on the allowlist/);
+  assert.match(
+    errors[0],
+    /"redis" is on the allowlist but has a "redis" entry in the kustomization-test matrix of \.github\/workflows\/ci.yml/,
+  );
 });
 
 test("an allowlist entry for a missing component fails", () => {
