@@ -28,15 +28,23 @@ concurrency:
   With the event name in the group, a scheduled run and a manual run on `main` get separate groups, so those two runs can write at the same time (review on #1004).
 
 A workflow that also runs a cancellable pull request check is different.
-A pull request run may publish a `pr-` or `candidate-` image tag for its commit.
-An older pull request run then writes nothing that a newer run needs, so the workflow may cancel it.
+A pull request run of such a workflow skips the release jobs, so it writes no shared state.
+It also builds its own candidate locally and does not push it.
+A newer pull request run thus does not need an image from the older run, and the workflow may cancel the older pull request run.
 Such a workflow puts concurrency at the workflow level:
 
+- Each release event maps to one group that is free of `github.event_name`, so a schedule run and a manual run on `main` queue.
 - A pull request run gets a group from its event and ref, and a newer pull request run cancels the older one.
-- Each release event maps to one fixed group, so no release run is canceled.
+
+Such a workflow omits `queue: max`, so it keeps only one pending run.
+The fixed group keeps one release active.
+`cancel-in-progress: false` protects the active release only.
+A third release then replaces the pending release, and this replacement is the intended result.
 
 `.github/workflows/image-devcontainer-base.yml` shows this shape.
-Its `version` and `release` jobs still write only for a schedule or dispatch run on `main`.
+Its `version`, `sign`, and `release` jobs run only for a schedule or dispatch run on `main`.
+A pull request run of this workflow builds a `candidate-` image and loads it locally with `push: false`.
+The push step requires `needs.version.result == 'success'`, and a pull request run skips the `version` job.
 
 The queue does not check the commit of a run. For example, a rerun of an old run can write old data. Thus a publisher also writes only while its run is for the head of `main`. `scripts/publish-badge.sh` shows the pattern:
 
