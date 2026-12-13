@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import {
   FILES_JQ,
   PULL_JQ,
+  SELF,
   checkPolicy,
   classify,
   escapeCommand,
@@ -1017,4 +1018,33 @@ test("the label command gives gh the pull request, the file list, and the label 
     ],
     ["api", "repos/o/r/pulls/7", "--jq", PULL_JQ],
   ]);
+});
+
+test("a rule that matches only this script passes the ownership check", () => {
+  // The pull request that changes the policy also changes this script, so a
+  // rule may own this script and no other file. The other ownership rules stay.
+  const withSelf = {
+    ...policy,
+    rules: [
+      { tier: "high", area: "area/dev-tooling", paths: [SELF] },
+      { tier: "high", area: "area/docs", paths: ["kustomization/**"] },
+      { tier: "low", area: "area/docs", paths: ["docs/**"] },
+    ],
+  };
+  const tracked = [SELF, "kustomization/a.yml", "docs/a.md"];
+  const errors = checkPolicy(withSelf, tracked);
+  assert.deepEqual(errors, []);
+  const withoutSelf = {
+    ...withSelf,
+    rules: withSelf.rules.map((rule) =>
+      rule.paths.includes(SELF)
+        ? { ...rule, paths: ["scripts/only-policy.mjs"] }
+        : rule,
+    ),
+  };
+  const stale = checkPolicy(withoutSelf, tracked);
+  assert.equal(
+    stale.some((e) => e.includes('"scripts/only-policy.mjs"')),
+    true,
+  );
 });
