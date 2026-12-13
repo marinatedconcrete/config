@@ -82,12 +82,38 @@ test("a component with no matrix entry fails", () => {
   assert.match(errors[0], /no "pod-security-enforce-baseline" entry/);
 });
 
-test("an allowlist entry that has a test and no matrix entry passes", () => {
+// listTestDirs reads the plays, so a Node-only directory is not a test there.
+// A test that puts "redis" in testDirs directly would skip this check and let a
+// contributor add the playbook while the component stays on the allowlist. The
+// fixtures keep this case, and the listTestDirs fixture below shows the
+// Node-only directory never reaches checkComponents.
+test("an allowlist entry that has a test directory fails", () => {
   const errors = checkComponents({
     ...base,
     testDirs: [...base.testDirs, "redis"],
   });
-  assert.deepEqual(errors, []);
+  assert.equal(errors.length, 1);
+  assert.match(
+    errors[0],
+    /"redis" is on the allowlist but has a test directory/,
+  );
+});
+
+test("an allowlist entry that has a test directory and a matrix entry fails once for each", () => {
+  const errors = checkComponents({
+    ...base,
+    testDirs: [...base.testDirs, "redis"],
+    matrixEntries: [...base.matrixEntries, "redis"],
+  });
+  assert.equal(errors.length, 2);
+  assert.match(
+    errors[0],
+    /"redis" is on the allowlist but has a test directory/,
+  );
+  assert.match(
+    errors[1],
+    /"redis" is on the allowlist but has a "redis" entry/,
+  );
 });
 
 test("an allowlist entry that has a matrix entry fails", () => {
@@ -1154,6 +1180,60 @@ test("listComponents finds each kustomization file and its directory", () => {
     writeFileSync(path.join(root, "kustomization/tests/empty/keep"), "");
     mkdirSync(path.join(root, "kustomization/tests/no-test"));
     assert.deepEqual(listTestDirs(root), ["factorio"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The Redis component holds Node tests in manifests.test.mjs and no play, so
+// the paperless play runs its tests. listTestDirs leaves that directory out and
+// the allowlist entry passes. Adding a play to it makes listTestDirs find it,
+// and the allowlist entry then fails. This is the path main uses.
+test("listTestDirs finds a Node-only test directory only when it has a play", () => {
+  const { dir, root } = makeRepo(
+    goodThresholds({
+      components: { allowlist: [{ name: "redis", reason: "A test" }] },
+    }),
+  );
+  const testsBase = path.join(root, "kustomization/tests/redis");
+  mkdirSync(path.join(root, "kustomization/components/redis"));
+  writeFileSync(
+    path.join(root, "kustomization/components/redis/kustomization.yml"),
+    "resources: []\n",
+  );
+  mkdirSync(testsBase);
+  writeFileSync(
+    path.join(testsBase, "manifests.test.mjs"),
+    'import test from "node:test";\ntest("redis", () => {});\n',
+  );
+  try {
+    assert.deepEqual(listTestDirs(root), ["factorio"]);
+    assert.deepEqual(
+      checkComponents({
+        components: listComponents(root),
+        testDirs: listTestDirs(root),
+        matrixEntries: parseMatrixEntries(
+          readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8"),
+        ),
+        allowlist: ["redis"],
+      }),
+      [],
+    );
+    writeFileSync(path.join(testsBase, "test.yml"), "---\n");
+    assert.deepEqual(listTestDirs(root), ["factorio", "redis"]);
+    const errors = checkComponents({
+      components: listComponents(root),
+      testDirs: listTestDirs(root),
+      matrixEntries: parseMatrixEntries(
+        readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8"),
+      ),
+      allowlist: ["redis"],
+    });
+    assert.equal(errors.length, 1);
+    assert.match(
+      errors[0],
+      /"redis" is on the allowlist but has a test directory/,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

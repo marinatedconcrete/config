@@ -59,8 +59,17 @@ export function checkComponents({
     const hasTest = tests.has(testName);
     const hasMatrix = matrix.has(testName);
     if (allowed.has(component)) {
-      // A component with Node tests but no playbook has no matrix entry. The
-      // paperless test runs those Node tests. A matrix entry still needs a play.
+      // A playbook still needs a matrix entry, so a matrix entry on the
+      // allowlist is the error the matrix message names. A test directory
+      // without a matrix entry still means the component has a playbook, and
+      // the playbook is the reason the allowlist entry is stale. Check the
+      // playbook and the matrix entry separately so a component that has both
+      // reports one error for each.
+      if (hasTest) {
+        errors.push(
+          `Component "${component}" is on the allowlist but has a test directory "${TESTS_DIR}/${testName}". Remove it from the allowlist.`,
+        );
+      }
       if (hasMatrix) {
         errors.push(
           `Component "${component}" is on the allowlist but has a "${testName}" entry in the ${MATRIX_KEY} matrix of ${CI_WORKFLOW}. Remove it from the allowlist.`,
