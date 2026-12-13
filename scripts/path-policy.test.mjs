@@ -17,7 +17,6 @@ import { fileURLToPath } from "node:url";
 import {
   FILES_JQ,
   PULL_JQ,
-  SELF,
   checkPolicy,
   classify,
   escapeCommand,
@@ -1020,31 +1019,27 @@ test("the label command gives gh the pull request, the file list, and the label 
   ]);
 });
 
-test("a rule that matches only this script passes the ownership check", () => {
+test("a rule that owns only this script passes the ownership check", () => {
   // The pull request that changes the policy also changes this script, so a
-  // rule may own this script and no other file. The other ownership rules stay.
-  const withSelf = {
+  // rule may own this script and no other file. Git tracks the script, so the
+  // literal glob matches without any exemption. The other rules stay.
+  const script = "scripts/path-policy.mjs";
+  const withScript = {
     ...policy,
     rules: [
-      { tier: "high", area: "area/dev-tooling", paths: [SELF] },
+      { tier: "high", area: "area/dev-tooling", paths: [script] },
       { tier: "high", area: "area/docs", paths: ["kustomization/**"] },
       { tier: "low", area: "area/docs", paths: ["docs/**"] },
     ],
   };
-  const tracked = [SELF, "kustomization/a.yml", "docs/a.md"];
-  const errors = checkPolicy(withSelf, tracked);
-  assert.deepEqual(errors, []);
-  const withoutSelf = {
-    ...withSelf,
-    rules: withSelf.rules.map((rule) =>
-      rule.paths.includes(SELF)
-        ? { ...rule, paths: ["scripts/only-policy.mjs"] }
-        : rule,
-    ),
-  };
-  const stale = checkPolicy(withoutSelf, tracked);
+  const tracked = [script, "kustomization/a.yml", "docs/a.md"];
+  assert.deepEqual(checkPolicy(withScript, tracked), []);
+  // The same literal glob against a list without the script is a dead glob.
+  const stale = checkPolicy(withScript, tracked.slice(1));
   assert.equal(
-    stale.some((e) => e.includes('"scripts/only-policy.mjs"')),
+    stale.some(
+      (e) => e.includes("matches no tracked file") && e.includes(`"${script}"`),
+    ),
     true,
   );
 });

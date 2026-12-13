@@ -127,11 +127,6 @@ export function classify(policy, files) {
   };
 }
 
-// A rule may match this script itself. Such a rule is valid even when it owns
-// no other file: the pull request that changes the policy also changes this
-// script, so the rule matches a tracked file. Skip only that ownership test.
-export const SELF = "scripts/path-policy.mjs";
-
 export function checkPolicy(policy, trackedFiles) {
   const errors = [];
   for (const file of trackedFiles) {
@@ -143,7 +138,7 @@ export function checkPolicy(policy, trackedFiles) {
   }
   for (const rule of policy.rules) {
     for (const glob of rule.paths) {
-      if (glob !== SELF && !trackedFiles.some((file) => matches(file, glob))) {
+      if (!trackedFiles.some((file) => matches(file, glob))) {
         errors.push(
           `The glob "${glob}" matches no tracked file. Fix it or remove it from .github/policies/paths.json.`,
         );
