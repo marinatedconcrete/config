@@ -96,7 +96,10 @@ test("an allowlist entry that has a matrix entry fails", () => {
     matrixEntries: [...base.matrixEntries, "redis"],
   });
   assert.equal(errors.length, 1);
-  assert.match(errors[0], /"redis" is on the allowlist/);
+  assert.match(
+    errors[0],
+    /"redis" is on the allowlist but has a "redis" entry/,
+  );
 });
 
 test("an allowlist entry for a missing component fails", () => {
