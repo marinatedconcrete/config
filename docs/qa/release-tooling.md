@@ -98,8 +98,11 @@ Do these checks when a change touches the release sequence, `plan.mjs`, or `publ
    just shellcheck-lint
    just actionlint-lint
    just renovate-lint
+   just format
    just check-format
    ```
+
+   `just format` writes the files. `just check-format` only reads them.
 
 2. Run the version script with sample tag names:
 
