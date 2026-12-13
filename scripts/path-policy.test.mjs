@@ -1018,3 +1018,28 @@ test("the label command gives gh the pull request, the file list, and the label 
     ["api", "repos/o/r/pulls/7", "--jq", PULL_JQ],
   ]);
 });
+
+test("a rule that owns only this script passes the ownership check", () => {
+  // The pull request that changes the policy also changes this script, so a
+  // rule may own this script and no other file. Git tracks the script, so the
+  // literal glob matches without any exemption. The other rules stay.
+  const script = "scripts/path-policy.mjs";
+  const withScript = {
+    ...policy,
+    rules: [
+      { tier: "high", area: "area/dev-tooling", paths: [script] },
+      { tier: "high", area: "area/docs", paths: ["kustomization/**"] },
+      { tier: "low", area: "area/docs", paths: ["docs/**"] },
+    ],
+  };
+  const tracked = [script, "kustomization/a.yml", "docs/a.md"];
+  assert.deepEqual(checkPolicy(withScript, tracked), []);
+  // The same literal glob against a list without the script is a dead glob.
+  const stale = checkPolicy(withScript, tracked.slice(1));
+  assert.equal(
+    stale.some(
+      (e) => e.includes("matches no tracked file") && e.includes(`"${script}"`),
+    ),
+    true,
+  );
+});
