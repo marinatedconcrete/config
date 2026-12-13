@@ -6,11 +6,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The boot and install test reads its timeouts from environment variables.
-// A value uses the suffix `s`, `m`, or `h`, or no suffix for seconds. The QEMU
-// watchdog passes the number of seconds to `sleep`, and the boot, SSH, and
-// hostname waits add it to `SECONDS`. The workflow sets no timeout variable, so
-// it uses the default of each variable and never runs a suffix branch.
+// The e2e test reads its timeouts from environment variables. A value uses the
+// suffix `s`, `m`, or `h`, or no suffix for seconds. The QEMU watchdog passes
+// the seconds to `sleep`. The boot, SSH, and hostname waits add the seconds to
+// `SECONDS`. The workflow sets no timeout variable, so the run uses the
+// defaults `25m` and `15m`. The run thus uses the minute branch in CI. A manual
+// run with a matching variable uses the other suffix branches.
 //
 // The script ends with a `main "$@"` line. The tests source a copy that drops
 // that line, so they call the helper without a run of the script.
@@ -39,8 +40,7 @@ function run(dir, body) {
 function seconds(value) {
   const dir = prepare();
   try {
-    const call = `duration_to_seconds '${value}'`;
-    const result = run(dir, `printf '%s\\n' "$(${call})"`);
+    const result = run(dir, `duration_to_seconds '${value}'`);
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
     return result.stdout;
