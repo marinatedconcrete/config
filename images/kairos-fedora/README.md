@@ -35,6 +35,13 @@ The test uses the same procedure as an installation on physical hardware:
 3. Boot the installer ISO in QEMU.
 4. Submit the install through the Kairos WebUI on port 8080.
 5. Stop the virtual machine. Disconnect the ISO. Start the virtual machine from the installed disk. Check the operating system through SSH.
+6. Restart the immutable system. Check SSH and K3s again.
+
+To run a component test on K3s after the restart, specify its name.
+
+```sh
+just e2e-kairos-fedora priorityclass
+```
 
 The test checks SSH key exchange after installation and after a reboot.
 Each check uses the SSH client's default algorithm preferences without local SSH configuration files or connection sharing.
@@ -52,12 +59,19 @@ The image must exist in Docker, or AuroraBoot must be able to download it:
 KAIROS_IMAGE=ghcr.io/marinatedconcrete/kairos-fedora:0.8.1 just e2e-kairos-fedora
 ```
 
+When iterating on a component, reuse an existing installer ISO to skip both the image and ISO builds:
+
+```sh
+KAIROS_ISO=/path/to/kairos-fedora.iso just e2e-kairos-fedora priorityclass
+```
+
 Optional settings:
 
 - `KAIROS_IMAGE`: The OCI image reference to convert to an installer ISO.
 - `KAIROS_ISO`: The path to an existing ISO. Use this setting to test startup and installation without new installation media.
 - `E2E_WORKDIR`: The output and log directory. The default is `build/e2e/kairos-fedora`.
 - `E2E_INSTALL_TIMEOUT`, `E2E_BOOT_TIMEOUT`, `E2E_K3S_TIMEOUT`: The timeout settings.
+- `E2E_K3S_PORT`: The host port for the K3s API. The default is `16443`.
 
 The CI workflow builds the image in the local Docker daemon.
 Then the workflow runs the same test script.
