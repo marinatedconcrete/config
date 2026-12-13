@@ -1404,3 +1404,30 @@ test("main returns 1 and names the cause when the CI file has no matrix key", ()
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("main returns 1 and names an empty matrix list", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    writeFileSync(
+      path.join(root, ".github/workflows/ci.yml"),
+      "    matrix:\n      kustomization-test:\n  lint:\n",
+    );
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const { value, output } = withCapturedStderr(() =>
+      asStandaloneGate(() =>
+        main({
+          root,
+          argv: ["node", "gate.mjs"],
+          pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+          uid: 1000,
+        }),
+      ),
+    );
+    assert.equal(value, 1);
+    assert.match(output, /matrix in \.github\/workflows\/ci\.yml is empty/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
