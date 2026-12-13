@@ -58,6 +58,9 @@ Optional settings:
 - `KAIROS_ISO`: The path to an existing ISO. Use this setting to test startup and installation without new installation media.
 - `E2E_WORKDIR`: The output and log directory. The default is `build/e2e/kairos-fedora`.
 - `E2E_INSTALL_TIMEOUT`, `E2E_BOOT_TIMEOUT`, `E2E_K3S_TIMEOUT`: The timeout settings.
+  Use a plain number of seconds, or a number and `s`, `m`, or `h`.
+  The defaults are `25m`, `15m`, and `10m`.
+  The script stops with an error on another suffix, for example `ms` or `d`.
 
 The CI workflow builds the image in the local Docker daemon.
 Then the workflow runs the same test script.
