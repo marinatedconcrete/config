@@ -6,11 +6,12 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   badgeLevelFor,
   checkPages,
@@ -416,6 +417,29 @@ const privilegedMetadata = {
   "kube-vip": "podSecurity:\n  level: privileged\n",
 };
 
+// Run a copy of the module in a temporary tree. The reader resolves its tests
+// directory from the location of the module file, so the copy reads the files
+// of the tree, not the real files. The child prints one JSON list. An empty
+// tree and a tree whose metadata files the reader skips both print the valid
+// JSON list [], so a blank stdout means the child did not reach the print, and
+// the comparison below decides what the reader returned.
+function readCopy(script) {
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--eval",
+      [
+        `import { readComponentLevels } from ${JSON.stringify(pathToFileURL(script).href)};`,
+        "process.stdout.write(JSON.stringify([...readComponentLevels()]));",
+      ].join("\n"),
+    ],
+    { encoding: "utf8" },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.notEqual(result.stdout, "", `stderr: ${result.stderr}`);
+  return new Map(JSON.parse(result.stdout));
+}
+
 // The command line reports every problem, one per line, and exits 1. Both
 // readers run here: the QA row states the wrong badge and the risk page has no
 // High row and does not name kube-vip.
@@ -517,4 +541,80 @@ test("the reader reads the real pages and their levels", () => {
     componentPathFor("forgejo-runner-worker-docker"),
     "forgejo-runner/worker-docker",
   );
+});
+
+// The reader resolves the tests directory from its own file location. A copy
+// of the module in a temporary tree therefore reads that tree. The real tests
+// directory holds a file entry (pod_security.py) and a directory with no
+// metadata file (forgejo-runner-crds), so both skips run against the real tree:
+// readdirSync reports the file as not a directory, which isDirectory() skips,
+// and the real directory passes isDirectory(), then fails its metadata read
+// with ENOENT, which the catch skips. Neither entry masks removal of the
+// directory guard, so only a directory link added here covers it: a link reads
+// as a link, not a directory, so the guard drops it, and without the guard its
+// metadata read follows the link and adds a second entry.
+test("the reader skips a file entry and a directory with no metadata file", () => {
+  const dir = tempDir("pages-reader-");
+  try {
+    const script = join(
+      dir,
+      "kustomization",
+      "pod-security-check",
+      "pages-check.mjs",
+    );
+    mkdirSync(dirname(script), { recursive: true });
+    writeFileSync(script, copyFileText(join(here, "pages-check.mjs")));
+    const tests = join(dir, "kustomization", "tests");
+    mkdirSync(tests);
+    writeFileSync(join(tests, "broken"), "not a directory\n");
+    mkdirSync(join(tests, "empty"));
+    mkdirSync(join(tests, "kube-vip"));
+    writeFileSync(
+      join(tests, "kube-vip", "metadata.yml"),
+      "podSecurity:\n  level: privileged\n",
+    );
+    // A link to a directory reads as a link, not a directory, so the
+    // directory guard skips it. Without the guard its metadata read follows
+    // the link, so the reader adds a second entry and the test fails.
+    symlinkSync(join(tests, "kube-vip"), join(tests, "kube-vip-link"));
+    assert.deepEqual(readCopy(script), new Map([["kube-vip", "privileged"]]));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// A key at column zero closes the podSecurity map. A level line after that key
+// must not count, so a stale level under another key cannot pass. A blank line
+// does not close the map. A file with no level throws, and the reader skips it.
+test("the reader stops at a key after the podSecurity map", () => {
+  const dir = tempDir("pages-reader-");
+  try {
+    const script = join(
+      dir,
+      "kustomization",
+      "pod-security-check",
+      "pages-check.mjs",
+    );
+    mkdirSync(dirname(script), { recursive: true });
+    writeFileSync(script, copyFileText(join(here, "pages-check.mjs")));
+    const tests = join(dir, "kustomization", "tests");
+    mkdirSync(tests);
+    for (const [name, text] of Object.entries({
+      blank: "podSecurity:\n\n  level: restricted\n",
+      "no-level": "podSecurity:\n  reason: x\ntest:\n  level: privileged\n",
+      stale: "podSecurity:\n  level: baseline\ntest:\n  level: privileged\n",
+    })) {
+      mkdirSync(join(tests, name));
+      writeFileSync(join(tests, name, "metadata.yml"), text);
+    }
+    assert.deepEqual(
+      readCopy(script),
+      new Map([
+        ["blank", "restricted"],
+        ["stale", "baseline"],
+      ]),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

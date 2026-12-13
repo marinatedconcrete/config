@@ -58,11 +58,6 @@
     }
   },
   "components": {
-    "allowlist": [
-      {
-        "name": "gdp-coraltpu",
-        "reason": "The component has no test yet. Minikube has no Coral TPU device."
-      }
-    ]
+    "allowlist": []
   }
 }
