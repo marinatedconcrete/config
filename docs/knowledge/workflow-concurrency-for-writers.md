@@ -21,8 +21,22 @@ concurrency:
 ```
 
 - `cancel-in-progress: false` stops a new run from canceling an active write.
-- `queue: max` keeps up to 100 pending runs. The default, `queue: single`, keeps one pending run and cancels the other pending runs. GitHub rejects `queue: max` together with `cancel-in-progress: true`.
-- Do not put `github.event_name` in the group. With the event name in the group, a scheduled run and a manual run on `main` can write at the same time (review on #1004).
+- `queue: max` keeps up to 100 pending runs.
+  The default, `queue: single`, keeps one pending run and cancels the other pending runs.
+  GitHub rejects `queue: max` together with `cancel-in-progress: true`.
+- Do not put `github.event_name` in the group.
+  With the event name in the group, a scheduled run and a manual run on `main` get separate groups, so those two runs can write at the same time (review on #1004).
+
+A workflow that also runs a cancellable pull request check is different.
+A pull request run may publish a `pr-` or `candidate-` image tag for its commit.
+An older pull request run then writes nothing that a newer run needs, so the workflow may cancel it.
+Such a workflow puts concurrency at the workflow level:
+
+- A pull request run gets a group from its event and ref, and a newer pull request run cancels the older one.
+- Each release event maps to one fixed group, so no release run is canceled.
+
+`.github/workflows/image-devcontainer-base.yml` shows this shape.
+Its `version` and `release` jobs still write only for a schedule or dispatch run on `main`.
 
 The queue does not check the commit of a run. For example, a rerun of an old run can write old data. Thus a publisher also writes only while its run is for the head of `main`. `scripts/publish-badge.sh` shows the pattern:
 
