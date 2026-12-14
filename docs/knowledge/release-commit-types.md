@@ -16,7 +16,7 @@ A commit makes a release of a package when both of these conditions are true:
 - The commit changes a file in the package path. `packages` in `release-please-config.json` lists the paths.
 - The commit type is in `changelog-sections` in `release-please-config.json`.
 
-The types in `changelog-sections` are `feat`, `fix`, `docs`, `build`, and `chore`. The title check also accepts `test`, `refactor`, `ci`, `style`, `perf`, and `revert`. These six types do not make a release. Their change goes out with the next release of the package. Two exceptions make a release with any type: a breaking change (`!` or a `BREAKING CHANGE:` footer), and a `Release-As:` footer.
+The types in `changelog-sections` are `style`, `feat`, `fix`, `docs`, `build`, and `chore`. The entry for `style` has `hidden: true`, so a `style` commit makes a release with no changelog section. The title check also accepts `test`, `refactor`, `ci`, `perf`, and `revert`. These five types do not make a release. Their change goes out with the next release of the package. Two exceptions make a release with any type: a breaking change (`!` or a `BREAKING CHANGE:` footer), and a `Release-As:` footer.
 
 Thus a `docs` change to a component `README.md` makes a release of that component.
 
