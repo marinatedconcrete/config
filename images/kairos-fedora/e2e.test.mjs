@@ -92,6 +92,18 @@ test("a value that the helper cannot read stops the script", () => {
   );
 });
 
+test("a unit other than seconds, minutes, or hours stops the script", () => {
+  for (const value of ["30ms", "30d", "30S", "30 sec", "30minutes"]) {
+    const result = failure(value);
+    assert.equal(result.status, 1, `the value "${value}" did not stop`);
+    assert.equal(result.stdout, "");
+    assert.equal(
+      result.stderr,
+      `ERROR: unsupported duration '${value}', use Ns, Nm, Nh, or plain seconds\n`,
+    );
+  }
+});
+
 // Each value here is not a duration. The helper must stop, not return a number.
 test("a broken value stops the script", () => {
   for (const value of ["", "m", "30x", "-5", "1.5h"]) {
