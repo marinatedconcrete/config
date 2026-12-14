@@ -99,6 +99,7 @@ For an image, check these items.
 - A change to `kairos-fedora` passes `e2e.sh` in the pull request.
   The workflow runs it when a changed path matches the workflow trigger.
 - A change to `e2e.sh` does not lower a timeout or remove a check without a reason in the commit message.
+- `images/kairos-fedora/e2e.test.mjs` tests the timeout suffixes of `e2e.sh`. The coverage gate runs this file on each push. The gate sets zero coverage floors for it. The test sources a copy of `e2e.sh`, so kcov does not measure `e2e.sh`.
 
 ### Documentation
 
