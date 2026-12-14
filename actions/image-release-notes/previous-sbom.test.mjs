@@ -332,3 +332,45 @@ test("an empty component stops the script before it calls GitHub", () => {
     rmSync(env.dir, { recursive: true, force: true });
   }
 });
+
+// An option without a value stops the script. Without the check, `shift 2`
+// fails and `set -e` stops the script with no message.
+test("an option without a value stops the script with a message", () => {
+  for (const option of ["--component", "--current-tag", "--directory"]) {
+    const env = setup({ releases: [] });
+    try {
+      const result = run(env, [option]);
+      assert.equal(result.status, 1, `${option}: ${result.stderr}`);
+      assert.match(
+        result.stderr,
+        new RegExp(`the ${option} option needs a value`),
+      );
+    } finally {
+      rmSync(env.dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("an unknown option stops the script with the usage text", () => {
+  const env = setup({ releases: [] });
+  try {
+    const result = run(env, ["--component", "app", "--tag", "app-1.0.0"]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /unknown option: --tag/);
+    assert.match(result.stderr, /Usage: previous-sbom.sh --component NAME/);
+  } finally {
+    rmSync(env.dir, { recursive: true, force: true });
+  }
+});
+
+test("--help prints the usage text and exits 0", () => {
+  const env = setup({ releases: [] });
+  try {
+    const result = run(env, ["--help"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Usage: previous-sbom.sh --component NAME/);
+    assert.match(result.stdout, /--current-tag TAG/);
+  } finally {
+    rmSync(env.dir, { recursive: true, force: true });
+  }
+});
