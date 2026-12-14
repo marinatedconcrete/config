@@ -31,6 +31,16 @@
       "functions": 0
     },
     {
+      "name": "pr-metrics",
+      "directory": "scripts",
+      "tests": ["pr-metrics.test.mjs"],
+      "include": ["pr-metrics.mjs"],
+      "exclude": ["*.test.mjs", "node_modules/**"],
+      "lines": 100,
+      "branches": 91,
+      "functions": 62
+    },
+    {
       "name": "scripts",
       "directory": "scripts",
       "tests": ["*.test.mjs"],
