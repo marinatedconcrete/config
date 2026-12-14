@@ -64,6 +64,7 @@ Review a change to these workflows with this page also.
 - Commit and PR title rules are in [AGENTS.md](../../AGENTS.md). The way to mark a breaking change is in [pull_request_template.md](../../.github/pull_request_template.md).
 - These paths are not release packages, so a change to them does not make a release by itself. Past changes use `fix:` for a defect in the release flow and `feat:` for new release behavior, with no scope.
 - A breaking change is a change to a released package only.
+- A `style` commit in a package path makes a release. The release body has no entry for it. The `style` entry in `changelog-sections` in `release-please-config.json` has `"hidden": true` and the section `Formatting`. The test `formatting alone does not create a release pull request` in `release-config.test.mjs` covers a package that has no earlier release. With an earlier release, the change increments the patch version and adds no changelog entry.
 
 ## Automated validation coverage
 
