@@ -55,6 +55,10 @@ Apply each item that fits the change.
   The `Containerfile` keeps the stages, arguments, mounts, labels, and final image settings.
   Executable scripts in `images/<name>/build_files/` hold the package installation and setup commands.
 - Each new script is executable (mode `0755`) and sets `set -e` and `pipefail`.
+- Each download has a hash check.
+  The script pins the hash or downloads the checksum file, and `sha256sum --check` stops it on a mismatch.
+  `.github/scripts/download-integrity.test.sh` runs with `just release-scripts-test` and fails when a script installs a download with a wrong hash or a missing hash file.
+  It covers `.devcontainer/build_files/packages/`, `images/*/build_files/packages/`, and `images/vscode-ssh-server/root/init.sh`.
 - Each base image has a version tag and a digest.
   `fedora:45` in `kairos-fedora` and `fedora-minimal:44` in `devcontainer-base` have no digest.
   `renovate.json` sets `pinDigests: false` for these images, because old Fedora digests disappear.
