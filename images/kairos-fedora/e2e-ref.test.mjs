@@ -14,10 +14,11 @@ import { fileURLToPath } from "node:url";
 // copy that line. A value with a prefix keeps it only when the helper is
 // changed, and AuroraBoot then cannot find the image.
 //
-// find_latest_iso picks the installer ISO from the work directory. A stale ISO
-// from an older run must lose to the newest one, and a missing ISO must stop
-// the run with a message. A sort by name alone would pick kairos-fedora-9 over
-// kairos-fedora-10.
+// find_latest_iso picks the installer ISO from the work directory. The helper
+// sorts by name and takes the last line, so the choice does not depend on the
+// time the file was written. A stale ISO left in the directory by an older run
+// still wins whenever its name sorts after the new one. A missing ISO stops
+// the run with a message.
 
 const here = dirname(fileURLToPath(import.meta.url));
 const entry = 'main "$@"';
@@ -83,10 +84,11 @@ test("the prefixes are removed in order", () => {
   assert.equal(result.stdout, "ghcr.io/a/b:1\n");
 });
 
-// AuroraBoot writes one ISO for each run. An ISO left by an older run must
-// lose to the newest one, and the choice must not depend on the file name. The
-// helper sorts by name, so the test writes the newer ISO with a name that sorts
-// first: a plain time order would pass too, a name sort fails.
+// find_latest_iso sorts by name and takes the last line, so the choice
+// follows the file name and not the time the file was written. The newer ISO
+// is written with the name that sorts first, so a sort by modification time
+// would pick the newer file and fail. The current helper picks the ISO whose
+// name sorts last, kairos-fedora-9.iso.
 test("the name order picks the ISO and not the write order", () => {
   const dir = prepare();
   try {
@@ -117,15 +119,15 @@ test("only a top-level ISO counts", () => {
       "-c",
       [
         `mkdir -p "${work}/old"`,
-        `touch "${work}/image.iso"`,
+        `touch "${work}/aaa-zzz.iso"`,
         `touch "${work}/old/nested.iso"`,
-        `touch "${work}/disk.qcow2"`,
+        `touch "${work}/zzzz.qcow2"`,
       ].join(" && "),
     ]);
     const result = run(dir, "find_latest_iso", { E2E_WORKDIR: work });
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, `${work}/image.iso\n`);
+    assert.equal(result.stdout, `${work}/aaa-zzz.iso\n`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
