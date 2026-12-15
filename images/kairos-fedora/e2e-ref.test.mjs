@@ -15,9 +15,9 @@ import { fileURLToPath } from "node:url";
 // changed, and AuroraBoot then cannot find the image.
 //
 // find_latest_iso picks the installer ISO from the work directory. The helper
-// sorts the names and takes the last one, so the newest ISO is the one whose
-// name sorts last. A name sort alone would pick kairos-fedora-9 over
-// kairos-fedora-10. The helper also filters the file type and the top level.
+// sorts the file names and takes the last name. A name sort alone would pick
+// kairos-fedora-9 over kairos-fedora-10. The helper also filters the file type
+// and the top level.
 
 const here = dirname(fileURLToPath(import.meta.url));
 const entry = 'main "$@"';
@@ -83,11 +83,11 @@ test("the prefixes are removed in order", () => {
   assert.equal(result.stdout, "ghcr.io/a/b:1\n");
 });
 
-// AuroraBoot writes one ISO for each run. The helper sorts by name, so the ISO
-// whose name sorts last wins. The test writes the ISO with the higher name
-// number first, one second earlier. A modification time sort would pick
-// kairos-fedora-10, the later file. The helper returns kairos-fedora-9, so the
-// test shows the name order that this helper uses.
+// AuroraBoot writes one ISO for each run. The helper sorts by name and takes
+// the last name. The test writes the ISO with the higher name number first,
+// one second earlier. A modification time sort would pick kairos-fedora-10,
+// the later file. The helper returns kairos-fedora-9, so the test shows the
+// name order that this helper uses.
 test("the name order picks the last name, not the later file", () => {
   const dir = prepare();
   try {
