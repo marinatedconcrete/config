@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Test that each build script checks the hash of a download before it uses the file.
-# A fake curl serves the files. Fake install, mv, dnf and brew commands record the calls.
+# A fake curl serves the files. Fake install, mv, dnf, brew, id and runuser
+# commands record the calls.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -20,7 +21,9 @@ expect_equal() {
   fi
 }
 
-mkdir -p "${work}/bin" "${work}/fixtures" "${work}/prefix/bin"
+# home-runner is the HOME of the fake runner user. Some scripts move to HOME,
+# and HOME points outside the work directory in a CI job.
+mkdir -p "${work}/bin" "${work}/fixtures" "${work}/prefix/bin" "${work}/home-runner"
 
 cat > "${work}/bin/curl" <<'STUB'
 #!/usr/bin/env bash
@@ -53,6 +56,22 @@ cat > "${work}/prefix/bin/brew" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "${FAKE_LOG}/brew"
 STUB
+# The identity stubs default to the caller, so the hash checks run the install
+# branch. FAKE_UID changes the uid that id reports. FAKE_RUNUSER makes the
+# runuser stub exit 1, which a real runuser does when the command fails. The
+# id stub calls the real id by its full path, because bin comes first on the
+# PATH and the stub would otherwise call itself.
+real_id="$(command -v id)"
+cat > "${work}/bin/id" <<STUB
+#!/usr/bin/env bash
+if [[ "\$1" == -u ]]; then printf '%s\n' "\${FAKE_UID:-\$(${real_id} -u)}"; fi
+STUB
+cat > "${work}/bin/runuser" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "${FAKE_LOG}/runuser"
+[[ "${FAKE_RUNUSER:-}" == stop ]] && exit 1
+exit 0
+STUB
 chmod +x "${work}"/bin/* "${work}/prefix/bin/brew"
 
 version_of() {
@@ -65,6 +84,7 @@ run_script() {
   mkdir -p "${work}/log"
   local status=0
   FAKE_LOG="${work}/log" FAKE_FIXTURES="${work}/fixtures" HOMEBREW_PREFIX="${work}/prefix" \
+    HOME="${work}/home-runner" FAKE_UID="" FAKE_RUNUSER="" \
     PATH="${work}/bin:${PATH}" bash "$1" > "${work}/log/output" 2>&1 || status=$?
   printf '%s' "${status}"
 }
@@ -201,6 +221,64 @@ status="$(run_script "${work}/homebrew-good.sh")"
 if [[ "${status}" != 0 ]]; then status=nonzero; fi
 expect_equal 'homebrew: an installer with a wrong hash is rejected' "nonzero no" "${status} $(installed brew)"
 expect_equal 'homebrew: the installer URL is pinned to a commit' 0 "$(grep -c '/Homebrew/install/HEAD/' "${brew_script}" || true)"
+
+# The image builds run the install as root, so the root branch hands the work
+# to the runner user. The first argument is stop or continue, and the runuser
+# stub exits 1 or 0. A stub that exits 0 acts like a real runuser and like the
+# exec: the root process stops at the call, so curl and brew never run as root.
+# A future edit that replaces the exec with a plain call runs them, and the
+# logs show it.
+printf 'echo installer ran\n' > "${work}/fixtures/install.sh"
+handoff() {
+  rm -rf "${work}/log"
+  mkdir -p "${work}/log"
+  local status=0
+  FAKE_LOG="${work}/log" FAKE_FIXTURES="${work}/fixtures" \
+    HOME="${work}/home-runner" FAKE_UID=0 FAKE_RUNUSER="$1" \
+    PATH="${work}/bin:${PATH}" RUNNER_USER=runner bash "${work}/homebrew-good.sh" \
+    > "${work}/log/output" 2>&1 || status=$?
+  if [[ "${status}" != 0 ]]; then status=nonzero; fi
+  printf '%s' "${status}"
+}
+handed_off() {
+  local line says=no
+  line="$(grep -F -- "-u runner -- env" "${work}/log/runuser" || true)"
+  if [[ -n "${line}" ]]; then
+    says=yes
+    for setting in \
+      'HOME=/home/runner' \
+      'HOMEBREW_CELLAR=/home/linuxbrew/.linuxbrew/Cellar' \
+      'HOMEBREW_NO_ANALYTICS=1' \
+      'HOMEBREW_NO_AUTO_UPDATE=1' \
+      'HOMEBREW_NO_ENV_HINTS=1' \
+      'HOMEBREW_PREFIX=/home/linuxbrew/.linuxbrew' \
+      'HOMEBREW_REPOSITORY=/home/linuxbrew/.linuxbrew/Homebrew' \
+      'LOGNAME=runner' \
+      'PATH=/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin:' \
+      'USER=runner' \
+      '/homebrew-good.sh'; do
+      [[ "${line}" == *"${setting}"* ]] || says=no
+    done
+  fi
+  printf '%s' "${says}"
+}
+recorded() {
+  if [[ -s "${work}/log/$1" ]]; then printf yes; else printf no; fi
+}
+status="$(handoff stop)"
+expect_equal 'homebrew: the root branch hands the work to the runner user' "nonzero yes" \
+  "${status} $(handed_off)"
+expect_equal 'homebrew: the root branch runs no download as root' "no" "$(recorded urls)"
+expect_equal 'homebrew: the root branch runs no installer as root' "no" "$(recorded brew)"
+status="$(handoff continue)"
+expect_equal 'homebrew: a successful hand-off ends the root process' "0 yes" "${status} $(handed_off)"
+expect_equal 'homebrew: a successful hand-off runs no download as root' "no" "$(recorded urls)"
+expect_equal 'homebrew: a successful hand-off runs no installer as root' "no" "$(recorded brew)"
+rm -f "${work}"/fixtures/*
+printf 'echo installer ran\n' > "${work}/fixtures/install.sh"
+status="$(run_script "${work}/homebrew-good.sh")"
+expect_equal 'homebrew: a matching hash installs it as the runner user' "0 yes" "${status} $(installed brew)"
+expect_equal 'homebrew: a non-root run does not hand off' "no" "$(recorded runuser)"
 
 # Docker: a copy of the script has the hash of the test key.
 docker_script="${ROOT}/.devcontainer/build_files/packages/docker.sh"
