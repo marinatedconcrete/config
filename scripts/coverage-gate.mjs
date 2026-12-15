@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  globSync,
   readFileSync,
   readdirSync,
   rmSync,
@@ -139,18 +140,23 @@ export function listComponents(root) {
     .sort();
 }
 
-// A suite names its test files with globs that end in ".test.mjs", such as
-// "*.test.mjs". A suite needs at least one file that fits.
+// A suite names its test files with node --test globs, such as "*.test.mjs". A
+// suite needs at least one file that its globs match. node --test treats a glob
+// that matches no file as an empty suite with no test, and exits 0. The match
+// uses the node glob of Node 22, because node --test uses the same matcher. A
+// directory named "a.test.mjs" and the literal "a.test.mjs" are different.
 export function suiteHasTest(root, suite) {
-  let names;
   try {
-    names = readdirSync(path.join(root, suite.directory));
+    return suite.tests.some(
+      (glob) =>
+        globSync(glob, {
+          cwd: path.join(root, suite.directory),
+          withFileTypes: true,
+        }).filter((entry) => entry.isFile()).length > 0,
+    );
   } catch {
     return false;
   }
-  return suite.tests.some((glob) =>
-    names.some((name) => name.endsWith(glob.replace(/^\*/, ""))),
-  );
 }
 
 export function listTestDirs(root) {
@@ -498,6 +504,17 @@ export function main({
     { pathEnv, uid },
   );
   if (kcov.error) errors.push(kcov.error);
+  // Check the suite before its run. node --test exits 0 for a glob that
+  // matches no file and for a file that runs no test, so a run alone cannot
+  // show a suite with no test.
+  errors.push(
+    ...thresholds.node.flatMap((suite) => {
+      if (suiteHasTest(root, suite)) return [];
+      return [
+        `Suite "${suite.name}" in ${suite.directory} has no test file. Add a test file or remove the suite.`,
+      ];
+    }),
+  );
   errors.push(
     ...thresholds.node.flatMap((suite, index) => {
       const lcovFile = lcovDir

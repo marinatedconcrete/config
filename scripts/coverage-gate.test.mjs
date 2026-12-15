@@ -132,7 +132,7 @@ test("a nested component matches its test directory for the test-directory check
   assert.deepEqual(errors, []);
 });
 
-test("suiteHasTest finds a test file and reports a suite with no test file", () => {
+test("suiteHasTest uses the node glob match of the suite tests", () => {
   const { dir, root } = makeRepo(goodThresholds());
   try {
     const suite = goodThresholds().node[0];
@@ -142,6 +142,21 @@ test("suiteHasTest finds a test file and reports a suite with no test file", () 
       false,
     );
     assert.equal(suiteHasTest(root, { ...suite, directory: "gone" }), false);
+    // "a.test.mjs" is a glob that matches one path. The file "other-a.test.mjs"
+    // is not a match for it, and a directory with that name is not a file.
+    writeFileSync(path.join(root, "node/other-a.test.mjs"), "");
+    writeFileSync(path.join(root, "node/a.test.mjs"), "");
+    assert.equal(suiteHasTest(root, { ...suite, tests: ["a.test.mjs"] }), true);
+    assert.equal(
+      suiteHasTest(root, { ...suite, tests: ["b.test.mjs"] }),
+      false,
+    );
+    rmSync(path.join(root, "node/a.test.mjs"));
+    mkdirSync(path.join(root, "node/a.test.mjs"));
+    assert.equal(
+      suiteHasTest(root, { ...suite, tests: ["a.test.mjs"] }),
+      false,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -1375,6 +1390,43 @@ test("main returns 1 when a component has no test and no matrix entry", () => {
       }),
     );
     assert.equal(code, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main returns 1 and names the suite that runs no test", () => {
+  // A suite whose glob matches no file prints "Coverage gate passed" and
+  // returns 0 without a check. This case is the reviewer report on #1463.
+  const thresholds = goodThresholds();
+  thresholds.node.push({
+    name: "empty",
+    directory: "node",
+    tests: ["missing-*.test.mjs"],
+    include: ["*.mjs"],
+    exclude: ["*.test.mjs"],
+    lines: 0,
+    branches: 0,
+    functions: 0,
+  });
+  const { dir, root } = makeRepo(thresholds);
+  try {
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const result = withCapturedStderr(() =>
+      asStandaloneGate(() =>
+        main({
+          root,
+          argv: ["node", "gate.mjs"],
+          pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+          uid: 1000,
+        }),
+      ),
+    );
+    assert.equal(result.value, 1);
+    assert.match(result.output, /"empty"/);
+    assert.match(result.output, /has no test file/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
