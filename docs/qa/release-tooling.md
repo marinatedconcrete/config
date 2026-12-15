@@ -12,7 +12,9 @@ Use it to review a change to any of these files:
 - `.github/scripts/release-latest.sh`. This script tells the `devcontainer-base` workflow whether a draft release becomes the Latest release.
 - `release-please-config.json` and `.release-please-manifest.json`. These files list each released package and its current version.
 - `scripts/coverage-gate.mjs` and `.coverage-thresholds.json`. This script runs the Node suites, the shell tests, and the component test check. When all checks pass and you specify `--badge-dir`, it writes the badge files. Its tests are in `scripts/coverage-gate.test.mjs`.
-  The gate also fails a Node suite whose test glob matches no file, and a test directory under `kustomization/tests` that names no component. A new test file for an existing suite needs no change. A new suite needs an entry in `.coverage-thresholds.json` in the same pull request. A new component test directory needs a matching component, or its name on the component allowlist. Remove the allowlist entry of a component when you add its test.
+  The gate also fails a Node suite whose test glob matches no file. A new test file for an existing suite needs no change. A new suite needs an entry in `.coverage-thresholds.json` in the same pull request.
+
+  The gate also fails a component test directory that matches no component. Each directory under `kustomization/tests` that contains `test.yml` must have a matching component and an entry in the `kustomization-test` matrix of `.github/workflows/ci.yml`. A new component test directory needs no threshold entry. A component on the allowlist in `.coverage-thresholds.json` must not have a test directory or a matrix entry. When you add the test directory and the matrix entry of a component such as `redis` that is on the allowlist, remove the component from the allowlist in the same pull request.
 
 The release workflows in `.github/workflows` call these files.
 Review a change to these workflows with this page also.

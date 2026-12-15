@@ -157,6 +157,21 @@ test("suiteHasTest uses the node glob match of the suite tests", () => {
       suiteHasTest(root, { ...suite, tests: ["a.test.mjs"] }),
       false,
     );
+    // A nested glob matches a file under a subdirectory, as node --test does.
+    mkdirSync(path.join(root, "node/sub"));
+    writeFileSync(path.join(root, "node/sub/n.test.mjs"), "");
+    assert.equal(
+      suiteHasTest(root, { ...suite, tests: ["**/*.test.mjs"] }),
+      true,
+    );
+    assert.equal(
+      suiteHasTest(root, { ...suite, tests: ["sub/*.test.mjs"] }),
+      true,
+    );
+    assert.equal(
+      suiteHasTest(root, { ...suite, tests: ["gone/*.test.mjs"] }),
+      false,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -143,8 +143,9 @@ export function listComponents(root) {
 // A suite names its test files with node --test globs, such as "*.test.mjs". A
 // suite needs at least one file that its globs match. node --test treats a glob
 // that matches no file as an empty suite with no test, and exits 0. The match
-// uses the node glob of Node 22, because node --test uses the same matcher. A
-// directory named "a.test.mjs" and the literal "a.test.mjs" are different.
+// uses globSync from node:fs, because node --test uses the same matcher. A
+// directory named "a.test.mjs" and the literal "a.test.mjs" are different, so
+// the check keeps a match only when it is a file.
 export function suiteHasTest(root, suite) {
   try {
     return suite.tests.some(
