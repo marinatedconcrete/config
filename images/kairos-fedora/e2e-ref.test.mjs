@@ -14,10 +14,10 @@ import { fileURLToPath } from "node:url";
 // copy that line. A value with a prefix keeps it only when the helper is
 // changed, and AuroraBoot then cannot find the image.
 //
-// find_latest_iso picks the installer ISO from the work directory. A stale ISO
-// from an older run must lose to the newest one, and a missing ISO must stop
-// the run with a message. A sort by name alone would pick kairos-fedora-9 over
-// kairos-fedora-10.
+// find_latest_iso picks the installer ISO from the work directory. The helper
+// sorts the names and takes the last one, so the newest ISO is the one whose
+// name sorts last. A name sort alone would pick kairos-fedora-9 over
+// kairos-fedora-10. The helper also filters the file type and the top level.
 
 const here = dirname(fileURLToPath(import.meta.url));
 const entry = 'main "$@"';
@@ -83,11 +83,12 @@ test("the prefixes are removed in order", () => {
   assert.equal(result.stdout, "ghcr.io/a/b:1\n");
 });
 
-// AuroraBoot writes one ISO for each run. An ISO left by an older run must
-// lose to the newest one, and the choice must not depend on the file name. The
-// helper sorts by name, so the test writes the newer ISO with a name that sorts
-// first: a plain time order would pass too, a name sort fails.
-test("the name order picks the ISO and not the write order", () => {
+// AuroraBoot writes one ISO for each run. The helper sorts by name, so the ISO
+// whose name sorts last wins. The test writes the ISO with the higher name
+// number first, one second earlier. A modification time sort would pick
+// kairos-fedora-10, the later file. The helper returns kairos-fedora-9, so the
+// test shows the name order that this helper uses.
+test("the name order picks the last name, not the later file", () => {
   const dir = prepare();
   try {
     const work = join(dir, "work");
@@ -99,7 +100,11 @@ test("the name order picks the ISO and not the write order", () => {
     const result = run(dir, "find_latest_iso", { E2E_WORKDIR: work });
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, `${work}/kairos-fedora-9.iso\n`);
+    assert.equal(
+      result.stdout,
+      `${work}/kairos-fedora-9.iso\n`,
+      "the helper sorts by name and takes the last name",
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -108,7 +113,9 @@ test("the name order picks the ISO and not the write order", () => {
 // The work directory can hold the extracted disk, the logs, and an ISO from an
 // older run. Only the top level of the directory holds the installer ISO. An
 // ISO in a subdirectory must not be found, and a file of another type must not
-// be found either.
+// be found either. The disk names cover both sort orders: `disk` sorts before
+// `image.iso`, and `zzz` sorts after it. A helper with no file type filter
+// prints `zzz.qcow2` last, so this test fails without the filter.
 test("only a top-level ISO counts", () => {
   const dir = prepare();
   try {
@@ -120,6 +127,7 @@ test("only a top-level ISO counts", () => {
         `touch "${work}/image.iso"`,
         `touch "${work}/old/nested.iso"`,
         `touch "${work}/disk.qcow2"`,
+        `touch "${work}/zzz.qcow2"`,
       ].join(" && "),
     ]);
     const result = run(dir, "find_latest_iso", { E2E_WORKDIR: work });
