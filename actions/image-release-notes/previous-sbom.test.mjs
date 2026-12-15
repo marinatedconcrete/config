@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -328,6 +329,30 @@ test("an empty component stops the script before it calls GitHub", () => {
     const result = run(env, ["--component", "", "--directory", env.out]);
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /--component is required/);
+  } finally {
+    rmSync(env.dir, { recursive: true, force: true });
+  }
+});
+
+// The require_cmd helper stops the script when a command is missing. PATH in
+// this test holds only jq, so the script cannot find gh. The interpreter path
+// is absolute, because a bare "bash" would also need PATH.
+test("a missing gh command stops the script with a message", () => {
+  const env = setup({ releases: [] });
+  const bin = join(env.dir, "no-gh");
+  mkdirSync(bin);
+  cpSync("/bin/true", join(bin, "jq"));
+  try {
+    const result = spawnSync(
+      "/bin/bash",
+      [scriptPath, "--component", "app", "--directory", env.out],
+      {
+        encoding: "utf8",
+        env: { ...process.env, PATH: bin, STUB_DIR: env.dir },
+      },
+    );
+    assert.equal(result.status, 1, `${result.status}: ${result.stderr}`);
+    assert.match(result.stderr, /missing required command: gh/);
   } finally {
     rmSync(env.dir, { recursive: true, force: true });
   }
