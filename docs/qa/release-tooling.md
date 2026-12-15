@@ -13,6 +13,8 @@ Use it to review a change to any of these files:
 - `release-please-config.json` and `.release-please-manifest.json`. These files list each released package and its current version.
 - `scripts/coverage-gate.mjs` and `.coverage-thresholds.json`. This script runs the Node suites, the shell tests, and the component test check. When all checks pass and you specify `--badge-dir`, it writes the badge files. Its tests are in `scripts/coverage-gate.test.mjs`.
 
+The page also covers `scripts/pr-metrics.mjs`. The `PR Metrics` workflow runs this script each week, and its tests are in `scripts/pr-metrics.test.mjs`.
+
 The release workflows in `.github/workflows` call these files.
 Review a change to these workflows with this page also.
 
