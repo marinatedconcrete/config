@@ -11,7 +11,7 @@ configMapGenerator:
       - entrypoint.sh
 images:
   - name: busybox
-    newTag: 1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+    newTag: 1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
   - name: docker.io/library/docker
     newTag: 29.10.2-dind-rootless@sha256:050be9f76fef6484506bdafa3ff56fe4632d37dbc0c6ae961cf85be06a89da1a
   - name: ghcr.io/marinatedconcrete/e2fsprogs
