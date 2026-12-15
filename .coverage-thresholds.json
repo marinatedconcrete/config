@@ -31,6 +31,16 @@
       "functions": 0
     },
     {
+      "name": "image-references",
+      "directory": "actions/image-release-notes",
+      "tests": ["image-references.test.mjs"],
+      "include": ["image-references.mjs"],
+      "exclude": ["*.test.mjs", "node_modules/**"],
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "name": "scripts",
       "directory": "scripts",
       "tests": ["*.test.mjs"],
