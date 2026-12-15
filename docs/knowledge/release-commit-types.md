@@ -14,13 +14,15 @@ scope:
 A commit makes a release of a package when both of these conditions are true:
 
 - The commit changes a file in the package path. `packages` in `release-please-config.json` lists the paths.
-- The commit type is in `changelog-sections` in `release-please-config.json`, and its entry is visible. An entry with `hidden: true` is listed but makes no release on its own.
+- The commit type has a visible section in `changelog-sections` in `release-please-config.json`. An entry with `hidden: true` is listed but its section is not visible.
 
-The types in `changelog-sections` are `style`, `feat`, `fix`, `docs`, `build`, and `chore`. The entry for `style` has `hidden: true`. The other five entries are visible. The title check also accepts `test`, `refactor`, `ci`, `perf`, and `revert`. These five types are not in `changelog-sections`, so a commit of one of them does not make a release. Their change goes out with the next release of the package.
+The types in `changelog-sections` are `style`, `feat`, `fix`, `docs`, `build`, and `chore`. The entry for `style` has `hidden: true`, so its section, Formatting, is not visible. The other five sections are visible: Features, Bug Fixes, Documentation Updates, and Other Changes. The title check also accepts `test`, `refactor`, `ci`, `perf`, and `revert`. These five types are not in `changelog-sections`, so a commit of one of them does not make a release. Their change goes out with the next release of the package.
 
-A hidden section does not make a release. A `style` commit that stands alone, or beside only the five types above, adds no line to the release notes. Release Please then skips the release, and the version does not change. A `style` commit makes a release pull request only when the package also has a commit that writes a visible section. That release pull request has no Formatting section.
+A visible section in the package is what starts a release. A `style` commit adds no visible line to the release notes. A package whose commits are all `style`, or `style` beside the five types above, has no visible section, so Release Please skips the release and the version does not change. A `style` commit makes a release pull request only when another commit in the package writes a visible section. That release pull request has no Formatting section.
 
-Two exceptions make a release with any type: a breaking change (`!` or a `BREAKING CHANGE:` footer), and a `Release-As:` footer. A breaking `style` commit also writes a Formatting section to its notes. A `Release-As:` commit of the five types above writes a section with the name of its type, such as `test`.
+A breaking `style` commit is the exception. A `style` commit with `!` or a `BREAKING CHANGE:` footer writes a Formatting section and starts a release on its own. The cited test does not cover this case. It passes one nonbreaking `style` commit, a `docs` commit, and `style` beside `fix`, so it shows only that a nonbreaking `style` commit makes no release. A probe on release-please 17.11.2 with this `changelog-sections` confirms both cases: a breaking `style` commit returns a release pull request whose notes are the BREAKING CHANGES and Formatting sections, and a nonbreaking `style` commit returns `undefined`.
+
+A `Release-As:` footer forces the stated version and opens a release pull request even when the package has no visible section. The commit that carries the footer appears in the notes under the name of its section: Formatting for a `style` commit, or the type name itself, such as `test`, for a type outside `changelog-sections`. The other visible sections of the package appear as usual.
 
 Thus a `docs` change to a component `README.md` makes a release of that component.
 
