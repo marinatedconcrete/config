@@ -393,9 +393,20 @@ release-scripts-test:
     bash .github/scripts/release-latest.test.sh
     bash .github/scripts/download-integrity.test.sh
 
+# Run the Node.js unit tests of the components. These tests do not need Minikube.
+[group('test')]
+component-units-test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    find kustomization/tests -name "*.test.mjs" -print | sort | while read -r test_file; do
+        echo -n "Running the Node.js test of ${test_file}..."
+        node --test "${test_file}"
+        echo "{{ BOLD + GREEN }}OK{{ NORMAL }}"
+    done
+
 # Run all tests..
 [group('test')]
-test: kustomization-tests release-scripts-test
+test: kustomization-tests release-scripts-test component-units-test
 
 # Generate the release notes and the SBOM for an image.
 [group('release')]
