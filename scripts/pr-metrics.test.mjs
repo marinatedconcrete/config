@@ -136,7 +136,7 @@ test("ignores pull requests from the release app even with the Hive label", () =
 
 test("summarize uses a replacement label list and drops the default labels", () => {
   const pullRequests = [
-    pr("MERGED", "2026-06-01T00:00:00Z", HIVE_PR_LABELS[0]),
+    pr("CLOSED", "2026-06-01T00:00:00Z", HIVE_PR_LABELS[0]),
     pr("MERGED", "2026-06-01T00:00:00Z", "author/other"),
   ];
   const replaced = summarize(pullRequests, {
@@ -145,12 +145,14 @@ test("summarize uses a replacement label list and drops the default labels", () 
     labels: ["author/other"],
   });
   assert.equal(replaced.allTime.merged, 1);
+  assert.equal(replaced.allTime.closedUnmerged, 0);
   assert.match(
     renderSummary(replaced, ["author/other"]),
     /Pull requests with one of these labels: `author\/other`\./,
   );
   const defaults = summarize(pullRequests, { now, windowDays: 30 });
-  assert.equal(defaults.allTime.merged, 1);
+  assert.equal(defaults.allTime.merged, 0);
+  assert.equal(defaults.allTime.closedUnmerged, 1);
   assert.match(renderSummary(defaults), /`author\/hive`, `author\/clanker`/);
 });
 
@@ -297,7 +299,7 @@ test("main prints the summary and does not write a file without --summary-file",
   assert.deepEqual(written, []);
 });
 
-test("main prints and writes nothing when the summary file write fails", async () => {
+test("main prints the summary before the summary file write fails", async () => {
   const logged = [];
   const written = [];
   await assert.rejects(
