@@ -88,6 +88,10 @@ For an image, check these items.
   `images/kairos-fedora/build_files/configure.sh` sets the services and the firewall ports.
 - A change to `kairos-fedora` keeps the cloud datasource warning in `images/kairos-fedora/README.md` accurate.
 - New workflow permissions are the least that the job needs.
+- A job that runs on `ubuntu-24.04-firewall` grants `contents: read`.
+  A job with no `contents: read` runs without an egress policy, with no warning.
+  Ten jobs use this runner today.
+  See [the egress firewall note](../knowledge/github-actions-egress-firewall-tls.md).
 - A new third-party GitHub Action is pinned to a commit SHA with a version comment.
   See the known gaps.
 
