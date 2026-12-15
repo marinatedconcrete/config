@@ -11,7 +11,7 @@ Use it to review a change to any of these files:
 - `.github/scripts/publish-draft-release.sh`. The `devcontainer-base` workflow uses this script to publish its draft release.
 - `.github/scripts/release-latest.sh`. This script tells the `devcontainer-base` workflow whether a draft release becomes the Latest release.
 - The shell tests in `.github/scripts/`. The `release-scripts-test` recipe runs `publish-draft-release.test.sh` and `release-latest.test.sh`. It also runs `download-integrity.test.sh`, which checks the hash guard of each package install script and the hash and interruption guards of the `init.sh` key download.
-- The `*.test.mjs` files in `.github/release/` and `scripts/`. These files hold the unit tests of the two directories.
+- The `*.test.mjs` files in `.github/release/` and `scripts/`. These files hold the unit tests of the two directories. The `coverage-gate` workflow runs the gate on each push, and `npm test --prefix .github/release` runs the `.github/release` files on their own.
 - `release-please-config.json` and `.release-please-manifest.json`. These files list each released package and its current version.
 - `scripts/coverage-gate.mjs` and `.coverage-thresholds.json`. This script runs the Node suites, the shell tests, and the component test check. When all checks pass and you specify `--badge-dir`, it writes the badge files. Its tests are in `scripts/coverage-gate.test.mjs`.
 
