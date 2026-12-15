@@ -83,6 +83,21 @@ export function checkComponents({
   return errors;
 }
 
+// A test directory needs a component. The coverage gate does not run a
+// component test, so a test directory of no component still leaves the
+// component undeclared. Report it, so a directory never passes unseen.
+export function checkTestDirs({ components, testDirs }) {
+  const errors = [];
+  const knownNames = new Set(components.map((entry) => testNameFor(entry)));
+  for (const name of new Set(testDirs)) {
+    if (knownNames.has(name)) continue;
+    errors.push(
+      `Test directory "${TESTS_DIR}/${name}" has no component. Add the component or remove the test.`,
+    );
+  }
+  return errors;
+}
+
 // Read the list under "matrix: kustomization-test:" in the CI file. The file must hold
 // one plain list of unquoted names. Any other shape throws, so a change in the
 // CI file never makes the check pass by accident.
@@ -122,6 +137,20 @@ export function listComponents(root) {
     .filter((entry) => path.basename(entry) === "kustomization.yml")
     .map((entry) => path.dirname(entry).split(path.sep).join("/"))
     .sort();
+}
+
+// A suite names its test files with globs that end in ".test.mjs", such as
+// "*.test.mjs". A suite needs at least one file that fits.
+export function suiteHasTest(root, suite) {
+  let names;
+  try {
+    names = readdirSync(path.join(root, suite.directory));
+  } catch {
+    return false;
+  }
+  return suite.tests.some((glob) =>
+    names.some((name) => name.endsWith(glob.replace(/^\*/, ""))),
+  );
 }
 
 export function listTestDirs(root) {
@@ -502,15 +531,19 @@ export function main({
 
   console.log("\n== Component tests");
   try {
+    const components = listComponents(root);
+    const testDirs = listTestDirs(root);
+    const matrixEntries = parseMatrixEntries(
+      readFileSync(path.join(root, CI_WORKFLOW), "utf8"),
+    );
     errors.push(
       ...checkComponents({
-        components: listComponents(root),
-        testDirs: listTestDirs(root),
-        matrixEntries: parseMatrixEntries(
-          readFileSync(path.join(root, CI_WORKFLOW), "utf8"),
-        ),
+        components,
+        testDirs,
+        matrixEntries,
         allowlist: thresholds.components.allowlist.map((entry) => entry.name),
       }),
+      ...checkTestDirs({ components, testDirs }),
     );
   } catch (error) {
     errors.push(error.message);

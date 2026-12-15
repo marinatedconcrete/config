@@ -19,6 +19,8 @@ import {
   UsageError,
   addCounts,
   checkComponents,
+  checkTestDirs,
+  suiteHasTest,
   badgeFiles,
   checkShellCoverage,
   coverageBadge,
@@ -110,6 +112,64 @@ test("an allowlist entry for a missing component fails", () => {
   const errors = checkComponents({ ...base, allowlist: ["redis", "gone"] });
   assert.equal(errors.length, 1);
   assert.match(errors[0], /"gone" is not a component/);
+});
+
+test("a test directory with no component fails", () => {
+  const errors = checkTestDirs({
+    components: base.components,
+    testDirs: [...base.testDirs, "unifi-network-application"],
+  });
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /"kustomization\/tests\/unifi-network-application"/);
+  assert.match(errors[0], /has no component/);
+});
+
+test("a nested component matches its test directory for the test-directory check", () => {
+  const errors = checkTestDirs({
+    components: base.components,
+    testDirs: base.testDirs,
+  });
+  assert.deepEqual(errors, []);
+});
+
+test("suiteHasTest finds a test file and reports a suite with no test file", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    const suite = goodThresholds().node[0];
+    assert.equal(suiteHasTest(root, suite), true);
+    assert.equal(
+      suiteHasTest(root, { ...suite, tests: ["no-*.test.mjs"] }),
+      false,
+    );
+    assert.equal(suiteHasTest(root, { ...suite, directory: "gone" }), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main passes a repository with a test file for each suite and a test directory for each component", () => {
+  // The cases above check the text of a gate error. This case checks the exit
+  // code. A new gate check that reports a false error turns the exit code of
+  // this valid repository to 1.
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const result = withCapturedStderr(() =>
+      asStandaloneGate(() =>
+        main({
+          root,
+          argv: ["node", "gate.mjs"],
+          pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+          uid: 1000,
+        }),
+      ),
+    );
+    assert.equal(result.value, 0, result.output);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 // The thresholds file holds an allowlist entry as an object with a name and a
@@ -1302,6 +1362,36 @@ test("main returns 1 when a component has no test and no matrix entry", () => {
     writeFileSync(
       path.join(root, "kustomization/components/redis/kustomization.yml"),
       "resources: []\n",
+    );
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const code = asStandaloneGate(() =>
+      main({
+        root,
+        argv: ["node", "gate.mjs"],
+        pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+        uid: 1000,
+      }),
+    );
+    assert.equal(code, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main returns 1 when a test directory has no component", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    mkdirSync(
+      path.join(root, "kustomization/tests/unifi-network-application"),
+      {
+        recursive: true,
+      },
+    );
+    writeFileSync(
+      path.join(root, "kustomization/tests/unifi-network-application/test.yml"),
+      "---\n",
     );
     const stub = path.join(dir, "stub");
     mkdirSync(stub);
