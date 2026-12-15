@@ -105,8 +105,15 @@ function splitKey(text) {
   };
 }
 
+// Keys a mapping can never hold. The YAML parser treats "<<" as a merge key,
+// and it ignores a repeated key in one mapping, so either one is a way to hide
+// a second step, a second input, or a second value. No document in the action
+// package has a use for them.
+const noOpKeys = new Set(["<<"]);
+
 // Build one node from the rows. A mapping has keys at one indent. A sequence
-// takes the deeper rows of each item as that item's fields.
+// takes the deeper rows of each item as that item's fields. A merge key or a
+// repeated key in one mapping fails the test, because the parser drops it.
 function block(list, start, indent) {
   const children = [];
   let at = start;
@@ -124,6 +131,7 @@ function block(list, start, indent) {
     }
     return { children, at, seq: true };
   }
+  const seen = new Set();
   while (at < list.length && list[at].indent === indent && !list[at].seq) {
     const row = list[at];
     const key = splitKey(row.text);
@@ -132,6 +140,15 @@ function block(list, start, indent) {
       at += 1;
       continue;
     }
+    assert.ok(
+      !noOpKeys.has(key.key),
+      `the document has the key "${key.key}", which a YAML parser drops`,
+    );
+    assert.ok(
+      !seen.has(key.key),
+      `the document has the key "${key.key}" twice in one mapping`,
+    );
+    seen.add(key.key);
     const node = { key: key.key, value: row.block ?? key.value, children: [] };
     at += 1;
     if (node.value === "" && at < list.length && list[at].indent > indent) {
