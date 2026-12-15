@@ -74,7 +74,7 @@ Follow these rules for the block. The `Update Release PRs` step runs Release Ple
 2. Compare the version in the title with the new version in `.release-please-manifest.json` for that path. They must match.
 3. Compute the expected tag with the settings of the package. A setting of the package replaces the top-level setting.
    - The tag is the package name, then `tag-separator`, then the version. `include-v-in-tag` adds a `v` before the version.
-   - The packages in `images/`, `actions/image-release-notes`, and `renovate` set `include-v-in-tag` to `false` and `tag-separator` to `-`. The tag of `renovate-config` 2.10.0 is `renovate-config-2.10.0`.
+   - The packages in `images/`, `actions/image-release-notes`, `actions/verify-image`, and `renovate` set `include-v-in-tag` to `false` and `tag-separator` to `-`. The tag of `renovate-config` 2.10.0 is `renovate-config-2.10.0`. The tag of `verify-image` 1.0.0 is `verify-image-1.0.0`.
    - A package with no setting uses the top-level values, which are `@` and a `v`. The tag of `kustomize-paperless` 2.2.1 is `kustomize-paperless@v2.2.1`.
 4. Check that no tag with that name exists before the merge. If one exists, ask a named maintainer to decide.
 
