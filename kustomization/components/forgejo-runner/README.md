@@ -38,12 +38,39 @@ See the [base](base/README.md) for its format.
 
 ## Upgrade
 
-Sync the runner namespaces, which hold the connection managers, before or with the operator.
-The new operator does not make the job executor `Pod` again, and an old connection manager needs it.
+Follow this order when you move to v0.9.0 of the operator.
+The [upstream instructions](https://code.tswn.us/marinatedconcrete/forgejo-runner-operator/src/tag/v0.9.0/README.md#upgrading-from-v0-8-1) give the detail for each step.
+Later releases can add steps, so read the upstream notes for your target version.
 
-A connection manager of v0.8.0 removes the job executor `Pod` of each `Worker` that it serves.
-A connection manager of v0.7.0 still needs that `Pod`.
-Thus managers of the two versions must never serve the same `Worker`, also for a short time during the rollout.
-A sync of the namespace does not make that true, because the managers do not restart at the same time.
-If two `Connection` objects share a `Worker`, give each `Connection` its own `Worker` before the upgrade.
-See the [migration notes of the operator](https://code.tswn.us/marinatedconcrete/forgejo-runner-operator/pulls/299).
+The `operator` component holds the CRDs, the cluster RBAC, and the operator `Deployment`.
+The `base` component and the worker parts, in each runner namespace, hold the namespace RBAC and the connection managers.
+The `base` component also pins the connection manager image.
+A sync of a runner namespace therefore rolls its managers.
+
+1. Pause the queues that the operator serves.
+   Let running jobs finish.
+2. Check that v0.8.x finished the migration.
+   A `Worker` must have no `<worker>-job-executor` `Pod`, and no legacy metrics `Service` or monitor.
+   Check every `Worker`, also an unbound one and one with a pinned manager image.
+   Stop if any of these remain.
+   v0.9.0 does not clean them up.
+3. Remove `spec.jobExecutor` and `spec.metrics` from each `Worker` in your overlays and in the cluster.
+   Keep the metrics settings on the `Connection`.
+   Remove `--job-executor-image` and `FORGEJO_RUNNER_OPERATOR_JOB_EXECUTOR_IMAGE` from your operator patches.
+   The operator does not start with the removed flag.
+4. Apply the CRDs and the RBAC.
+   Do this before the operator and the managers run v0.9.0.
+5. Sync the `operator` component and wait until the new operator is ready.
+6. Sync each runner namespace, to roll the connection managers.
+   Roll every manager, also one with a pinned image.
+   Older managers can overwrite the new status fields until they exit.
+7. Verify the result.
+   Check the running manager images, and check for stranded assignments.
+   Then open the queues.
+
+The upstream notes list more checks for v0.9.0.
+These cover the `workflow` container image in the `spec.podTemplate` of a `Worker`, and the `idleCapacity` setting.
+See the [upstream instructions](https://code.tswn.us/marinatedconcrete/forgejo-runner-operator/src/tag/v0.9.0/README.md#upgrading-from-v0-8-1) and the section on [Connection status writers](https://code.tswn.us/marinatedconcrete/forgejo-runner-operator/src/tag/v0.9.0/README.md#upgrading-connection-status-writers).
+
+Do not roll back after the managers write the new status.
+Drain the jobs and finish the cleanup first.
