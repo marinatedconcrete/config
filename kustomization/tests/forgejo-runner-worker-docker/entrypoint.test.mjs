@@ -64,8 +64,8 @@ function withTree(actions) {
   return dir;
 }
 
-function run(dir) {
-  return spawnSync("/bin/sh", ["./entrypoint.sh"], {
+function run(dir, args) {
+  return spawnSync("/bin/sh", ["./entrypoint.sh", ...(args || [])], {
     cwd: dir,
     encoding: "utf8",
     env: {
@@ -188,17 +188,17 @@ test("a virtiofs /var/lib/docker gets a loop mount of the scratch image", () => 
   );
 });
 
-test("a host where the df call fails still tries the mount", () => {
+test("a host where the df call fails skips the mount", () => {
   const dir = withTree((d) => {
     writeFileSync(join(d, "dev-kmsg"), "");
     writeFileSync(join(d, "calls"), "");
-    // This host prints the error to stderr and exits 0, so the script compares
-    // an empty string and skips the mount. On an error that ends the pipeline
-    // before awk, the condition would be true and the mount would run.
+    // The stub writes to stderr only, then exits 1. The script does not capture
+    // stderr, so awk reads no line and prints nothing. The comparison is false,
+    // so the script skips the mount and the directory is not made.
     stub(
       d,
       "df",
-      'printf "df: /var/lib/docker: No such file or directory\\n" >&2; printf "src ext4\\n"',
+      'printf "df: /var/lib/docker: No such file or directory\\n" >&2; exit 1',
     );
     dockerd(d);
     recorder(d, "mknod");
@@ -206,9 +206,13 @@ test("a host where the df call fails still tries the mount", () => {
   });
   const result = run(dir);
   const recorded = calls(dir);
+  const created = existsSync(join(dir, "var-lib-docker"));
   rmSync(dir, { recursive: true, force: true });
   assert.equal(result.status, 0, result.stderr);
+  // dockerd starts on a directory that the script did not mount.
+  assert.equal(result.stdout, "dockerd started\n");
   assert.equal(recorded, "");
+  assert.equal(created, false);
   // The script does not capture the stderr of df, so the error text of a
   // host passes through unchanged.
   assert.equal(
@@ -224,13 +228,24 @@ test("the script makes the /var/lib/docker directory before the mount", () => {
     stub(d, "df", 'printf "src ext4\\nsrc virtiofs\\n"');
     dockerd(d);
     recorder(d, "mknod");
-    recorder(d, "mount");
+    // The mount stub fails when its target directory does not exist yet, so a
+    // mount moved before the mkdir ends the script with a nonzero status.
+    stub(
+      d,
+      "mount",
+      `printf "mount-context $*\\n" >> "${join(d, "calls")}"; [ -d "${join(d, "var-lib-docker")}" ] || exit 33`,
+    );
   });
   assert.equal(existsSync(join(dir, "var-lib-docker")), false);
-  run(dir);
-  const created = existsSync(join(dir, "var-lib-docker"));
+  const result = run(dir);
+  const recorded = calls(dir);
   rmSync(dir, { recursive: true, force: true });
-  assert.equal(created, true);
+  // The mount stub ran, so its target directory existed when the stub ran.
+  assert.equal(
+    recorded,
+    `mount-context -o loop,noatime /mnt/scratch/dind-disk.img ${join(dir, "var-lib-docker")}\n`,
+  );
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test("a failed mount stops the script before dockerd starts", () => {
@@ -278,16 +293,18 @@ test("a non-virtiofs second line does not mount the loop file", () => {
   assert.equal(created, false);
 });
 
-test("the dockerd entrypoint keeps the arguments of the script", () => {
+test("the dockerd entrypoint discards the arguments of the script", () => {
   const dir = withTree((d) => {
     writeFileSync(join(d, "dev-kmsg"), "");
     writeFileSync(join(d, "calls"), "");
     stub(d, "df", 'printf "src ext4\\n"');
+    // The exec line names no argument, so dockerd must get none even when the
+    // script gets one.
     dockerd(d, 'printf "dockerd %s\\n" "$#"');
     recorder(d, "mknod");
     recorder(d, "mount");
   });
-  const result = run(dir);
+  const result = run(dir, ["sentinel"]);
   const recorded = calls(dir);
   rmSync(dir, { recursive: true, force: true });
   assert.equal(result.status, 0, result.stderr);
