@@ -1440,13 +1440,16 @@ test("main returns 1 and names an empty matrix list", () => {
 
 // A process can start without PATH. The gate and prepareKcov then read an
 // empty PATH, not an undefined value, so the gate names the missing kcov.
+// Assigning undefined back would store the string "undefined". Delete the
+// variable when it was absent, and restore the saved value otherwise.
 function withoutPath(fn) {
   const saved = process.env.PATH;
   delete process.env.PATH;
   try {
     return fn();
   } finally {
-    process.env.PATH = saved;
+    if (saved === undefined) delete process.env.PATH;
+    else process.env.PATH = saved;
   }
 }
 
