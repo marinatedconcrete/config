@@ -453,19 +453,57 @@ test("action.yml reads only declared inputs and declared step outputs", () => {
   };
   const bad = [];
   walk(action(), (node) => {
-    for (const expression of (node.value ?? "").matchAll(/\$\{\{(.*?)\}\}/g)) {
-      const text = expression[1].trim();
-      const input = /^inputs\.([\w-]+)$/.exec(text);
-      if (input && declared[input[1]] === undefined) {
-        bad.push(`inputs.${input[1]}`);
+    // A step condition has no "${{ }}", so this reads each value for both
+    // forms. A misspelled name in an `if` would otherwise pass, and the step
+    // that the condition guards would never run.
+    const value = node.value ?? "";
+    for (const match of value.matchAll(/\binputs\.([\w-]+)/g)) {
+      if (declared[match[1]] === undefined) {
+        bad.push(`inputs.${match[1]}`);
       }
-      const output = /^steps\.([\w-]+)\.outputs\.([\w-]+)$/.exec(text);
-      if (output && !(stepOutputs[output[1]] ?? []).includes(output[2])) {
-        bad.push(`steps.${output[1]}.outputs.${output[2]}`);
+    }
+    for (const match of value.matchAll(
+      /\bsteps\.([\w-]+)\.outputs\.([\w-]+)/g,
+    )) {
+      if (!(stepOutputs[match[1]] ?? []).includes(match[2])) {
+        bad.push(`steps.${match[1]}.outputs.${match[2]}`);
       }
     }
   });
   assert.deepEqual(bad, []);
+});
+
+test("action.yml uploads the notes only when it has an artifact name", () => {
+  const uploads = steps(action()).filter((step) =>
+    /^actions\/upload-artifact@/.test(valueOf(step, "uses") ?? ""),
+  );
+  assert.equal(
+    uploads.length,
+    1,
+    `the action has ${uploads.length} steps that use actions/upload-artifact`,
+  );
+  const step = uploads[0];
+  // The condition has no "${{ }}". Pin it, so a change to the comparison that
+  // disables the upload fails this test.
+  assert.equal(valueOf(step, "if"), "inputs.artifact-name != ''");
+  assert.match(
+    valueOf(step, "uses"),
+    /^actions\/upload-artifact@[0-9a-f]{40}$/,
+    "the step does not pin the action to a full commit SHA",
+  );
+  const inputsOfStep = child(step, "with");
+  assert.ok(inputsOfStep !== null, "the upload step has no with mapping");
+  assert.deepEqual(keys(inputsOfStep).sort(), [
+    "if-no-files-found",
+    "name",
+    "path",
+  ]);
+  assert.equal(valueOf(inputsOfStep, "name"), "${{ inputs.artifact-name }}");
+  assert.equal(valueOf(inputsOfStep, "if-no-files-found"), "error");
+  assert.deepEqual(valueOf(inputsOfStep, "path").split("\n"), [
+    "${{ inputs.directory }}/${{ inputs.component }}-sbom.cdx.json",
+    "${{ inputs.directory }}/${{ inputs.component }}-notes.md",
+  ]);
 });
 
 test("publish/action.yml passes each input to publish.sh", () => {
