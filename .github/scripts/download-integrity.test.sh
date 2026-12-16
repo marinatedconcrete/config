@@ -60,11 +60,15 @@ version_of() {
 }
 
 # Run a script with the fake commands. The first argument is the script path.
+# The run gets a writable home directory that is not the real one. HOME is
+# cleared, so a script that runs a shell with set -u does not fail when HOME is
+# unset.
 run_script() {
   rm -rf "${work}/log"
-  mkdir -p "${work}/log"
+  mkdir -p "${work}/log" "${work}/home-runner"
   local status=0
-  FAKE_LOG="${work}/log" FAKE_FIXTURES="${work}/fixtures" HOMEBREW_PREFIX="${work}/prefix" \
+  env -u HOME HOME="${work}/home-runner" \
+    FAKE_LOG="${work}/log" FAKE_FIXTURES="${work}/fixtures" HOMEBREW_PREFIX="${work}/prefix" \
     PATH="${work}/bin:${PATH}" bash "$1" > "${work}/log/output" 2>&1 || status=$?
   printf '%s' "${status}"
 }
