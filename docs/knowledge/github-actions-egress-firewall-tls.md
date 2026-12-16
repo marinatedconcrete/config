@@ -81,6 +81,6 @@ Keep the CA bundle out of the repository. Do not commit a runner CA or a runner-
 ## See also
 
 - [GitHub early access program for the native egress firewall](https://github.com/github-early-access/actions-native-egress-firewall)
-- marinatedconcrete/config#1285, the parent rollout issue
-- marinatedconcrete/config#1310, #1311, #1312, the remaining rollout issues
-- marinatedconcrete/config#1356, the TLS passthrough request
+- marinatedconcrete/config#1285, the parent rollout issue, closed
+- marinatedconcrete/config#1310, #1311, #1312, the rollout issues for the format job, the devcontainer build, and the component tests, closed
+- marinatedconcrete/config#1356, the TLS passthrough request, closed
