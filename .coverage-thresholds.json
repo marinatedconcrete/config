@@ -59,6 +59,26 @@
       "lines": 95,
       "branches": 98,
       "functions": 95
+    },
+    {
+      "name": "coverage-gate",
+      "directory": "scripts",
+      "tests": ["coverage-gate.test.mjs"],
+      "include": ["coverage-gate.mjs"],
+      "exclude": ["*.test.mjs", "node_modules/**"],
+      "lines": 24,
+      "branches": 30,
+      "functions": 7
+    },
+    {
+      "name": "renovate-checks",
+      "directory": "scripts",
+      "tests": ["renovate-checks.test.mjs"],
+      "include": ["renovate-checks.mjs"],
+      "exclude": ["*.test.mjs", "node_modules/**"],
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
     }
   ],
   "shell": {

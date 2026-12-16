@@ -1115,6 +1115,10 @@ function makeRepo(thresholds) {
     path.join(root, "node/a.test.mjs"),
     'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { a } from "./a.mjs";\ntest("a", () => assert.equal(a, 1));\n',
   );
+  writeFileSync(
+    path.join(root, "node/b.test.mjs"),
+    'import test from "node:test";\ntest("b", () => {});\n',
+  );
   writeFileSync(path.join(root, "shell/s.sh"), "echo measured\n");
   writeFileSync(
     path.join(root, "shell/t.test.sh"),
@@ -1146,6 +1150,47 @@ function goodThresholds(overrides = {}) {
     },
     components: { allowlist: [] },
     ...overrides,
+  };
+}
+
+// A stub node that writes one lcov record, so two suites can each meet a
+// coverage floor. The badge option makes the gate pass a separate lcov file to
+// each spawn, and the stub reports a failed test on the spawn number in failAt.
+function lcovNode(dir, failAt) {
+  writeFileSync(path.join(dir, "fail-at"), String(failAt));
+  const node = path.join(dir, "node");
+  writeFileSync(
+    node,
+    `#!${REAL_BASH}
+count=0
+[[ -f '${dir}/count' ]] && count="$(cat '${dir}/count')"
+count=$((count + 1))
+printf '%s' "$count" > '${dir}/count'
+for arg in "$@"; do
+  case "$arg" in
+    --test-reporter-destination=*) lcov="\${arg#--test-reporter-destination=}" ;;
+  esac
+done
+printf 'TN:\nSF:x.mjs\nLF:1\nLH:1\nend_of_record\n' > "$lcov"
+if [[ "$count" == "${failAt}" ]]; then
+  printf 'not ok 1 - same\n'
+  exit 1
+fi
+exit 0
+`,
+  );
+  chmodSync(node, 0o755);
+  return node;
+}
+
+// Two suites that share the test directory of the pass fixture. Each suite
+// names one file.
+function twoSuites() {
+  return {
+    node: [
+      { ...goodThresholds().node[0], name: "unit-a", tests: ["a.test.mjs"] },
+      { ...goodThresholds().node[0], name: "unit-b", tests: ["b.test.mjs"] },
+    ],
   };
 }
 
@@ -1219,6 +1264,63 @@ test("main returns 1 when a Node test fails", () => {
       }),
     );
     assert.equal(code, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// A source file that no process loads counts as 0 percent, so a run that lists
+// two suites fails both. The two runs differ only in the spawn that fails. A
+// gate that reuses one node for both suites fails the second suite in the pass
+// run, and fails the first suite in the fail run.
+test("main returns 0 when each Node suite has its own node", () => {
+  const { dir, root } = makeRepo(goodThresholds(twoSuites()));
+  const badges = path.join(dir, "badges");
+  try {
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const node = lcovNode(dir, 0);
+    const code = asStandaloneGate(() =>
+      main({
+        root,
+        argv: ["node", "gate.mjs", "--badge-dir", badges],
+        pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+        uid: 1000,
+        nodeOptions: { execPath: node, stdio: "ignore" },
+      }),
+    );
+    assert.equal(code, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main returns 1 and names only the suite whose node failed", () => {
+  const { dir, root } = makeRepo(goodThresholds(twoSuites()));
+  const badges = path.join(dir, "badges");
+  try {
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const node = lcovNode(dir, 2);
+    const { value: code, output } = asStandaloneGate(() =>
+      withCapturedStderr(() =>
+        main({
+          root,
+          argv: ["node", "gate.mjs", "--badge-dir", badges],
+          pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+          uid: 1000,
+          nodeOptions: { execPath: node, stdio: "ignore" },
+        }),
+      ),
+    );
+    assert.equal(code, 1);
+    assert.match(
+      output,
+      /^- Suite "unit-b" failed \(exit code 1\)\. A test failed/m,
+    );
+    assert.doesNotMatch(output, /Suite "unit-a" failed/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

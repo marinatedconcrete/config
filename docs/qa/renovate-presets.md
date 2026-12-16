@@ -87,6 +87,8 @@ These points are specific to Renovate.
 
 - A change in update behavior needs more proof than the validator gives. See Manual QA.
   Pull request #1014 is a good example. It showed a dry run and the resulting titles.
+- A change to `scripts/renovate-checks.mjs` must keep the `renovate-checks` suite green.
+  The suite runs `scripts/renovate-checks.test.mjs` in the coverage gate.
 
 ## Automated validation coverage
 

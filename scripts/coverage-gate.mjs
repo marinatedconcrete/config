@@ -400,17 +400,19 @@ export function mergeKcov({ kcov, kcovDir, runsDir }, root) {
   );
 }
 
-export function runNodeSuite(root, suite, lcovFile, env) {
+export function runNodeSuite(
+  root,
+  suite,
+  lcovFile,
+  env,
+  { execPath = process.execPath, stdio = "inherit" } = {},
+) {
   console.log(`\n== Node coverage: ${suite.name} (${suite.directory})`);
-  const result = spawnSync(
-    process.execPath,
-    nodeCoverageArgs(suite, lcovFile),
-    {
-      cwd: path.join(root, suite.directory),
-      env,
-      stdio: "inherit",
-    },
-  );
+  const result = spawnSync(execPath, nodeCoverageArgs(suite, lcovFile), {
+    cwd: path.join(root, suite.directory),
+    env,
+    stdio,
+  });
   if (result.status === 0) return [];
   const why = result.error
     ? result.error.message
@@ -441,6 +443,7 @@ export function main({
   argv = process.argv,
   pathEnv = process.env.PATH ?? "",
   uid = process.getuid?.(),
+  nodeOptions,
 } = {}) {
   let badgeDir;
   let keepDir;
@@ -475,7 +478,7 @@ export function main({
         ? path.join(lcovDir, `${index}.info`)
         : undefined;
       if (lcovFile) lcovFiles.push(lcovFile);
-      return runNodeSuite(root, suite, lcovFile, kcov.env);
+      return runNodeSuite(root, suite, lcovFile, kcov.env, nodeOptions);
     }),
   );
 
