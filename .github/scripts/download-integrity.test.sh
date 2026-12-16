@@ -202,6 +202,33 @@ if [[ "${status}" != 0 ]]; then status=nonzero; fi
 expect_equal 'homebrew: an installer with a wrong hash is rejected' "nonzero no" "${status} $(installed brew)"
 expect_equal 'homebrew: the installer URL is pinned to a commit' 0 "$(grep -c '/Homebrew/install/HEAD/' "${brew_script}" || true)"
 
+# homebrew.sh: as root the script switches to the runner user before it
+# downloads. A fake id reports uid 0, and a fake runuser records its arguments.
+# The installer must not run in that case.
+cat > "${work}/bin/id" <<'STUB'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "-u" ]]; then printf '%s\n' "${FAKE_ID_UID:-1000}"; exit 0; fi
+exec /usr/bin/id "$@"
+STUB
+cat > "${work}/bin/runuser" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "${FAKE_LOG}/runuser"
+STUB
+chmod +x "${work}/bin/id" "${work}/bin/runuser"
+rm -rf "${work}/log"
+mkdir -p "${work}/log"
+status=0
+FAKE_ID_UID=0 FAKE_LOG="${work}/log" FAKE_FIXTURES="${work}/fixtures" HOMEBREW_PREFIX="${work}/prefix" \
+  PATH="${work}/bin:${PATH}" bash "${work}/homebrew-good.sh" > "${work}/log/output" 2>&1 || status=$?
+expect_equal 'homebrew: as root it switches to the runner user' "0 -u runner --" \
+  "${status} $(cut -d ' ' -f 1-3 "${work}/log/runuser" 2>/dev/null)"
+expect_equal 'homebrew: as root it gives the runner shell a home' 1 \
+  "$(grep -c 'HOME=/home/runner' "${work}/log/runuser" 2>/dev/null || true)"
+expect_equal 'homebrew: as root it passes the Homebrew prefix' 1 \
+  "$(grep -c "HOMEBREW_PREFIX=${work}/prefix" "${work}/log/runuser" 2>/dev/null || true)"
+expect_equal 'homebrew: as root it downloads nothing before the switch' no "$(installed urls)"
+rm -f "${work}/bin/id" "${work}/bin/runuser"
+
 # Docker: a copy of the script has the hash of the test key.
 docker_script="${ROOT}/.devcontainer/build_files/packages/docker.sh"
 rm -f "${work}"/fixtures/*
