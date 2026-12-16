@@ -35,6 +35,7 @@ The `actions/verify-image` action verifies the Sigstore signature of an image th
 - `actions/verify-image/verify.sh` checks the image reference, downloads a pinned cosign binary, checks its digest, and runs `cosign verify`.
 - `actions/verify-image/signed-images.txt` lists each signed image and the workflow that signs it.
 - `actions/verify-image/verify.test.mjs` runs `verify.sh` with stub commands and compares the table with the workflows.
+- `actions/verify-image/action-yaml.test.mjs` checks the inputs and the pinned image values in `action.yml` and in the workflow that calls the action. It runs the action in no test.
 - `actions/verify-image/renovate-manager.test.mjs` applies the regex manager in `renovate.json` to `verify.sh`.
 - `.github/workflows/verify-image.yml` runs the action on real images in a pull request.
 - `actions/verify-image/README.md` documents the input and shows the use on GitHub and on Forgejo.
