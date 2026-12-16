@@ -1437,3 +1437,24 @@ test("main returns 1 and names an empty matrix list", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// The CI matrix and the test directories of this repository must agree with
+// the components that exist. The gate checks the fixture above only through
+// the made repository, so a real component that has no test, a test
+// directory that the gate lists, or a matrix line that the parser rejects
+// can fail a push that the tests pass.
+test("the real components, test directories, and CI matrix agree", () => {
+  const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
+  const components = listComponents(root);
+  const errors = checkComponents({
+    components,
+    testDirs: listTestDirs(root),
+    matrixEntries: parseMatrixEntries(
+      readFileSync(path.join(root, ".github", "workflows", "ci.yml"), "utf8"),
+    ),
+    allowlist: JSON.parse(
+      readFileSync(path.join(root, ".coverage-thresholds.json"), "utf8"),
+    ).components.allowlist.map((entry) => entry.name),
+  });
+  assert.deepEqual(errors, []);
+});
