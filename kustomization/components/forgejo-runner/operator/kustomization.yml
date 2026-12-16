@@ -5,9 +5,9 @@ kind: Component
 images:
   - name: operator
     newName: code.tswn.us/marinatedconcrete/forgejo-runner-operator/operator
-    newTag: v0.8.1@sha256:b89d6a066c9c357434d80ea3a0e851527c850f563d55f5fd5fc2ee784eb8f2bd
+    newTag: v0.9.0@sha256:bbe54960dd4f1ce2807aa07d3b4bd78999eeec9180a7faf6a6d5f1ec0963028f
 resources:
-  - https://code.tswn.us/marinatedconcrete/forgejo-runner-operator/config/crd?ref=v0.8.1
+  - https://code.tswn.us/marinatedconcrete/forgejo-runner-operator/config/crd?ref=v0.9.0
   - certificate.yml
   - controller-manager.yml
   - deployment.yml
