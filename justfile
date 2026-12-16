@@ -355,7 +355,7 @@ e2e-kairos-fedora:
 kustomization-test component:
     #!/usr/bin/env bash
     set -euo pipefail
-    for test_file in kustomization/tests/{{ component }}/*.test.mjs; do
+    for test_file in kustomization/unit-tests/{{ component }}/*.test.mjs; do
         if [[ -f "${test_file}" ]]; then
             node --test "${test_file}"
         fi

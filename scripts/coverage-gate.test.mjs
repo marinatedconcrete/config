@@ -25,8 +25,10 @@ import {
   findOnPath,
   formatShellReport,
   kcovWrapper,
+  checkUnitTests,
   listComponents,
   listTestDirs,
+  listUnitTestDirs,
   main,
   mergeKcov,
   nodeCoverageArgs,
@@ -1081,6 +1083,36 @@ test("prepareKcov fills the PATH and the user id defaults from the process", () 
   }
 });
 
+test("main returns 1 and names the file when a unit test runs nowhere", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    writeFileSync(
+      path.join(root, "kustomization/unit-tests/factorio/broken.test.mjs"),
+      'import test from "node:test";\ntest("a", () => {});\n',
+    );
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const { value, output } = withCapturedStderr(() =>
+      asStandaloneGate(() =>
+        main({
+          root,
+          argv: ["node", "gate.mjs"],
+          pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+          uid: 1000,
+        }),
+      ),
+    );
+    assert.equal(value, 1);
+    assert.match(
+      output,
+      /kustomization\/unit-tests\/factorio\/broken\.test\.mjs/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // Make a small repository that the gate can check.
 function makeRepo(thresholds) {
   const dir = tempDir("gate-repo-");
@@ -1090,6 +1122,7 @@ function makeRepo(thresholds) {
     "shell",
     "kustomization/components/factorio",
     "kustomization/tests/factorio",
+    "kustomization/unit-tests/factorio",
     ".github/workflows",
   ]) {
     mkdirSync(path.join(root, sub), { recursive: true });
@@ -1436,4 +1469,80 @@ test("main returns 1 and names an empty matrix list", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("listUnitTestDirs returns nothing when the directory is absent", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "unit-dirs-"));
+  try {
+    assert.deepEqual(listUnitTestDirs(dir), []);
+    const tests = path.join(dir, "kustomization/unit-tests/redis");
+    mkdirSync(tests, { recursive: true });
+    writeFileSync(path.join(tests, "manifests.test.mjs"), "");
+    writeFileSync(path.join(tests, "notes.md"), "");
+    assert.deepEqual(listUnitTestDirs(dir), [
+      { name: "redis", tests: ["manifests.test.mjs"] },
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("unit check: a matrix entry and the recipe loop run a file", () => {
+  assert.deepEqual(
+    checkUnitTests({
+      dirs: [{ name: "redis", tests: ["manifests.test.mjs"] }],
+      matrixEntries: ["redis"],
+      recipeLines: [
+        "kustomization-test component:",
+        '    node --test "kustomization/unit-tests/{{ component }}/*.test.mjs"',
+      ],
+      playTexts: [],
+      suiteTests: [],
+    }),
+    [],
+  );
+});
+
+test("unit check: a play can run a file instead of the matrix", () => {
+  assert.deepEqual(
+    checkUnitTests({
+      dirs: [{ name: "redis", tests: ["manifests.test.mjs"] }],
+      matrixEntries: [],
+      recipeLines: [],
+      playTexts: [
+        '          - "{{ playbook_dir }}/../../unit-tests/redis/manifests.test.mjs"',
+      ],
+      suiteTests: [],
+    }),
+    [],
+  );
+});
+
+test("unit check: a Node suite can run a file instead of the matrix", () => {
+  assert.deepEqual(
+    checkUnitTests({
+      dirs: [{ name: "unifi", tests: ["init-mongo.test.mjs"] }],
+      matrixEntries: [],
+      recipeLines: [],
+      playTexts: [],
+      suiteTests: [["init-mongo.test.mjs"]],
+    }),
+    [],
+  );
+});
+
+test("unit check: a file with no matrix entry, play, recipe, or suite fails", () => {
+  const errors = checkUnitTests({
+    dirs: [{ name: "mosquitto", tests: ["create-password-conf.test.mjs"] }],
+    matrixEntries: [],
+    recipeLines: [],
+    playTexts: [],
+    suiteTests: [["other.test.mjs"]],
+  });
+  assert.equal(errors.length, 1);
+  assert.match(
+    errors[0],
+    /kustomization\/unit-tests\/mosquitto\/create-password-conf\.test\.mjs/,
+  );
+  assert.match(errors[0], /runs in no check/);
 });

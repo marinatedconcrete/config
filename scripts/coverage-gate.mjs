@@ -22,6 +22,7 @@ const repoRoot = path.resolve(
 );
 const COMPONENTS_DIR = "kustomization/components";
 const TESTS_DIR = "kustomization/tests";
+const UNIT_TESTS_DIR = "kustomization/unit-tests";
 const CI_WORKFLOW = ".github/workflows/ci.yml";
 const MATRIX_KEY = "kustomization-test";
 
@@ -122,6 +123,66 @@ export function listComponents(root) {
     .filter((entry) => path.basename(entry) === "kustomization.yml")
     .map((entry) => path.dirname(entry).split(path.sep).join("/"))
     .sort();
+}
+
+// Read the Node unit test files of the components. A unit test directory has
+// the name of a kustomization-test matrix entry and holds its "*.test.mjs"
+// files. The recipe kustomization-test runs these files.
+export function listUnitTestDirs(root) {
+  const base = path.join(root, UNIT_TESTS_DIR);
+  if (!existsSync(base)) return [];
+  return readdirSync(base, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => ({
+      name: entry.name,
+      tests: readdirSync(path.join(base, entry.name))
+        .filter((file) => file.endsWith(".test.mjs"))
+        .sort(),
+    }))
+    .sort((left, right) => (left.name < right.name ? -1 : 1));
+}
+
+// Read the text of each Ansible play under the test directories. A play can
+// run a unit test file of the component that it checks.
+export function listPlayTexts(root) {
+  return listTestDirs(root).map((name) =>
+    readFileSync(path.join(root, TESTS_DIR, name, "test.yml"), "utf8"),
+  );
+}
+
+// Pure check. A unit test file must run in a check, so a wrong test fails a
+// push. The recipe kustomization-test runs the files of a matrix entry. A play
+// or a Node suite can run a file instead.
+// dirs: the unit test directories with their file names. matrixEntries: names
+// in the CI matrix. recipeLines: the lines of the justfile. playTexts: the
+// text of each play. suiteTests: the "tests" lists of the Node suites.
+export function checkUnitTests({
+  dirs,
+  matrixEntries,
+  recipeLines,
+  playTexts,
+  suiteTests,
+}) {
+  const errors = [];
+  const matrix = new Set(matrixEntries);
+  const suites = new Set(suiteTests.flat());
+  const loopRuns =
+    recipeLines.some((line) => line.includes(`${UNIT_TESTS_DIR}/`)) &&
+    recipeLines.some((line) => line.includes("node --test"));
+  for (const dir of dirs) {
+    for (const test of dir.tests) {
+      const inMatrix = matrix.has(dir.name) && loopRuns;
+      const inPlay = playTexts.some((text) =>
+        text.includes(`${path.basename(UNIT_TESTS_DIR)}/${dir.name}/${test}`),
+      );
+      if (!inMatrix && !inPlay && !suites.has(test)) {
+        errors.push(
+          `"${UNIT_TESTS_DIR}/${dir.name}/${test}" runs in no check. Add a "${dir.name}" entry to the ${MATRIX_KEY} matrix of ${CI_WORKFLOW}, or run the file from a play or a Node suite.`,
+        );
+      }
+    }
+  }
+  return errors;
 }
 
 export function listTestDirs(root) {
@@ -510,6 +571,25 @@ export function main({
           readFileSync(path.join(root, CI_WORKFLOW), "utf8"),
         ),
         allowlist: thresholds.components.allowlist.map((entry) => entry.name),
+      }),
+    );
+  } catch (error) {
+    errors.push(error.message);
+  }
+
+  console.log("\n== Component unit tests");
+  try {
+    errors.push(
+      ...checkUnitTests({
+        dirs: listUnitTestDirs(root),
+        matrixEntries: parseMatrixEntries(
+          readFileSync(path.join(root, CI_WORKFLOW), "utf8"),
+        ),
+        recipeLines: existsSync(path.join(root, "justfile"))
+          ? readFileSync(path.join(root, "justfile"), "utf8").split("\n")
+          : [],
+        playTexts: listPlayTexts(root),
+        suiteTests: thresholds.node.map((suite) => suite.tests),
       }),
     );
   } catch (error) {

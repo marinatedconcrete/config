@@ -95,5 +95,5 @@
         argv:
           - node
           - --test
-          - "{{ playbook_dir }}/../redis/manifests.test.mjs"
+          - "{{ playbook_dir }}/../../unit-tests/redis/manifests.test.mjs"
       changed_when: false
