@@ -134,6 +134,28 @@ test("ignores pull requests from the release app even with the Hive label", () =
   });
 });
 
+test("summarize uses a replacement label list and drops the default labels", () => {
+  const pullRequests = [
+    pr("CLOSED", "2026-06-01T00:00:00Z", HIVE_PR_LABELS[0]),
+    pr("MERGED", "2026-06-01T00:00:00Z", "author/other"),
+  ];
+  const replaced = summarize(pullRequests, {
+    now,
+    windowDays: 30,
+    labels: ["author/other"],
+  });
+  assert.equal(replaced.allTime.merged, 1);
+  assert.equal(replaced.allTime.closedUnmerged, 0);
+  assert.match(
+    renderSummary(replaced, ["author/other"]),
+    /Pull requests with one of these labels: `author\/other`\./,
+  );
+  const defaults = summarize(pullRequests, { now, windowDays: 30 });
+  assert.equal(defaults.allTime.merged, 0);
+  assert.equal(defaults.allTime.closedUnmerged, 1);
+  assert.match(renderSummary(defaults), /`author\/hive`, `author\/clanker`/);
+});
+
 test("counts both Hive labels", () => {
   const { allTime } = summarize(
     HIVE_PR_LABELS.map((label) => pr("MERGED", "2026-06-01T00:00:00Z", label)),
@@ -275,6 +297,28 @@ test("main prints the summary and does not write a file without --summary-file",
   assert.equal(logged.length, 1);
   assert.match(logged[0], /^\| All time \| 1 \| 0 \| 0 \| 100\.0% \|/m);
   assert.deepEqual(written, []);
+});
+
+test("main prints the summary before the summary file write fails", async () => {
+  const logged = [];
+  const written = [];
+  await assert.rejects(
+    main({
+      argv: ["--summary-file", "/missing/s.md"],
+      now,
+      runner: fakeRunner([]),
+      log: (text) => logged.push(text),
+      write: async (...args) => {
+        written.push(args);
+        throw Object.assign(new Error("ENOENT: no such file"), {
+          code: "ENOENT",
+        });
+      },
+    }),
+    /ENOENT/,
+  );
+  assert.deepEqual(written, [["/missing/s.md", logged[0]]]);
+  assert.match(logged[0], /^## Hive pull request acceptance/);
 });
 
 test("main appends the same summary that it prints when --summary-file is given", async () => {
