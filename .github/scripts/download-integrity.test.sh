@@ -20,7 +20,7 @@ expect_equal() {
   fi
 }
 
-mkdir -p "${work}/bin" "${work}/fixtures" "${work}/prefix/bin"
+mkdir -p "${work}/bin" "${work}/fixtures" "${work}/prefix/bin" "${work}/home-runner"
 
 cat > "${work}/bin/curl" <<'STUB'
 #!/usr/bin/env bash
@@ -65,7 +65,7 @@ run_script() {
   mkdir -p "${work}/log"
   local status=0
   FAKE_LOG="${work}/log" FAKE_FIXTURES="${work}/fixtures" HOMEBREW_PREFIX="${work}/prefix" \
-    PATH="${work}/bin:${PATH}" bash "$1" > "${work}/log/output" 2>&1 || status=$?
+    HOME="${work}/home-runner" PATH="${work}/bin:${PATH}" bash "$1" > "${work}/log/output" 2>&1 || status=$?
   printf '%s' "${status}"
 }
 
