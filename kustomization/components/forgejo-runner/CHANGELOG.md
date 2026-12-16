@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.1.0](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.0.3...kustomize-forgejo-runner@v1.1.0) (2026-12-16)
+
+
+### Features
+
+* **package:** update forgejo-runner-operator to v0.9.0 ([#1471](https://github.com/marinatedconcrete/config/issues/1471)) ([e5fad6c](https://github.com/marinatedconcrete/config/commit/e5fad6c435ad4ec791e7a500ce28d8a7c6e89e3d))
+* **package:** update ghcr.io/marinatedconcrete/e2fsprogs docker tag to v1.1.0 ([#1393](https://github.com/marinatedconcrete/config/issues/1393)) ([68f694e](https://github.com/marinatedconcrete/config/commit/68f694e02e7c563736b832ae9be02e4a9d47c891))
+
+
+### Other Changes
+
+* **package:** update busybox:1.38.0 docker digest to 850f8d5 ([#1457](https://github.com/marinatedconcrete/config/issues/1457)) ([f9f2b90](https://github.com/marinatedconcrete/config/commit/f9f2b901d19da7f0cd93183743710a1767bb422e))
+* **package:** update docker.io/library/docker docker tag to v29.10.2 ([78e60e9](https://github.com/marinatedconcrete/config/commit/78e60e93b19b661dd2e2ff6f53e784fd7aa088c9))
+
 ## [1.0.3](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.0.2...kustomize-forgejo-runner@v1.0.3) (2026-12-09)
 
 
