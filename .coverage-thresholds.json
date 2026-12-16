@@ -51,6 +51,16 @@
       "functions": 62
     },
     {
+      "name": "kairos-fedora-e2e-ref",
+      "directory": "images/kairos-fedora",
+      "tests": ["e2e-ref.test.mjs"],
+      "include": ["*.mjs"],
+      "exclude": ["*.test.mjs", "node_modules/**"],
+      "lines": 0,
+      "branches": 0,
+      "functions": 0
+    },
+    {
       "name": "scripts",
       "directory": "scripts",
       "tests": ["*.test.mjs"],
