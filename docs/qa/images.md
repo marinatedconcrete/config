@@ -29,6 +29,11 @@ These files also belong to this part:
 
 - `images/*/build_files/`: The scripts that a `Containerfile` runs. The `Containerfile` mounts them from the `ctx` stage.
 - `images/kairos-fedora/e2e.sh`: The boot and install test for the Kairos image.
+- `images/kairos-fedora/e2e.test.mjs`: A unit test of the timeout suffixes in `e2e.sh`.
+  PR #1443 makes the coverage gate run it.
+- `images/kairos-fedora/e2e-ref.test.mjs`: A unit test of the image reference and of the ISO helpers in `e2e.sh`.
+  PR #1467 adds the file.
+  No CI check runs it.
 - `images/*/release-notes-components.sh`: The scripts that add rows to the release notes.
 - `.github/release/README.md`: The description of the release sequence.
 
