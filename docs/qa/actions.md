@@ -74,6 +74,10 @@ Apply each item to the diff.
 - Tool images in `release-notes.sh` use a tag and a `sha256` digest.
   The `SYFT_IMAGE` and `CYCLONEDX_IMAGE` variables are examples.
   Each variable has a `# renovate: datasource=docker depName=...` comment on the line above it.
+- The `verify-image` action checks the signature of an image that a consumer trusts.
+  A change keeps the identity input equal to the identity in `signed-images.txt`.
+  A consumer pins the action by the release tag that `README.md` shows.
+  A change does not accept an image that this repository did not sign.
 
 ### Behavior
 
