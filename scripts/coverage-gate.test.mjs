@@ -1465,6 +1465,45 @@ test("main returns 0 and writes the three badges when every check passes", () =>
   }
 });
 
+// The gate reads every lcov file when --badge-dir is given. Without this
+// option, it never reads one, and a run that is not a valid record is an error.
+// The badge totals mix the runs, so this test gives two suites the same record
+// and checks the counts of both.
+test("main writes the badge counts of every Node suite and no lcov file without --badge-dir", () => {
+  const { dir, root } = makeRepo(goodThresholds(twoSuites()));
+  const withBadges = path.join(dir, "with-badges");
+  try {
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const node = lcovNode(dir, 0);
+    const run = (argv) =>
+      asStandaloneGate(() =>
+        main({
+          root,
+          argv,
+          pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+          uid: 1000,
+          nodeOptions: { execPath: node, stdio: "ignore" },
+        }),
+      );
+    assert.equal(run(["node", "gate.mjs"]), 0);
+    assert.equal(run(["node", "gate.mjs", "--badge-dir", withBadges]), 0);
+    const plain = JSON.parse(
+      readFileSync(path.join(withBadges, "node-coverage.json"), "utf8"),
+    );
+    // One record of one found line and one hit line from each of the two
+    // suites, so the two runs report the same counts as one run.
+    assert.equal(plain.message, "100.0%");
+    const shell = JSON.parse(
+      readFileSync(path.join(withBadges, "shell-coverage.json"), "utf8"),
+    );
+    assert.equal(shell.message, "100.0%");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("main keeps the kcov report and its new directory when --kcov-dir is given", () => {
   const { dir, root } = makeRepo(goodThresholds());
   const parent = path.join(dir, "keep");
