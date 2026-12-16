@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/marinatedconcrete/config/compare/e2fsprogs-1.1.0...e2fsprogs-1.1.1) (2026-12-16)
+
+
+### Other Changes
+
+* **package:** update alpine:3.25 docker digest to 5cae533 ([#1470](https://github.com/marinatedconcrete/config/issues/1470)) ([4ee2a14](https://github.com/marinatedconcrete/config/commit/4ee2a141fe8e95d4edd284b70628ab83bea68cf6))
+
 ## [1.1.0](https://github.com/marinatedconcrete/config/compare/e2fsprogs-1.0.0...e2fsprogs-1.1.0) (2026-12-11)
 
 
