@@ -28,6 +28,7 @@ import {
   listComponents,
   listTestDirs,
   main,
+  matchedSources,
   mergeKcov,
   nodeCoverageArgs,
   optionValue,
@@ -898,6 +899,113 @@ test("runShellTests names each test that fails and returns no error for a test t
   }
 });
 
+test("matchedSources keeps the included files and drops the excluded files", () => {
+  const dir = tempDir("matched-");
+  try {
+    mkdirSync(path.join(dir, "scripts", "nested"), { recursive: true });
+    writeFileSync(path.join(dir, "scripts", "a.mjs"), "export const a = 1;\n");
+    writeFileSync(
+      path.join(dir, "scripts", "a.test.mjs"),
+      "export const t = 1;\n",
+    );
+    writeFileSync(
+      path.join(dir, "scripts", "nested", "b.mjs"),
+      "export const b = 1;\n",
+    );
+    const suite = {
+      directory: "scripts",
+      include: ["*.mjs", "nested/*.mjs"],
+      exclude: ["*.test.mjs"],
+    };
+    assert.deepEqual(matchedSources(dir, suite), ["a.mjs", "nested/b.mjs"]);
+    const nestedExclude = {
+      ...suite,
+      include: ["**/*.mjs"],
+      exclude: ["nested/**"],
+    };
+    assert.deepEqual(matchedSources(dir, nestedExclude), [
+      "a.mjs",
+      "a.test.mjs",
+    ]);
+    assert.deepEqual(matchedSources(dir, { ...suite, include: [] }), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("matchedSources reports no file for a missing directory", () => {
+  const dir = tempDir("matched-missing-");
+  try {
+    assert.deepEqual(
+      matchedSources(dir, {
+        directory: "gone",
+        include: ["*.mjs"],
+        exclude: ["*.test.mjs"],
+      }),
+      [],
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The include patterns of a suite can match no source file, for example after
+// a file moves. Node then reports an empty coverage report at 100 percent and
+// exits 0, so the gate must refuse the suite on its own.
+test("runNodeSuite fails a suite whose include patterns match no source file", () => {
+  const dir = tempDir("node-empty-");
+  try {
+    writeFileSync(
+      path.join(dir, "ok.test.mjs"),
+      'import test from "node:test";\nimport assert from "node:assert/strict";\ntest("ok", () => assert.equal(1, 1));\n',
+    );
+    const suite = {
+      name: "unit",
+      directory: ".",
+      include: ["*.mjs"],
+      exclude: ["*.test.mjs"],
+    };
+    const errors = runNodeSuite(
+      dir,
+      {
+        ...suite,
+        lines: 100,
+        branches: 100,
+        functions: 100,
+        tests: ["ok.test.mjs"],
+      },
+      undefined,
+      gateEnv(),
+    );
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /^Suite "unit" has no source file/);
+    assert.match(errors[0], /\["\*\.mjs"\]/);
+    assert.match(errors[0], /\["\*\.test\.mjs"\]/);
+    writeFileSync(path.join(dir, "a.mjs"), "export const a = 1;\n");
+    writeFileSync(
+      path.join(dir, "a.test.mjs"),
+      'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { a } from "./a.mjs";\ntest("a", () => assert.equal(a, 1));\n',
+    );
+    assert.deepEqual(
+      runNodeSuite(
+        dir,
+        {
+          ...suite,
+          lines: 0,
+          branches: 0,
+          functions: 0,
+          tests: ["a.test.mjs"],
+        },
+        undefined,
+        gateEnv(),
+      ),
+      [],
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("mergeKcov throws when kcov recorded no run", () => {
   const dir = tempDir("merge-empty-");
   try {
@@ -933,6 +1041,7 @@ test("mergeKcov throws when kcov cannot merge the runs", () => {
 test("runNodeSuite names the suite and its thresholds when a test fails", () => {
   const dir = tempDir("node-suite-");
   try {
+    writeFileSync(path.join(dir, "a.mjs"), "export const a = 1;\n");
     writeFileSync(
       path.join(dir, "broken.test.mjs"),
       'import test from "node:test";\ntest("broken", () => {\n  throw new Error("red");\n});\n',
@@ -990,6 +1099,7 @@ test("runNodeSuite names the spawn error when the runner cannot start", () => {
   try {
     const fake = path.join(dir, "node");
     writeFileSync(fake, "#!/usr/bin/env bash\nexit 0\n", { mode: 0o644 });
+    writeFileSync(path.join(dir, "a.mjs"), "export const a = 1;\n");
     const saved = process.execPath;
     let errors;
     try {

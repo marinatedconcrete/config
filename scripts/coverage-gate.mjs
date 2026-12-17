@@ -4,6 +4,7 @@ import {
   chmodSync,
   constants,
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -400,7 +401,30 @@ export function mergeKcov({ kcov, kcovDir, runsDir }, root) {
   );
 }
 
+// Show the source files that the include patterns of a suite match, minus the
+// files that the exclude patterns match.
+export function matchedSources(root, suite) {
+  const directory = path.join(root, suite.directory);
+  if (!existsSync(directory)) return [];
+  const included = new Set(
+    suite.include.flatMap((glob) => globSync(glob, { cwd: directory })),
+  );
+  const excluded = new Set(
+    suite.exclude.flatMap((glob) => globSync(glob, { cwd: directory })),
+  );
+  return [...included].filter((name) => !excluded.has(name)).sort();
+}
+
+// Run one Node suite of the thresholds file. Return [] when the suite runs and
+// passes. Return one error for a suite that fails or that has no source. An
+// include pattern set that matches no source file gives an empty, passing
+// coverage report, so the gate checks the match itself.
 export function runNodeSuite(root, suite, lcovFile, env) {
+  if (matchedSources(root, suite).length === 0) {
+    return [
+      `Suite "${suite.name}" has no source file: the include patterns ${JSON.stringify(suite.include)} match no file that the exclude patterns ${JSON.stringify(suite.exclude)} keep in "${suite.directory}".`,
+    ];
+  }
   console.log(`\n== Node coverage: ${suite.name} (${suite.directory})`);
   const result = spawnSync(
     process.execPath,
