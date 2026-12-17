@@ -68,7 +68,7 @@ Use it when a workload shows `CrashLoopBackOff` or a readiness failure.
    kubectl logs <factorio-pod> -n <namespace> -c factorio-server-manager
    ```
 
-   Check the game server port on the Pod IP.
+   Verify the game server on the Pod IP.
    The game server uses UDP port `34197`. Both `factorio/statefulset.yml` and `factorio/service.yml` specify UDP for this port. TCP port `80` serves the admin interface. A TCP connection to `34197` can fail on a healthy server, so do not use a TCP port check against `34197`.
 
    Use a Factorio client to verify that the server responds.
