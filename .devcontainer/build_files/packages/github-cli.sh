@@ -3,7 +3,7 @@
 set -eoux pipefail
 
 # renovate: datasource=github-releases depName=cli/cli
-GH_VERSION=2.107.0
+GH_VERSION=2.108.0
 
 rpm="$(mktemp --tmpdir gh.XXXXXX.rpm)"
 trap 'rm -f "${rpm}" "${rpm}.sha256"' EXIT
