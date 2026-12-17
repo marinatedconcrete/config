@@ -63,7 +63,9 @@ function prepare() {
 }
 
 // The fake ssh answers each remote command with a fixed line, so a file name
-// and its content show that the helper ran the command.
+// and its content show that the helper ran the command. It answers only the
+// destination of ssh_cmd. It stops at once when it finds no such destination,
+// so a changed destination fails a test and does not loop.
 function fakeSsh(dir) {
   const bin = join(dir, "bin");
   mkdirSync(bin, { recursive: true });
@@ -71,8 +73,12 @@ function fakeSsh(dir) {
     join(bin, "ssh"),
     [
       "#!/usr/bin/env bash",
-      'while [[ "$1" == -* || "$1" == /* ]]; do shift; done',
-      'while [[ "$1" != "kairos@127.0.0.1" ]]; do shift; done',
+      'while (( $# )) && [[ "$1" == -* || "$1" == /* ]]; do shift; done',
+      'while (( $# )) && [[ "$1" != "kairos@127.0.0.1" ]]; do shift; done',
+      "if (( $# == 0 )); then",
+      "    printf 'fake ssh: no destination kairos@127.0.0.1\\n' >&2",
+      "    exit 255",
+      "fi",
       "shift",
       'printf "answer for %s\\n" "$*"',
       "",
@@ -116,6 +122,14 @@ test("the diagnostics copy the five guest facts when SSH is ready", () => {
       /^answer for cat \/etc\/os-release$/m,
     );
     assert.match(
+      readFileSync(join(dir, "work", "logs", "guest-journalctl-b.log"), "utf8"),
+      /^answer for sudo -n journalctl -b --no-pager$/m,
+    );
+    assert.match(
+      readFileSync(join(dir, "work", "logs", "guest-k3s-nodes.txt"), "utf8"),
+      /^answer for sudo -n env KUBECONFIG=\/etc\/rancher\/k3s\/k3s.yaml k3s kubectl get nodes -o wide$/m,
+    );
+    assert.match(
       readFileSync(join(dir, "work", "logs", "guest-k3s-pods.txt"), "utf8"),
       /answer for sudo -n env KUBECONFIG=\/etc\/rancher\/k3s\/k3s.yaml k3s kubectl get pods -A -o wide$/m,
     );
@@ -126,6 +140,35 @@ test("the diagnostics copy the five guest facts when SSH is ready", () => {
       ),
       /^answer for sudo -n systemctl --failed --no-pager$/m,
     );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// A change to the ssh destination of ssh_cmd must make the fake client fail at
+// once. A fake client that consumed all arguments would loop on shift, and the
+// test run would hang instead of fail.
+test("the fake client fails at once when ssh names another destination", () => {
+  const dir = prepare();
+  try {
+    fakeSsh(dir);
+    const result = spawnSync(
+      join(dir, "bin", "ssh"),
+      [
+        "-F",
+        "/dev/null",
+        "-i",
+        "key",
+        "-p",
+        "10022",
+        "kairos@localhost",
+        "true",
+      ],
+      { encoding: "utf8", timeout: 10000 },
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 255, result.stderr);
+    assert.match(result.stderr, /fake ssh: no destination kairos@127.0.0.1/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
