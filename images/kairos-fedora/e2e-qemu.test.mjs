@@ -81,7 +81,7 @@ function boot(dir, mode) {
   const files = {
     code: join(dir, "OVMF_CODE.fd"),
     template: join(dir, "OVMF_VARS.template.fd"),
-    iso: join(dir, "installer.iso"),
+    iso: join(dir, "installer image.iso"),
     disk: join(work, "kairos-fedora.qcow2"),
     vars: join(work, `OVMF_VARS-${mode}.fd`),
     serial: join(work, "logs", `qemu-${mode}.serial.log`),
@@ -99,6 +99,8 @@ function boot(dir, mode) {
       `start_qemu ${mode} "${files.iso}" "${files.code}" "${files.template}"`,
       `line="$(<"${files.cmd}")"`,
       'case "$line" in qemu-system-x86_64\\ *) printf "cmd_ok=1\\n" ;; *) printf "cmd_ok=0\\n" ;; esac',
+      // Read the line back the way a reader of the log would, so a wrong quote
+      // in the %q format shows up as a wrong argument list.
       'eval "set -- ${line#qemu-system-x86_64}"',
       'printf "cmd=%s\\n" "$@"',
       'printf "qemu_pid=%s\\n" "$qemu_pid"',
@@ -267,19 +269,22 @@ for (const [mode, expected] of [
 // The helper copies the firmware variable template to a file for the mode.
 // QEMU writes the variable store, so the template must stay unchanged for the
 // next boot. A missing copy gives QEMU the template, and the next run then
-// reads a written store.
-test("the firmware variable template is copied for the mode", () => {
-  const dir = prepare();
-  try {
-    const { result, files } = boot(dir, "install");
-    assert.ifError(result.error);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(readFileSync(files.vars, "utf8"), "template content\n");
-    assert.equal(readFileSync(files.template, "utf8"), "template content\n");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+// reads a written store. A file for the wrong mode leaves one boot with no
+// store of its own.
+for (const mode of ["install", "validate"]) {
+  test(`the ${mode} boot copies the firmware variable template`, () => {
+    const dir = prepare();
+    try {
+      const { result, files } = boot(dir, mode);
+      assert.ifError(result.error);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(readFileSync(files.vars, "utf8"), "template content\n");
+      assert.equal(readFileSync(files.template, "utf8"), "template content\n");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
 
 // The helper records the pid of the QEMU process, because cleanup_qemu and the
 // waits kill that pid. A wrong value kills another process or none, and the VM
@@ -297,30 +302,39 @@ test("the pid is the pid of the QEMU process", () => {
 });
 
 // The QEMU output goes to one file for the mode. A run that loses the output
-// has no record of the boot, and the logs artifact then holds nothing.
-test("the QEMU output goes to the mode logs", () => {
-  const dir = prepare();
-  try {
-    const { result, files } = boot(dir, "install");
-    assert.ifError(result.error);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(readFileSync(files.stdout, "utf8"), "fake stdout\n");
-    assert.equal(readFileSync(files.stderr, "utf8"), "fake stderr\n");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+// has no record of the boot, and the logs artifact then holds nothing. A file
+// for the wrong mode hides the error of one boot in the log of the other.
+for (const mode of ["install", "validate"]) {
+  test(`the ${mode} boot sends the QEMU output to the mode logs`, () => {
+    const dir = prepare();
+    try {
+      const { result, files } = boot(dir, mode);
+      assert.ifError(result.error);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(readFileSync(files.stdout, "utf8"), "fake stdout\n");
+      assert.equal(readFileSync(files.stderr, "utf8"), "fake stderr\n");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
 
 // The log line names the mode, because the install and the validate boot write
-// the same message with no other difference.
-test("the log line names the mode", () => {
-  const dir = prepare();
-  try {
-    const { result } = boot(dir, "install");
-    assert.ifError(result.error);
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stderr, /^==> Starting QEMU install VM\n/m);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+// the same message with no other difference. A fixed name in the message makes
+// the log of one boot name the other boot.
+for (const mode of ["install", "validate"]) {
+  test(`the log line names the ${mode} mode`, () => {
+    const dir = prepare();
+    try {
+      const { result } = boot(dir, mode);
+      assert.ifError(result.error);
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(
+        result.stderr,
+        new RegExp(`^==> Starting QEMU ${mode} VM\\n`, "m"),
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
