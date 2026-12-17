@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.9](https://github.com/marinatedconcrete/config/compare/kustomize-mosquitto@v2.0.8...kustomize-mosquitto@v2.0.9) (2026-12-17)
+
+
+### Bug Fixes
+
+* **mosquitto:** lower the CPU request to 25m ([#1410](https://github.com/marinatedconcrete/config/issues/1410)) ([57b90e1](https://github.com/marinatedconcrete/config/commit/57b90e1b2dd09c1a7d1256e898cbe5ad92857117))
+
 ## [2.0.8](https://github.com/marinatedconcrete/config/compare/kustomize-mosquitto@v2.0.7...kustomize-mosquitto@v2.0.8) (2026-12-08)
 
 
