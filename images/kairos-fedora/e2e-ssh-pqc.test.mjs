@@ -57,7 +57,11 @@ function prepare() {
 }
 
 // The fake ssh writes the handshake line that the SSH client writes in debug
-// mode when it negotiates the algorithm. An empty `algorithm` writes no line.
+// mode when it negotiates the algorithm. The real client writes that line only
+// when the arguments set `-o LogLevel=DEBUG1`, so the fake ssh reads its own
+// arguments and writes the line only then. If the check stops asking for the
+// debug level, the fake writes no line and the tests fail. An empty `algorithm`
+// writes no line.
 function fakeSsh(dir, { status = 0, algorithm = "", stderr = "" } = {}) {
   const bin = join(dir, "bin");
   mkdirSync(bin, { recursive: true });
@@ -65,8 +69,20 @@ function fakeSsh(dir, { status = 0, algorithm = "", stderr = "" } = {}) {
     join(bin, "ssh"),
     [
       "#!/usr/bin/env bash",
+      "log_level=",
+      "prev=",
+      'for arg in "$@"; do',
+      '  if [[ "$prev" == "-o" && "$arg" == LogLevel=* ]]; then',
+      '    log_level="${arg#LogLevel=}"',
+      "  fi",
+      '  prev="$arg"',
+      "done",
       ...(algorithm
-        ? [`printf 'debug1: kex: algorithm: ${algorithm}\\r\\n' >&2`]
+        ? [
+            'if [[ "$log_level" == DEBUG1 ]]; then',
+            `  printf 'debug1: kex: algorithm: ${algorithm}\\r\\n' >&2`,
+            "fi",
+          ]
         : []),
       ...(stderr ? [`printf '%s\\n' "${stderr}" >&2`] : []),
       `exit ${status}`,
