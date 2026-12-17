@@ -10,12 +10,12 @@ configMapGenerator:
     files:
       - entrypoint.sh
 images:
-  - name: busybox
-    newTag: 1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
   - name: docker.io/library/docker
     newTag: 29.10.2-dind-rootless@sha256:050be9f76fef6484506bdafa3ff56fe4632d37dbc0c6ae961cf85be06a89da1a
   - name: ghcr.io/marinatedconcrete/e2fsprogs
     newTag: 1.1.0@sha256:a4f10128e1c4867e2e6de75b0585a0c2ea05711e009f1700d7ad9e30ac5cc513
+  - name: node
+    newTag: 22-bookworm@sha256:a9d1a8d55c021ed343f07bf360b214da01a663c00e1ea1ab925e64b296611a31
 replacements:
   - source:
       fieldPath: data.dnsServer

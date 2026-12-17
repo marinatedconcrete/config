@@ -13,6 +13,7 @@ spec:
     - end: 65535
       start: 0
   allowPrivilegedJobContainers: true
+  fallbackJobContainerImage: node
   fetchTimeout: 30s
   jobTimeout: 45m
   maxCapacity: 2
@@ -41,7 +42,6 @@ spec:
               value: safe.directory
             - name: GIT_CONFIG_VALUE_0
               value: "*"
-          image: busybox
           name: workflow
           securityContext:
             allowPrivilegeEscalation: true
