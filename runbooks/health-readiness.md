@@ -23,8 +23,15 @@ Use it when a workload shows `CrashLoopBackOff` or a readiness failure.
    kubectl get pods -n <namespace> -l app.kubernetes.io/name=<component-name> -o wide
    ```
 
-   A Pod is ready when its `READY` column shows `1/1`.
-   A `0/1` value means the readiness check failed or the container is not ready.
+   The `forgejo-runner` component is an exception. Its operator Deployment sets the Pod label to `forgejo-runner-operator`, so use `app.kubernetes.io/name=forgejo-runner-operator` for that selector. The label `forgejo-runner` returns no operator Pods.
+
+   The `READY` column shows how many regular containers are ready out of how many regular containers the Pod has. `1/1` means one container is ready. `2/2` means two regular containers are ready. The Paperless and UniFi StatefulSets each have two regular containers (`paperless` and `samba`, and `mongodb` and `unifi`), so a fully ready Pod of either shows `2/2`. A `0/1` value means the readiness check failed or the container is not ready.
+
+   Confirm Pod readiness with the `Ready` condition. A Pod is not ready when a readiness gate is unmet, even when every container is ready.
+
+   ```sh
+   kubectl get pod <pod-name> -n <namespace> -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}'
+   ```
 
 2. Check the status of each Pod.
 
@@ -33,21 +40,21 @@ Use it when a workload shows `CrashLoopBackOff` or a readiness failure.
    ```
 
    Read the probe results in the events section.
-   A failed liveness probe restarts the container.
+   A failed liveness probe does not restart the container by itself. The kubelet restarts the container only after the same probe fails `failureThreshold` times in a row. `failureThreshold` defaults to three when the manifest does not set it. Check the restart count and the events to confirm a restart happened.
    A failed readiness probe keeps the Pod out of the service.
 
 3. Check the probe of the container.
    The table below lists the probe of each workload component.
 
-   | Component                   | Workload    | Probe                                                                         |
-   | --------------------------- | ----------- | ----------------------------------------------------------------------------- |
-   | `docker-hub-proxy`          | Deployment  | `readinessProbe`, `httpGet`, port `web`                                       |
-   | `factorio`                  | StatefulSet | none                                                                          |
-   | `forgejo-runner`            | Deployment  | `livenessProbe` and `readinessProbe`, `httpGet` on port `8081`                |
-   | `mosquitto`                 | Deployment  | `readinessProbe`, `exec`                                                      |
-   | `paperless`                 | StatefulSet | `livenessProbe` and `startupProbe`, `httpGet` on port `8000`                  |
-   | `redis`                     | Deployment  | `readinessProbe`, `tcpSocket`, port `6379`                                    |
-   | `unifi-network-application` | StatefulSet | `livenessProbe` and `readinessProbe` on the `mongod` and `una-web` containers |
+   | Component                   | Workload    | Probe                                                                                                                                         |
+   | --------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `docker-hub-proxy`          | Deployment  | `readinessProbe`, `httpGet`, port `web`                                                                                                       |
+   | `factorio`                  | StatefulSet | none                                                                                                                                          |
+   | `forgejo-runner`            | Deployment  | `livenessProbe` and `readinessProbe`, `httpGet` on port `8081` (operator Pod). Pod selector: `app.kubernetes.io/name=forgejo-runner-operator` |
+   | `mosquitto`                 | Deployment  | `readinessProbe`, `exec`                                                                                                                      |
+   | `paperless`                 | StatefulSet | `livenessProbe` and `startupProbe`, `httpGet` on port `8000`                                                                                  |
+   | `redis`                     | Deployment  | `readinessProbe`, `tcpSocket`, port `6379`                                                                                                    |
+   | `unifi-network-application` | StatefulSet | `livenessProbe` and `readinessProbe` on the `mongodb` and `unifi` containers                                                                  |
 
    The probe of a component is set in its `deployment.yml` or `statefulset.yml` file.
    Check the file when the table and the manifest do not match.
@@ -62,7 +69,9 @@ Use it when a workload shows `CrashLoopBackOff` or a readiness failure.
    ```
 
    Check the game server port on the Pod IP.
-   The game server uses TCP port `34197`.
+   The game server uses UDP port `34197`. Both `factorio/statefulset.yml` and `factorio/service.yml` specify UDP for this port. TCP port `80` serves the admin interface. A TCP connection to `34197` can fail on a healthy server, so do not use a TCP port check against `34197`.
+
+   Use a Factorio client to verify that the server responds.
 
 5. Record the result.
    Note the readiness state, the probe result, and the log line that shows the problem.
