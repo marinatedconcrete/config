@@ -117,6 +117,14 @@ Stop the change first. Roll back after the stop.
    PY
    ```
 
+   Stop on a malformed inventory.
+   PyYAML raises an error for a broken file, and the script then exits with a nonzero status.
+   A malformed current render in step 2 or a malformed target render in step 4 stops the rollback.
+   A file that holds no document is not a render error of `kustomize`.
+   A cleared temporary directory can leave an empty current inventory, and the comparison then reports no obsolete object.
+   A `kustomize` command that writes no output gives the same empty current inventory.
+   An empty target inventory makes every current object obsolete, so stop if the target file is empty.
+
    The comparison keys on API group, kind, effective namespace, and name.
    The effective namespace of a namespaced kind is its own `metadata.namespace`,
    or, when the manifest omits it, the namespace you passed as the third argument.
@@ -379,11 +387,12 @@ Escalate when the namespace used for apply is unknown before the comparison in s
 Escalate when the preview in step 7 reports a namespace error or any other render error.
 Escalate when the target declares a namespace that the active context cannot satisfy or that
 the consumer does not apply into.
-Escalate when the current render fails in step 2. An empty current inventory makes the comparison
-report no obsolete workloads, so the old and replacement workloads can run together.
-Escalate when the target render fails in step 4. The comparison, the preview, and the apply all
-depend on the one inventory file from step 4, so a failed build stops the rollback before any
-object is stopped.
+Escalate when an inventory file is malformed. PyYAML stops the comparison script, so the comparison gives no result.
+Escalate when the current render fails in step 2, or when the current inventory is empty.
+An empty current inventory makes the comparison report no obsolete workloads, so the old and replacement workloads can run together.
+Escalate when the target render fails in step 4, or when the target inventory is empty.
+An empty target marks every current object obsolete.
+The comparison, the preview, and the apply all depend on the one inventory file from step 4, so a failed build stops the rollback before any object is stopped.
 Escalate when the obsolete inventory holds a CustomResourceDefinition. A CRD can have live
 instances that do not appear in the consumer inventory, and deleting it deletes those instances
 across the cluster.
