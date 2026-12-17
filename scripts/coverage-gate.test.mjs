@@ -25,8 +25,11 @@ import {
   findOnPath,
   formatShellReport,
   kcovWrapper,
+  checkUnitTests,
   listComponents,
   listTestDirs,
+  listUnitTestDirs,
+  listUnitTestFiles,
   main,
   mergeKcov,
   nodeCoverageArgs,
@@ -1148,6 +1151,92 @@ function goodThresholds(overrides = {}) {
     ...overrides,
   };
 }
+
+test("checkUnitTests passes when every unit test directory has a matrix entry", () => {
+  assert.deepEqual(
+    checkUnitTests({
+      unitTestDirs: ["mosquitto", "paperless"],
+      matrixEntries: ["factorio", "mosquitto", "paperless"],
+    }),
+    [],
+  );
+});
+
+test("checkUnitTests fails for a unit test directory without a matrix entry", () => {
+  const errors = checkUnitTests({
+    unitTestDirs: ["mosquitto", "redis"],
+    matrixEntries: ["factorio", "mosquitto"],
+    allowlist: [],
+  });
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /kustomization\/tests\/redis/);
+  assert.match(errors[0], /no "redis" entry in the kustomization-test matrix/);
+});
+
+test("checkUnitTests passes for an allowlisted component test directory without a matrix entry", () => {
+  assert.deepEqual(
+    checkUnitTests({
+      unitTestDirs: ["mosquitto", "redis"],
+      matrixEntries: ["factorio", "mosquitto"],
+      allowlist: ["redis"],
+    }),
+    [],
+  );
+});
+
+test("checkUnitTests fails for a unit test directory with no matrix entry and no allowlist entry", () => {
+  const errors = checkUnitTests({
+    unitTestDirs: ["redis", "unifi-network-application"],
+    matrixEntries: ["factorio", "paperless"],
+    allowlist: ["redis"],
+  });
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /kustomization\/tests\/unifi-network-application/);
+  assert.match(errors[0], /no allowlist entry/);
+});
+
+test("listUnitTestDirs lists each component tests directory that holds a Node test file", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    assert.deepEqual(listUnitTestDirs(root), []);
+    assert.deepEqual(
+      listUnitTestFiles(path.join(root, "kustomization/tests/factorio")),
+      [],
+    );
+    writeFileSync(
+      path.join(root, "kustomization/tests/factorio/unit.test.mjs"),
+      "",
+    );
+    mkdirSync(path.join(root, "kustomization/tests/paperless"));
+    writeFileSync(path.join(root, "kustomization/tests/paperless/keep"), "");
+    assert.deepEqual(
+      listUnitTestFiles(path.join(root, "kustomization/tests/factorio")),
+      ["unit.test.mjs"],
+    );
+    assert.deepEqual(listUnitTestDirs(root), ["factorio"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main fails when a unit test directory runs in no workflow matrix entry", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    mkdirSync(path.join(root, "kustomization/tests/mosquitto"), {
+      recursive: true,
+    });
+    writeFileSync(
+      path.join(root, "kustomization/tests/mosquitto/unit.test.mjs"),
+      "",
+    );
+    assert.equal(
+      asStandaloneGate(() => main({ root, argv: ["node", "gate.mjs"] })),
+      1,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("listComponents finds each kustomization file and its directory", () => {
   const { dir, root } = makeRepo(goodThresholds());

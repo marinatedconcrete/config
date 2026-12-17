@@ -135,6 +135,48 @@ export function listTestDirs(root) {
     .map((entry) => entry.name);
 }
 
+// List the Node test files in one directory.
+export function listUnitTestFiles(dir) {
+  return readdirSync(dir)
+    .map(String)
+    .filter((name) => /\.test\.mjs$/.test(name))
+    .sort();
+}
+
+// List the component test directories that hold a Node test file. The gate
+// fails when such a directory runs in no workflow matrix entry.
+export function listUnitTestDirs(root) {
+  const base = path.join(root, TESTS_DIR);
+  return readdirSync(base, { withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        listUnitTestFiles(path.join(base, entry.name)).length > 0,
+    )
+    .map((entry) => entry.name)
+    .sort();
+}
+
+// Check that the CI matrix has one entry for each unit test directory. The
+// entry runs "just kustomization-test <name>", and that recipe runs the Node
+// test files of the directory. A directory with no entry runs no test.
+// An allowlisted component test directory is the exception. The redis
+// component is on the allowlist, and the paperless play runs its
+// manifests.test.mjs after the paperless tasks. The allowlist reason names
+// that task, so a reader can check the claim.
+export function checkUnitTests({ unitTestDirs, matrixEntries, allowlist }) {
+  const matrix = new Set(matrixEntries);
+  const allowed = new Set(allowlist ?? []);
+  const errors = [];
+  for (const name of unitTestDirs) {
+    if (matrix.has(name) || allowed.has(name)) continue;
+    errors.push(
+      `The directory "${TESTS_DIR}/${name}" holds a Node test file, but it has no "${name}" entry in the ${MATRIX_KEY} matrix of ${CI_WORKFLOW} and no allowlist entry. Add an entry.`,
+    );
+  }
+  return errors;
+}
+
 // Add up the found and hit lines of an lcov report. Each file of the report has one LF and one LH line.
 export function sumLcov(text) {
   let found = 0;
@@ -506,6 +548,15 @@ export function main({
       ...checkComponents({
         components: listComponents(root),
         testDirs: listTestDirs(root),
+        matrixEntries: parseMatrixEntries(
+          readFileSync(path.join(root, CI_WORKFLOW), "utf8"),
+        ),
+        allowlist: thresholds.components.allowlist.map((entry) => entry.name),
+      }),
+    );
+    errors.push(
+      ...checkUnitTests({
+        unitTestDirs: listUnitTestDirs(root),
         matrixEntries: parseMatrixEntries(
           readFileSync(path.join(root, CI_WORKFLOW), "utf8"),
         ),

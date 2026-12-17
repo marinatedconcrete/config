@@ -81,7 +81,7 @@
     "allowlist": [
       {
         "name": "redis",
-        "reason": "The paperless test uses this component. It has no test of its own."
+        "reason": "The paperless test uses this component. It has no test of its own. The paperless play runs kustomization/tests/redis/manifests.test.mjs in its Run the redis manifest checks task."
       }
     ]
   }
