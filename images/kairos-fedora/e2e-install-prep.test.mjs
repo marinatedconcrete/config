@@ -111,12 +111,12 @@ function run(dir, body, extraPath = []) {
 const cloudConfigOf = (dir) =>
   readFileSync(join(dir, "work", "install-cloud-config.yaml"), "utf8");
 
-test("the first firmware candidate with a variables file is the pair", () => {
+test("the first firmware candidate with a complete pair is the pair", () => {
   const dir = prepare();
   try {
     firmware(dir, firmware_code_paths);
-    // A complete candidate exists at the second path. The first path has a
-    // code file and no variables file, so the loop must skip it.
+    // The first candidate keeps a variables file and no code file. The loop
+    // must skip it and take the second candidate.
     rmSync(join(dir, "firmware", "OVMF", "OVMF_CODE_4M.fd"));
     const result = run(dir, "find_ovmf_pair");
     assert.ifError(result.error);
@@ -126,6 +126,26 @@ test("the first firmware candidate with a variables file is the pair", () => {
       [
         join(dir, "firmware", "OVMF", "OVMF_CODE.fd"),
         join(dir, "firmware", "OVMF", "OVMF_VARS.fd"),
+        "",
+      ].join("\n"),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the first candidate wins when all firmware files exist", () => {
+  const dir = prepare();
+  try {
+    firmware(dir, firmware_code_paths);
+    const result = run(dir, "find_ovmf_pair");
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      result.stdout,
+      [
+        join(dir, "firmware", "OVMF", "OVMF_CODE_4M.fd"),
+        join(dir, "firmware", "OVMF", "OVMF_VARS_4M.fd"),
         "",
       ].join("\n"),
     );
@@ -198,18 +218,26 @@ function fakeSshKeygen(dir) {
   chmodSync(join(bin, "ssh-keygen"), 0o755);
 }
 
+// A hostname other than the production default. The helper must read the
+// setting, so a template with a literal hostname fails this test.
+const test_hostname = "install-prep-host";
+
 test("the cloud config sets the hostname, the key user, and the public key", () => {
   const dir = prepare();
   try {
     fakeSshKeygen(dir);
-    const result = run(dir, "generate_cloud_config", [join(dir, "bin")]);
+    const result = run(
+      dir,
+      `guest_hostname="${test_hostname}"\ngenerate_cloud_config`,
+      [join(dir, "bin")],
+    );
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(
       cloudConfigOf(dir),
       [
         "#cloud-config",
-        "hostname: kairos-fedora-e2e",
+        `hostname: ${test_hostname}`,
         "users:",
         "  - name: kairos",
         "    groups:",
