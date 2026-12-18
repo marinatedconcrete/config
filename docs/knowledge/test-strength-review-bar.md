@@ -11,6 +11,9 @@ scope:
   lanes: []
 ---
 
+First use the [risk-based testing policy](../../AGENTS.md#risk-based-testing) to decide whether a new test is necessary.
+If an existing test detects the failure, a second test can add maintenance work without improving protection.
+
 Reviewers often break the code under test in a temporary copy and run the tests again. If the tests still pass, the review asks for a stronger test. Do the same check before you push.
 
 Reviewers asked for these patterns:

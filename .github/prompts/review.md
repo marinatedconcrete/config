@@ -132,6 +132,13 @@ What to write in the review:
 
 ### Formatting, lint, and tests
 
+- Apply the [risk-based testing policy](../../AGENTS.md#risk-based-testing) before requesting or approving a test.
+  Check the failure, the gap in existing checks, and the cost of the proposed test.
+  If a simpler check covers the same risk, suggest it.
+  Recommend removing duplicate checks when appropriate.
+  Explain any loss of protection.
+- Review [coverage exceptions](../../AGENTS.md#coverage-exceptions) individually.
+  A coverage percentage alone is insufficient reason to request more tests.
 - The author must run `just format` before the commit.
 - Check that the CI checks for the change pass on the head commit.
   Do not block on a check that did not run because the path filter of the change excluded it.
