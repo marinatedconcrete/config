@@ -20,6 +20,9 @@ The directory has two actions: `actions/image-release-notes` and `actions/verify
 - `actions/image-release-notes/components-scripts.test.mjs` runs each `images/*/release-notes-components.sh` script with fake tool commands.
   The test shows the rows that each script prints.
 - `actions/image-release-notes/readme-tables.test.mjs` compares the README tables with `action.yml` and `publish/action.yml`.
+- `actions/image-release-notes/action-wiring.test.mjs` reads `action.yml` and `publish/action.yml`.
+  It checks that each step passes a declared input to its script and no other value.
+  It does not run a step.
 - `actions/image-release-notes/renovate-manager.test.mjs` applies the regex manager in `renovate.json` to `release-notes.sh`.
 - `actions/image-release-notes/README.md` documents the inputs, the outputs, and the behavior.
 
@@ -35,6 +38,8 @@ The `actions/verify-image` action verifies the Sigstore signature of an image th
 - `actions/verify-image/verify.sh` checks the image reference, downloads a pinned cosign binary, checks its digest, and runs `cosign verify`.
 - `actions/verify-image/signed-images.txt` lists each signed image and the workflow that signs it.
 - `actions/verify-image/verify.test.mjs` runs `verify.sh` with stub commands and compares the table with the workflows.
+- `actions/verify-image/action-yaml.test.mjs` checks the input contract and the pinned image digests.
+  It reads `action.yml` and `.github/workflows/verify-image.yml` and does not run the action.
 - `actions/verify-image/renovate-manager.test.mjs` applies the regex manager in `renovate.json` to `verify.sh`.
 - `.github/workflows/verify-image.yml` runs the action on real images in a pull request.
 - `actions/verify-image/README.md` documents the input and shows the use on GitHub and on Forgejo.
@@ -141,7 +146,7 @@ Behavior that no job covers:
   The tests of `release-notes.sh` and `publish.sh` use stubs.
   The image workflows run `action.yml` on a real image, but they do not check the notes.
 - No test in `actions/image-release-notes` runs the steps of `action.yml` or `publish/action.yml`.
-  This includes the wiring of the inputs to the scripts.
+  `action-wiring.test.mjs` reads the wiring of the inputs to the scripts. It runs no step.
   Only a release of `devcontainer-base` runs `publish/action.yml`.
 - No test runs the `publish` action against a draft release.
 - No test checks that `.github/workflows/image-devcontainer-base.yml` creates a draft and publishes it after the `publish` action.
