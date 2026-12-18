@@ -1,0 +1,427 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// The boot waits of e2e.sh wait for a guest or for the end of a VM. No test
+// called them. `wait_for_qemu_exit` returns the status of the VM, or 124 and
+// stops the VM when the deadline passes. `wait_for_ssh`, `reboot_and_wait_for_ssh`,
+// and `wait_for_hostname` stop the script when the VM exits or the deadline
+// passes, and each one sets `ssh_ready` on the success path. `run_guest_checks`
+// runs the guest checks in order and stops the script on the first failure.
+// `require_cmd` stops the script for a command that is not in PATH.
+//
+// The harness takes the functions of e2e.sh and sets each setting to a
+// temporary directory. It does not run main(). A fake ssh records each command
+// and answers it by name. The tests use no QEMU, no VM, and no network. A test
+// that needs a zero deadline passes `E2E_BOOT_TIMEOUT=0s`, so the loop body
+// does not run and the test does not sleep.
+//
+// A newline in the expected list is written as a separate argument to
+// `assert.deepEqual`, so a helper that issues the wrong command fails here.
+
+const here = dirname(fileURLToPath(import.meta.url));
+const start_line = "log() {";
+const end_line = "main() {";
+
+function harness(dir) {
+  const lines = readFileSync(join(here, "e2e.sh"), "utf8").split("\n");
+  const start = lines.indexOf(start_line);
+  const end = lines.indexOf(end_line);
+  if (start === -1 || end === -1) {
+    throw new Error(
+      `e2e.sh has no "${start_line}" line or no "${end_line}" line.`,
+    );
+  }
+  return [
+    "set -euo pipefail",
+    ...lines.slice(start, end - 1),
+    `script_dir="${dir}"`,
+    `repo_root="${dir}"`,
+    `E2E_WORKDIR="${dir}/work"`,
+    'logs_dir="${E2E_WORKDIR}/logs"',
+    `ssh_key="${dir}/work/id_ed25519"`,
+    "E2E_SSH_PORT=10022",
+    "E2E_K3S_TIMEOUT=1m",
+    'E2E_BOOT_TIMEOUT="${E2E_BOOT_TIMEOUT:-5s}"',
+    'guest_hostname="kairos-fedora-e2e"',
+    'qemu_pid=""',
+    "ssh_ready=0",
+    'phase="host"',
+    "",
+  ].join("\n");
+}
+
+function prepare() {
+  const dir = mkdtempSync(join(tmpdir(), "boot-waits-"));
+  mkdirSync(join(dir, "work", "logs"), { recursive: true });
+  return dir;
+}
+
+// The fake ssh drops the options and the destination of ssh_cmd, records the
+// remote command, and answers it by name. The `test` command of the reboot wait
+// reports the new boot only after the reboot, which it records in a file. The
+// fake stops at once when it finds no destination, so a changed destination
+// fails a test and does not loop.
+function fakeSsh(dir) {
+  const bin = join(dir, "bin");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(
+    join(bin, "ssh"),
+    [
+      "#!/usr/bin/env bash",
+      "set -euo pipefail",
+      'while (( $# )) && [[ "$1" == -* || "$1" == /* ]]; do shift; done',
+      'while (( $# )) && [[ "$1" != "kairos@127.0.0.1" ]]; do shift; done',
+      "if (( $# == 0 )); then",
+      "    printf 'fake ssh: no destination kairos@127.0.0.1\\n' >&2",
+      "    exit 255",
+      "fi",
+      "shift",
+      'command="$*"',
+      'printf "%s\\n" "$command" >>"${FAKE_SSH_LOG}"',
+      'if [[ -n "${FAKE_SSH_FAIL_MATCH:-}" && "$command" == *"${FAKE_SSH_FAIL_MATCH}"* ]]; then',
+      "    exit 255",
+      "fi",
+      'case "$command" in',
+      '    true) exit "${FAKE_SSH_TRUE_STATUS:-0}" ;;',
+      '    hostname) printf "%s\\n" "${FAKE_SSH_HOSTNAME:-kairos-fedora-e2e}"; exit 0 ;;',
+      '    "cat /proc/sys/kernel/random/boot_id")',
+      '        if [[ -f "${FAKE_SSH_REBOOTED}" ]]; then printf "boot-2\\n"; else printf "boot-1\\n"; fi',
+      "        exit 0",
+      "        ;;",
+      '    "sudo -n systemctl reboot")',
+      '        if [[ "${FAKE_SSH_NO_REBOOT:-0}" != 1 ]]; then : >"${FAKE_SSH_REBOOTED}"; fi',
+      "        exit 0",
+      "        ;;",
+      '    test\\ "$(cat /proc/sys/kernel/random/boot_id)"*)',
+      '        if [[ -f "${FAKE_SSH_REBOOTED}" ]]; then exit 0; else exit 1; fi',
+      "        ;;",
+      "esac",
+      "exit 0",
+      "",
+    ].join("\n"),
+  );
+  chmodSync(join(bin, "ssh"), 0o755);
+}
+
+function run(dir, body, env = {}) {
+  const script = join(dir, "harness.sh");
+  writeFileSync(script, harness(dir));
+  return spawnSync("bash", ["-c", `source "${script}"\n${body}`], {
+    cwd: dir,
+    encoding: "utf8",
+    stdin: "ignore",
+    env: {
+      ...process.env,
+      PATH: `${join(dir, "bin")}:${process.env.PATH}`,
+      FAKE_SSH_LOG: join(dir, "ssh.log"),
+      FAKE_SSH_REBOOTED: join(dir, "rebooted"),
+      ...env,
+    },
+  });
+}
+
+const callsOf = (dir) => {
+  const log = join(dir, "ssh.log");
+  if (!existsSync(log)) return [];
+  return readFileSync(log, "utf8").trimEnd().split("\n");
+};
+
+const logsOf = (dir) => readdirSync(join(dir, "work", "logs")).sort();
+
+test("the QEMU wait returns the status of the VM", () => {
+  const dir = prepare();
+  try {
+    const result = run(
+      dir,
+      "sleep 0.01 &\nqemu_pid=$!\nwait_for_qemu_exit 1s\necho status=$?",
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "status=0\n");
+    assert.equal(result.stderr, "");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// A VM that runs past the install deadline is a failure. The watchdog returns
+// 124 and stops the VM, and the helper removes its marker.
+test("the QEMU wait returns 124 and stops the VM at the deadline", () => {
+  const dir = prepare();
+  try {
+    const result = run(
+      dir,
+      [
+        "sleep 5 &",
+        "qemu_pid=$!",
+        "if wait_for_qemu_exit 1s; then echo status=0; else echo status=$?; fi",
+        'kill -0 "$qemu_pid" 2>/dev/null && echo alive || echo dead',
+        "",
+      ].join("\n"),
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "status=124\ndead\n");
+    assert.deepEqual(logsOf(dir), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the SSH wait sets the ready flag when the client connects", () => {
+  const dir = prepare();
+  try {
+    fakeSsh(dir);
+    const result = run(dir, "wait_for_ssh\necho ready=$ssh_ready");
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "ready=1\n");
+    assert.equal(result.stderr, "==> Waiting for SSH on localhost:10022\n");
+    assert.deepEqual(callsOf(dir), ["true"]);
+    assert.deepEqual(logsOf(dir), ["ssh-wait-last.log"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the SSH wait stops the script when the VM has ended", () => {
+  const dir = prepare();
+  try {
+    fakeSsh(dir);
+    const result = run(
+      dir,
+      'sleep 0.01 &\nqemu_pid=$!\nwait "$qemu_pid" || true\nwait_for_ssh',
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(
+      result.stderr,
+      /ERROR: QEMU validation VM exited before SSH became reachable/,
+    );
+    assert.deepEqual(callsOf(dir), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the SSH wait stops the script at the deadline", () => {
+  const dir = prepare();
+  try {
+    fakeSsh(dir);
+    const result = run(dir, "wait_for_ssh", {
+      E2E_BOOT_TIMEOUT: "0s",
+      FAKE_SSH_TRUE_STATUS: "255",
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(
+      result.stderr,
+      /ERROR: SSH did not become reachable before 0s/,
+    );
+    assert.deepEqual(callsOf(dir), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The reboot wait reads the first boot id, reboots the guest, and then waits
+// for a different id. The fake reports the new id only after the reboot.
+test("the reboot wait sets the ready flag when the boot id changes", () => {
+  const dir = prepare();
+  try {
+    fakeSsh(dir);
+    const result = run(dir, "reboot_and_wait_for_ssh\necho ready=$ssh_ready");
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "ready=1\n");
+    assert.deepEqual(callsOf(dir), [
+      "cat /proc/sys/kernel/random/boot_id",
+      "sudo -n systemctl reboot",
+      "test \"$(cat /proc/sys/kernel/random/boot_id)\" != 'boot-1'",
+    ]);
+    assert.deepEqual(logsOf(dir), ["ssh-reboot-wait-last.log"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the reboot wait stops the script when the VM has ended", () => {
+  const dir = prepare();
+  try {
+    fakeSsh(dir);
+    const result = run(
+      dir,
+      'sleep 0.01 &\nqemu_pid=$!\nwait "$qemu_pid" || true\nreboot_and_wait_for_ssh',
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(
+      result.stderr,
+      /ERROR: QEMU validation VM exited while rebooting/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the reboot wait stops the script at the deadline", () => {
+  const dir = prepare();
+  try {
+    fakeSsh(dir);
+    const result = run(dir, "reboot_and_wait_for_ssh", {
+      E2E_BOOT_TIMEOUT: "0s",
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(
+      result.stderr,
+      /ERROR: SSH did not become reachable after reboot before 0s/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the hostname wait returns for the expected hostname", () => {
+  const dir = prepare();
+  try {
+    fakeSsh(dir);
+    const result = run(dir, "wait_for_hostname\necho done");
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "done\n");
+    assert.equal(result.stderr, "==> Waiting for hostname kairos-fedora-e2e\n");
+    assert.deepEqual(callsOf(dir), ["hostname"]);
+    assert.deepEqual(logsOf(dir), ["ssh-hostname-wait-last.log"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the hostname wait stops the script with the last result", () => {
+  const dir = prepare();
+  try {
+    fakeSsh(dir);
+    const result = run(dir, "wait_for_hostname", {
+      E2E_BOOT_TIMEOUT: "0s",
+      FAKE_SSH_HOSTNAME: "other",
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(
+      result.stderr,
+      /ERROR: Expected hostname 'kairos-fedora-e2e' within 0s\. Last result: '<empty>'/,
+    );
+    assert.deepEqual(callsOf(dir), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the hostname wait stops the script when the VM has ended", () => {
+  const dir = prepare();
+  try {
+    fakeSsh(dir);
+    const result = run(
+      dir,
+      'sleep 0.01 &\nqemu_pid=$!\nwait "$qemu_pid" || true\nwait_for_hostname',
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(
+      result.stderr,
+      /ERROR: QEMU validation VM exited while waiting for the hostname/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The list is the order of run_guest_checks. A helper that skips a check, or
+// that runs the checks out of order, fails here.
+test("the guest checks run each guest command in order", () => {
+  const dir = prepare();
+  try {
+    fakeSsh(dir);
+    const result = run(dir, "run_guest_checks\necho done");
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "done\n");
+    assert.deepEqual(callsOf(dir), [
+      'grep -E "^(ID|ID_LIKE)=" /etc/os-release | grep -q fedora',
+      "sudo -n systemctl is-enabled --quiet sshd.service",
+      "sudo -n systemctl is-active --quiet sshd.service",
+      "sudo -n systemctl is-enabled sshd.socket | grep -qx masked",
+      "! sudo -n systemctl is-active --quiet sshd.socket",
+      "kairos-agent state get boot | tee /tmp/kairos-boot-state.txt && grep -q active_boot /tmp/kairos-boot-state.txt",
+      "timeout 1m bash -c 'until sudo -n systemctl is-active --quiet k3s && sudo -n test -s /etc/rancher/k3s/k3s.yaml && sudo -n env KUBECONFIG=/etc/rancher/k3s/k3s.yaml k3s kubectl get nodes >/dev/null 2>&1; do sleep 10; done'",
+      "sudo -n env KUBECONFIG=/etc/rancher/k3s/k3s.yaml k3s kubectl wait --for=condition=Ready nodes --all --timeout=1m",
+      "sudo -n env KUBECONFIG=/etc/rancher/k3s/k3s.yaml k3s kubectl get pods -A -o wide",
+      'test -z "$(sudo -n systemctl --failed --no-legend)"',
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a failed guest check stops the script", () => {
+  const dir = prepare();
+  try {
+    fakeSsh(dir);
+    const result = run(dir, "run_guest_checks\necho done", {
+      FAKE_SSH_FAIL_MATCH: "grep -q fedora",
+    });
+    // The guest command fails under `set -e`, so the shell ends with the status
+    // of that command. The helper has no `die` arm on this path.
+    assert.ifError(result.error);
+    assert.equal(result.status, 255, result.stderr);
+    assert.equal(result.stdout, "");
+    assert.deepEqual(callsOf(dir), [
+      'grep -E "^(ID|ID_LIKE)=" /etc/os-release | grep -q fedora',
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the command check returns for a command in PATH", () => {
+  const dir = prepare();
+  try {
+    const result = run(dir, "require_cmd bash\necho done");
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "done\n");
+    assert.equal(result.stderr, "");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the command check stops the script for a missing command", () => {
+  const dir = prepare();
+  try {
+    const result = run(dir, "require_cmd no-such-command-here");
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(
+      result.stderr,
+      "ERROR: missing required command: no-such-command-here\n",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
