@@ -1,4 +1,4 @@
-ARG DEVCONTAINER_BASE_TAG=2026.12.2@sha256:a8e90a69c4d9f552ef1e93a90566cddfccc896ac93acb1989c96cde66e7bd0a8
+ARG DEVCONTAINER_BASE_TAG=2026.12.3@sha256:697572d36f96d09ce77f384e2a1b0143c0d5665fc899fe582f83309efc9803a2
 
 FROM ghcr.io/hadolint/hadolint:v2.16.1@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d AS hadolint
 FROM registry.k8s.io/kustomize/kustomize:v5.8.3@sha256:429eda4a1c76a7de458d0c4ca3ded9b5d764899ff6bdaeccc1d98b1b6ee873e4 AS kustomize
