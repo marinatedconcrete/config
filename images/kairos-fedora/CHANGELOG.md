@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.4.0](https://github.com/marinatedconcrete/config/compare/kairos-fedora-1.3.0...kairos-fedora-1.4.0) (2026-12-17)
+
+
+### Features
+
+* **verify-image:** add an action that verifies the signature of a published image ([#1386](https://github.com/marinatedconcrete/config/issues/1386)) ([c26a2be](https://github.com/marinatedconcrete/config/commit/c26a2be7c42ada7f013eccd46a919b04671d646e))
+
+
+### Documentation Updates
+
+* **kairos-fedora:** name the timeout syntax in the image README ([#1435](https://github.com/marinatedconcrete/config/issues/1435)) ([e4e8e5c](https://github.com/marinatedconcrete/config/commit/e4e8e5c0fd1bac0327272757fc42df567cc7df28))
+
+
+### Other Changes
+
+* **package:** update dependency k3s-io/k3s to v1.37.3+k3s1 ([4cc9ece](https://github.com/marinatedconcrete/config/commit/4cc9ecef3518b408342c1a57cd9a473c3c53ed51))
+* **package:** update quay.io/kairos/kairos-init docker tag to v4.9.3 ([#1446](https://github.com/marinatedconcrete/config/issues/1446)) ([5051bfa](https://github.com/marinatedconcrete/config/commit/5051bfa44c382d218617423626172bfdb6c5f1bb))
+
 ## [1.3.0](https://github.com/marinatedconcrete/config/compare/kairos-fedora-1.2.0...kairos-fedora-1.3.0) (2026-12-11)
 
 
