@@ -64,7 +64,7 @@ These workflows use the firewall today. Each job below runs `ubuntu-24.04-firewa
 
 The `allow` list in `.github/egress-firewall.yaml` is therefore not the whole picture: `github.com`, `codeload.github.com`, and the two GitHub-managed starred defaults stay enabled, so each firewall job can also reach those. The `contents: read` permission comes from a workflow-level or a job-level block.
 
-The firewall is the mechanism behind #1285. The formatting and lint job (#1310), the devcontainer build (#1311), and the component tests (#1312) are still open. #1311 is blocked on this TLS behavior. Do not move a job to the firewall runner without a complete allow list and the `contents: read` permission.
+The firewall is the mechanism behind #1285. Pull requests #1310, #1311, and #1312 moved the formatting and lint job, the devcontainer build, and the component tests, and all three merged. The component test job in `.github/workflows/ci.yml` still runs on `ubuntu-latest`. Do not move a job to the firewall runner without a complete allow list and the `contents: read` permission.
 
 Do not re-add the installer wrapper. An earlier trial wrapped the upstream Node installer and replaced the system trust bundle. The inspected image metadata and layers held no runner CA. The wrapper and its retained-certificate check add per-build work.
 
@@ -82,5 +82,5 @@ Keep the CA bundle out of the repository. Do not commit a runner CA or a runner-
 
 - [GitHub early access program for the native egress firewall](https://github.com/github-early-access/actions-native-egress-firewall)
 - marinatedconcrete/config#1285, the parent rollout issue
-- marinatedconcrete/config#1310, #1311, #1312, the remaining rollout issues
+- marinatedconcrete/config#1310, #1311, #1312, the rollout pull requests
 - marinatedconcrete/config#1356, the TLS passthrough request
