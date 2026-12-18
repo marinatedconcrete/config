@@ -20,6 +20,14 @@ expect_equal() {
   fi
 }
 
+# Read the value that follows a flag in a recorded call. Each stub writes
+# "$*", so the words in the log are the arguments in order. A partial match is
+# not enough: "-t ed25519-sk" holds "-t ed25519", and a path with a suffix
+# holds the path.
+call_value() {
+  awk -v flag="$2" 'NR == 1 { for (i = 1; i < NF; i++) if ($i == flag) { print $(i + 1); exit } }' <<< "$1"
+}
+
 mkdir -p "${work}/bin" "${work}/fixtures" "${work}/prefix/bin"
 
 cat > "${work}/bin/curl" <<'STUB'
@@ -260,6 +268,31 @@ leftover_tmp() {
 keys_kept() {
   if [[ -s "${work}/ssh/authorized_keys" ]]; then printf yes; else printf no; fi
 }
+
+# The host key branch has no other test. The stub ssh-keygen records its
+# arguments, so the test can show that a missing key is generated with the
+# arguments that the container needs, and that an existing key is not replaced.
+host_key_path="${work}/ssh/ssh_host_ed25519_key"
+keygen_calls() {
+  if [[ -s "${work}/log/ssh-keygen" ]]; then cat "${work}/log/ssh-keygen"; fi
+}
+sshd_calls() {
+  if [[ -s "${work}/log/sshd" ]]; then cat "${work}/log/sshd"; fi
+}
+
+rm -f "${host_key_path}"
+status="$(run_init "${good_hash}")"
+expect_equal 'init.sh: a run with no host key exits cleanly' "0 yes" "${status} $(keys_kept)"
+expect_equal 'init.sh: a missing host key is generated with ed25519' \
+  ed25519 "$(call_value "$(keygen_calls)" -t)"
+expect_equal 'init.sh: a missing host key is written to the configuration path' \
+  "${host_key_path}" "$(call_value "$(keygen_calls)" -f)"
+expect_equal 'init.sh: sshd uses the host key in the configuration directory' \
+  "${host_key_path}" "$(call_value "$(sshd_calls)" -h)"
+printf 'existing host key\n' > "${host_key_path}"
+status="$(run_init "${good_hash}")"
+expect_equal 'init.sh: an existing host key exits cleanly' "0 yes" "${status} $(keys_kept)"
+expect_equal 'init.sh: an existing host key is not generated again' '' "$(keygen_calls)"
 
 status="$(run_init "${good_hash}")"
 expect_equal 'init.sh: a download with a matching hash is kept' "0 yes" "${status} $(keys_kept)"
