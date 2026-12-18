@@ -15,7 +15,7 @@ images:
   - name: docker.io/library/docker
     newTag: 29.10.2-dind-rootless@sha256:050be9f76fef6484506bdafa3ff56fe4632d37dbc0c6ae961cf85be06a89da1a
   - name: ghcr.io/marinatedconcrete/e2fsprogs
-    newTag: 1.1.0@sha256:a4f10128e1c4867e2e6de75b0585a0c2ea05711e009f1700d7ad9e30ac5cc513
+    newTag: 1.1.1@sha256:9a5b08a4ffe68a6e5f940c213e4d2d71fb1667c4540e418ccf6861b5b71be140
 replacements:
   - source:
       fieldPath: data.dnsServer
