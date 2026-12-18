@@ -21,7 +21,7 @@ The directory has two actions: `actions/image-release-notes` and `actions/verify
   The test shows the rows that each script prints.
 - `actions/image-release-notes/readme-tables.test.mjs` compares the README tables with `action.yml` and `publish/action.yml`.
 - `actions/image-release-notes/action-wiring.test.mjs` reads `action.yml` and `publish/action.yml`.
-  It checks that each step passes a declared input to its script and no other value.
+  The test checks how the scripts receive the action inputs and the tag from the previous release step.
   It does not run a step.
 - `actions/image-release-notes/renovate-manager.test.mjs` applies the regex manager in `renovate.json` to `release-notes.sh`.
 - `actions/image-release-notes/README.md` documents the inputs, the outputs, and the behavior.
@@ -146,7 +146,7 @@ Behavior that no job covers:
   The tests of `release-notes.sh` and `publish.sh` use stubs.
   The image workflows run `action.yml` on a real image, but they do not check the notes.
 - No test in `actions/image-release-notes` runs the steps of `action.yml` or `publish/action.yml`.
-  `action-wiring.test.mjs` reads the wiring of the inputs to the scripts. It runs no step.
+  `action-wiring.test.mjs` checks how the scripts receive the action inputs and the previous release tag. It runs no step.
   Only a release of `devcontainer-base` runs `publish/action.yml`.
 - No test runs the `publish` action against a draft release.
 - No test checks that `.github/workflows/image-devcontainer-base.yml` creates a draft and publishes it after the `publish` action.
