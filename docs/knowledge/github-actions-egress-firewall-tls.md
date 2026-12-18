@@ -64,7 +64,7 @@ These workflows use the firewall today. Each job below runs `ubuntu-24.04-firewa
 
 The `allow` list in `.github/egress-firewall.yaml` is therefore not the whole picture: `github.com`, `codeload.github.com`, and the two GitHub-managed starred defaults stay enabled, so each firewall job can also reach those. The `contents: read` permission comes from a workflow-level or a job-level block.
 
-The firewall is the mechanism behind #1285. The formatting and lint job (#1310), the devcontainer build (#1311), and the component tests (#1312) are still open. #1311 is blocked on this TLS behavior. Do not move a job to the firewall runner without a complete allow list and the `contents: read` permission.
+The firewall is the mechanism behind #1285, which is closed. The formatting and lint jobs (#1310), the devcontainer build (#1311), and the component tests (#1312) closed on 2026-12-12. #1311 was blocked on this TLS behavior until then. Closing those issues did not change a runner: the `check-format` and `lint` jobs in `ci.yml` and the devcontainer build job in `image-devcontainer-base.yml` still run on `ubuntu-latest`. Do not move a job to the firewall runner without a complete allow list and the `contents: read` permission.
 
 Do not re-add the installer wrapper. An earlier trial wrapped the upstream Node installer and replaced the system trust bundle. The inspected image metadata and layers held no runner CA. The wrapper and its retained-certificate check add per-build work.
 
@@ -81,6 +81,6 @@ Keep the CA bundle out of the repository. Do not commit a runner CA or a runner-
 ## See also
 
 - [GitHub early access program for the native egress firewall](https://github.com/github-early-access/actions-native-egress-firewall)
-- marinatedconcrete/config#1285, the parent rollout issue
-- marinatedconcrete/config#1310, #1311, #1312, the remaining rollout issues
-- marinatedconcrete/config#1356, the TLS passthrough request
+- marinatedconcrete/config#1285, the parent rollout issue, closed
+- marinatedconcrete/config#1310, #1311, #1312, the rollout issues for the format and lint jobs, the devcontainer build, and the component tests, closed
+- marinatedconcrete/config#1356, the TLS passthrough request, closed
