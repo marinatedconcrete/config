@@ -59,6 +59,16 @@
       "lines": 95,
       "branches": 98,
       "functions": 95
+    },
+    {
+      "name": "kairos-fedora-e2e",
+      "directory": "images/kairos-fedora",
+      "tests": ["*.test.mjs"],
+      "include": ["*.mjs"],
+      "exclude": ["*.test.mjs"],
+      "lines": 0,
+      "branches": 0,
+      "functions": 0
     }
   ],
   "shell": {
