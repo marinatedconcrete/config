@@ -1437,3 +1437,72 @@ test("main returns 1 and names an empty matrix list", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// A process can start without PATH. The gate and prepareKcov then read an
+// empty PATH, not an undefined value, so the gate names the missing kcov. A
+// gate that read an undefined PATH would stop with a string method error in
+// place of the message. Delete the variable when it was absent, and restore
+// the saved value otherwise. An assigned undefined would store the string
+// "undefined".
+function withoutPath(fn) {
+  const saved = process.env.PATH;
+  delete process.env.PATH;
+  try {
+    return fn();
+  } finally {
+    if (saved === undefined) delete process.env.PATH;
+    else process.env.PATH = saved;
+  }
+}
+
+test("main returns 1 and names the missing kcov when the environment has no PATH", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    const { value, output } = withoutPath(() =>
+      withCapturedStderr(() =>
+        asStandaloneGate(() =>
+          main({ root, argv: ["node", "gate.mjs"], uid: 1000 }),
+        ),
+      ),
+    );
+    assert.equal(value, 1);
+    assert.match(output, /kcov is not on PATH/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("prepareKcov returns the kcov error when the environment has no PATH", () => {
+  const dir = tempDir("prepare-nopath-");
+  const parent = path.join(dir, "keep");
+  try {
+    const { error } = withoutPath(() =>
+      prepareKcov(dir, { minFoundLines: { "s.sh": 1 } }, parent, { uid: 1000 }),
+    );
+    assert.match(error, /kcov is not on PATH/);
+    assert.equal(existsSync(parent), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The option check keeps an error that is not a UsageError. Any other error
+// must stop the gate. A gate that turns every error into the usage text hides
+// the cause.
+test("main rethrows an error from the option check that is not a usage error", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  const argv = new Proxy(["node", "gate.mjs"], {
+    get(target, key) {
+      if (key === "1") throw new TypeError("stalled argv");
+      return Reflect.get(target, key);
+    },
+  });
+  try {
+    assert.throws(() => main({ root, argv: argv, pathEnv: "", uid: 1000 }), {
+      name: "TypeError",
+      message: "stalled argv",
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
