@@ -38,6 +38,25 @@ See the [base](base/README.md) for its format.
 
 ## Upgrade
 
+### Docker Worker with v0.10.0
+
+If you use v0.8.1, complete the v0.9.0 upgrade below first.
+The Docker Worker now lets workflows select an image with access to the privileged container and the Docker daemon.
+Check that you trust the workflows with this access.
+
+1. [Find an idle window](https://code.tswn.us/marinatedconcrete/forgejo-runner-operator/src/tag/v0.10.0/docs/usage.md#finding-an-idle-window).
+2. Keep the current Docker Worker manifest in your overlay until step 6.
+3. Apply the v0.10.0 Worker CRD before you update the operator to v0.10.0.
+4. Update the base component and any separate connection manager image pins.
+5. Verify that all connection managers for this Worker run v0.10.0.
+6. Switch to the new Docker Worker component. Remove any patch that sets or deletes the `workflow` image.
+7. Resume polling. Check one ordinary job without an image and one job with an explicit image.
+
+Older managers ignore the fallback image.
+See the [upstream instructions](https://code.tswn.us/marinatedconcrete/forgejo-runner-operator/src/tag/v0.10.0/docs/usage.md#optional-job-image-fallback).
+
+### From v0.8.1 to v0.9.0
+
 Follow this order when you move to v0.9.0 of the operator.
 The [upstream instructions](https://code.tswn.us/marinatedconcrete/forgejo-runner-operator/src/tag/v0.9.0/README.md#upgrading-from-v0-8-1) give the detail for each step.
 Later releases can add steps, so read the upstream notes for your target version.

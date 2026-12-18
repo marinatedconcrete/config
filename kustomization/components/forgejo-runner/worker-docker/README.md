@@ -8,6 +8,12 @@ It runs Forgejo jobs that need a Docker daemon.
 The job `Pod` has a `workflow` container and a `daemon` container.
 The `daemon` container runs Docker in Docker (dind).
 
+The Worker uses the job image if the workflow specifies one.
+For ordinary jobs without an image, the Worker uses `node:26-bookworm` with a fixed digest.
+Jobs with only `docker://` steps and no job image use the summary helper.
+Keep the `image` field out of the `workflow` container when you use `spec.fallbackJobContainerImage`.
+See the [upgrade instructions](../README.md#upgrade) before you change the Worker.
+
 Both containers are `privileged: true`, so the worker needs the `privileged` Pod Security level.
 The level has no setting for each worker.
 The `enforce-privileged` component sets it on the `Namespace`.

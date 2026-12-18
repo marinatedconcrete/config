@@ -8,6 +8,8 @@
         quiet: true
         that:
           - rendered is not search('SITE_')
+          - worker_spec.fallbackJobContainerImage is match('^node:26-bookworm@sha256:[0-9a-f]{64}$')
+          - (pod_spec.containers | selectattr('name', 'equalto', 'workflow') | first).image is not defined
           - pod_spec.dnsPolicy == 'None'
           - pod_spec.dnsConfig.nameservers == ['192.0.2.53']
           - pod_spec.dnsConfig.searches is not defined
@@ -32,7 +34,8 @@
       vars:
         entrypoint: "{{ (resources | selectattr('kind', 'equalto', 'ConfigMap') | selectattr('metadata.name', 'match', '^docker-entrypoint-configmap-') | first).data['entrypoint.sh'] }}"
         format_scratch: "{{ pod_spec.initContainers | first }}"
-        pod_spec: "{{ (resources | selectattr('kind', 'equalto', 'Worker') | selectattr('metadata.name', 'equalto', 'docker') | first).spec.podTemplate.spec }}"
+        worker_spec: "{{ (resources | selectattr('kind', 'equalto', 'Worker') | selectattr('metadata.name', 'equalto', 'docker') | first).spec }}"
+        pod_spec: "{{ worker_spec.podTemplate.spec }}"
         rendered: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir) }}"
         resources: "{{ rendered | from_yaml_all }}"
   roles:
@@ -53,6 +56,8 @@
         quiet: true
         that:
           - worker.resources | length == 1
+          - (worker.resources | first).spec.fallbackJobContainerImage is match('^node:26-bookworm@sha256:[0-9a-f]{64}$')
+          - (stored_pod_spec.containers | selectattr('name', 'equalto', 'workflow') | first).image | default('') == ''
           - stored_pod_spec.dnsConfig.nameservers == ['192.0.2.53']
           - stored_pod_spec.priorityClassName == 'continuous-integration'
           - (stored_pod_spec.volumes | selectattr('name', 'equalto', 'scratch') | first).ephemeral.volumeClaimTemplate.spec.storageClassName == 'standard'

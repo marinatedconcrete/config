@@ -4,6 +4,10 @@ images:
     group: forgejo.tswn.us
     kind: Connection
     version: v1alpha1
+  - path: spec/fallbackJobContainerImage
+    group: forgejo.tswn.us
+    kind: Worker
+    version: v1alpha1
   - path: spec/podTemplate/spec/containers/image
     group: forgejo.tswn.us
     kind: Worker
