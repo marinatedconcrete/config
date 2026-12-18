@@ -10,6 +10,7 @@
       "area": "area/dev-tooling",
       "paths": [
         "justfile",
+        "justfile-modules/**",
         ".devcontainer/**",
         ".github/CODEOWNERS",
         ".github/pull_request_template.md",
