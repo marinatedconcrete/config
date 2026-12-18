@@ -13,7 +13,7 @@ images:
   - name: busybox
     newTag: 1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
   - name: docker.io/library/docker
-    newTag: 29.10.2-dind-rootless@sha256:050be9f76fef6484506bdafa3ff56fe4632d37dbc0c6ae961cf85be06a89da1a
+    newTag: 29.10.2-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9
   - name: ghcr.io/marinatedconcrete/e2fsprogs
     newTag: 1.1.1@sha256:9a5b08a4ffe68a6e5f940c213e4d2d71fb1667c4540e418ccf6861b5b71be140
 replacements:
