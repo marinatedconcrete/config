@@ -4,13 +4,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The redis Deployment needs a paperless Pod on the same node, and it mounts a
-// ReadWriteOnce claim.  The paperless play renders this component, but it
-// asserts only the paperless Pod, the paperless claims, and the connection.
-// No play asserts the redis Deployment, the redis-svc Service, or the
-// redis-storage claim.  The paperless play runs this file through a command
-// task after its own tasks.  These checks read the component files directly.
-// They need no cluster and no kustomize binary.
+// The Redis CI job runs these checks before the Minikube playbook.
+// They read the component files without a cluster or Kustomize.
 //
 // The checks read the current file layout.  A key that moves to a new indent
 // fails a check, so a format change cannot skip a check without a red run.

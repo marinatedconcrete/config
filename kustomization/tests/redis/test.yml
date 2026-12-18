@@ -1,0 +1,75 @@
+---
+- name: Test Redis through its Service
+  gather_facts: false
+  hosts: localhost
+  roles:
+    - role: marinatedconcrete.config.minikube_test
+      vars:
+        minikube_test__test_dir: kustomization/tests/redis
+  tasks:
+    - name: Wait for the Redis client and server
+      kubernetes.core.k8s_info:
+        api_version: "{{ item.api_version }}"
+        context: "{{ minikube_test__context }}"
+        kind: "{{ item.kind }}"
+        name: "{{ item.name }}"
+        namespace: "{{ minikube_test__namespace }}"
+        wait: true
+        wait_timeout: 300
+      loop:
+        - { api_version: v1, kind: Pod, name: redis-client }
+        - { api_version: apps/v1, kind: Deployment, name: redis }
+    - name: Get the Redis volume claim
+      kubernetes.core.k8s_info:
+        api_version: v1
+        context: "{{ minikube_test__context }}"
+        kind: PersistentVolumeClaim
+        name: redis-storage
+        namespace: "{{ minikube_test__namespace }}"
+      register: redis_claim
+    - name: Check that the Redis volume claim is bound
+      ansible.builtin.assert:
+        that:
+          - redis_claim.resources | length == 1
+          - redis_claim.resources[0].status.phase == 'Bound'
+    - name: Wait for a ready endpoint of the Redis Service
+      kubernetes.core.k8s_info:
+        api_version: discovery.k8s.io/v1
+        context: "{{ minikube_test__context }}"
+        kind: EndpointSlice
+        label_selectors:
+          - kubernetes.io/service-name=redis-svc
+        namespace: "{{ minikube_test__namespace }}"
+      register: redis_slices
+      until: >-
+        redis_slices.resources | map(attribute='endpoints') | flatten
+        | selectattr('conditions.ready', 'equalto', true) | list | length > 0
+      retries: 12
+      delay: 5
+    - name: Wait for Redis to answer through the Service
+      kubernetes.core.k8s_exec:
+        command: redis-cli --raw -h redis-svc PING
+        container: client
+        context: "{{ minikube_test__context }}"
+        namespace: "{{ minikube_test__namespace }}"
+        pod: redis-client
+      register: redis_ping
+      changed_when: false
+      until: redis_ping.rc == 0 and redis_ping.stdout | trim == 'PONG'
+      retries: 12
+      delay: 5
+    - name: Write, read, and delete a key through the Redis Service
+      kubernetes.core.k8s_exec:
+        command: "redis-cli --raw -h redis-svc {{ item.command }}"
+        container: client
+        context: "{{ minikube_test__context }}"
+        namespace: "{{ minikube_test__namespace }}"
+        pod: redis-client
+      register: redis_reply
+      changed_when: false
+      failed_when: redis_reply.rc != 0 or redis_reply.stdout | trim != item.expected
+      loop:
+        - { command: "SET integration-key test-value EX 120", expected: "OK" }
+        - { command: "GET integration-key", expected: "test-value" }
+        - { command: "DEL integration-key", expected: "1" }
+        - { command: "EXISTS integration-key", expected: "0" }

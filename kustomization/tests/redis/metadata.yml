@@ -2,3 +2,5 @@
 ---
 podSecurity:
   level: restricted
+test:
+  localPathStorage: true

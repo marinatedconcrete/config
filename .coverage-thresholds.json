@@ -88,11 +88,6 @@
     }
   },
   "components": {
-    "allowlist": [
-      {
-        "name": "redis",
-        "reason": "The paperless test uses this component. It has no test of its own."
-      }
-    ]
+    "allowlist": []
   }
 }
