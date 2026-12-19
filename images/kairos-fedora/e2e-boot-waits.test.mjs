@@ -28,13 +28,12 @@ import { fileURLToPath } from "node:url";
 // The harness takes the functions of e2e.sh and sets each setting to a
 // temporary directory. It does not run main(). A fake ssh records each command
 // and answers it by name. The tests use no QEMU, no VM, and no network. A fake
-// sleep counts the five seconds of a retry in `SECONDS` and returns at once, so
-// a deadline test advances its own deadline through the retries of its wait.
-// The deadline cases use ten seconds, two steps, so each case retries twice and
-// starts few SSH processes. Each shell process of the harness is cheap but not
-// free, so a case that needs more than a few loop bodies is a case to shrink,
-// not a case to time. The watchdog sleep of `wait_for_qemu_exit` stays a real
-// sleep.
+// sleep counts five seconds in `SECONDS` for each retry of a deadline wait and
+// returns at once, so the loop body of a case adds its own step and the case
+// reaches ten seconds after two steps. Each shell process of the harness is
+// cheap but not free, so a case that needs more than a few loop bodies is a
+// case to shrink, not a case to time. The watchdog sleep of `wait_for_qemu_exit`
+// stays a real sleep.
 //
 // A newline in the expected list is written as a separate argument to
 // `assert.deepEqual`, so a helper that issues the wrong command fails here.
@@ -57,10 +56,10 @@ function harness(dir) {
     // The fake clock of a deadline test. The polling sleep of a deadline wait
     // is five seconds. This function stands before the source of e2e.sh, so
     // every polling call gets the fake, which counts five seconds in `SECONDS`
-    // and returns at once. The retries of a wait then advance its own deadline
-    // and no case waits on a real sleep. The watchdog sleep of
-    // `wait_for_qemu_exit` is `$timeout_seconds`, so that call stays real, and
-    // the script of a QEMU VM calls `command sleep`.
+    // and returns at once. A case then reaches its deadline after two steps and
+    // waits on no real sleep. The watchdog sleep of `wait_for_qemu_exit` is
+    // `$timeout_seconds`, so that call stays real, and the script of a QEMU VM
+    // calls `command sleep`.
     'sleep() { if [[ "$1" == 5 ]]; then ((SECONDS += 5)); else command sleep "$@"; fi }',
     ...lines.slice(start, end - 1),
     `script_dir="${dir}"`,
