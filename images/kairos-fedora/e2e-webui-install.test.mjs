@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -40,9 +41,13 @@ function harness(dir) {
   }
   return [
     "set -euo pipefail",
+    // A fake that ends a request at once does not give the wait a deadline
+    // loop with time in it. FAKE_SLEEP makes each sleep of a loop body count
+    // five seconds of SECONDS, so a wait retries and then stops at its
+    // deadline without a real wait.
     'if [[ -n "${FAKE_SLEEP:-}" ]]; then',
-    '    sleep() { SECONDS=$((SECONDS + 5)); }',
-    'fi',
+    "    sleep() { SECONDS=$((SECONDS + 5)); }",
+    "fi",
     ...lines.slice(start, end - 1),
     `script_dir="${dir}"`,
     `repo_root="${dir}"`,
@@ -66,9 +71,12 @@ function prepare() {
   return dir;
 }
 
-// The fake curl writes the plan for each URL. The FAKE_CURL_MODE variable picks
-// the response for the index page: a page with the wizard, another page, or a
-// failed request. The install request exits with a given status.
+// The fake curl writes one log line for each request. A line holds the URL of
+// the request and each form field after a "|", so a test reads the request that
+// the helper sent. A field belongs to the request of its own line, so the
+// validate form and the install form cannot stand in for each other. The
+// FAKE_CURL_MODE variable picks the index page: the wizard, another page, one
+// failed request, or failed requests.
 function fakeCurl(dir) {
   const bin = join(dir, "bin");
   mkdirSync(bin, { recursive: true });
@@ -78,23 +86,19 @@ function fakeCurl(dir) {
       "#!/usr/bin/env bash",
       "output=",
       "url=",
-      "post=0",
-      "prev=",
-      "post_fields=()",
-      'for arg in "$@"; do',
-      '  case "$prev" in',
-      '    -o | --output) output="$arg" ;;',
-      '    --data-urlencode | -F) post_fields+=("$arg") ;;',
-      '  esac',
-      '  case "$arg" in',
-      '    -o | --output) prev="-o" ;;',
-      '    --data-urlencode | -F) prev="$arg" ;;',
-      '    -X) post=1 ;;',
-      '    http://* | https://*) url="$arg" ;;',
-      '  esac',
-      'done',
-      'printf "%s\\n" "${url}" >> "${FAKE_CURL_LOG}"',
-      'if [[ -n "${FAKE_CURL_POST_LOG:-}" ]]; then printf "%s\\n" "${post_fields[@]}" >> "${FAKE_CURL_POST_LOG}"; fi',
+      "fields=()",
+      "while (( $# )); do",
+      '  case "$1" in',
+      '    -o | --output) output="$2"; shift 2 ;;',
+      '    -F | --form | --data-urlencode) fields+=("$2"); shift 2 ;;',
+      "    --fail | --silent | --show-error | --location) shift ;;",
+      '    http://* | https://*) url="$1"; shift ;;',
+      "    *) shift ;;",
+      "  esac",
+      "done",
+      'line="${url:-unknown}"',
+      'for field in "${fields[@]}"; do line="${line} | ${field}"; done',
+      'printf "%s\\n" "$line" >> "${FAKE_CURL_LOG}"',
       'case "$url" in',
       "  */validate)",
       '    if [[ "${FAKE_CURL_REJECT:-}" == "1" ]]; then printf "bad cloud config\\n"; fi',
@@ -107,6 +111,10 @@ function fakeCurl(dir) {
       "esac",
       'page="<html><script src=\\"/wizard.js\\"></script></html>"',
       'if [[ "${FAKE_CURL_MODE:-wizard}" == "other" ]]; then page="<html>other</html>"; fi',
+      'if [[ "${FAKE_CURL_MODE:-wizard}" == "fail-once" && ! -f "${FAKE_CURL_LOG}.failed" ]]; then',
+      '    : > "${FAKE_CURL_LOG}.failed"',
+      "    exit 22",
+      "fi",
       'if [[ -n "${output}" ]]; then printf "%s\\n" "$page" > "${output}"; else printf "%s\\n" "$page"; fi',
       'exit "${FAKE_CURL_PAGE_STATUS:-0}"',
       "",
@@ -125,23 +133,24 @@ function run(dir, body, env) {
       ...process.env,
       PATH: `${join(dir, "bin")}:${process.env.PATH}`,
       FAKE_CURL_LOG: join(dir, "curl.log"),
-      FAKE_CURL_POST_LOG: join(dir, "curl-post.log"),
       ...env,
     },
   });
 }
 
-const urlsOf = (dir) =>
-  readFileSync(join(dir, "curl.log"), "utf8").trim().split("\n");
-
-const postFieldsOf = (dir) => {
-  try {
-    const text = readFileSync(join(dir, "curl-post.log"), "utf8");
-    return text.trim().split("\n").filter((line) => line.length > 0);
-  } catch {
-    return [];
-  }
+// Each log line is one request: its URL, then each form field in order.
+const requestsOf = (dir) => {
+  const log = join(dir, "curl.log");
+  if (!existsSync(log)) return [];
+  return readFileSync(log, "utf8").trimEnd().split("\n");
 };
+
+const urlsOf = (dir) => requestsOf(dir).map((line) => line.split(" | ")[0]);
+
+const fieldsOf = (dir, url) =>
+  requestsOf(dir)
+    .filter((line) => line.startsWith(`${url} | `))
+    .flatMap((line) => line.split(" | ").slice(1));
 
 test("a page with the wizard ends the wait at once", () => {
   const dir = prepare();
@@ -206,6 +215,30 @@ test("a page request that fails keeps the wait and the deadline stops it", () =>
   }
 });
 
+// A request that fails once must not end the wait. The fake fails the first
+// request and answers the next one with the wizard, so a wait that stops on a
+// failure cannot reach the second request.
+test("a page request that fails once does not end the wait", () => {
+  const dir = prepare();
+  try {
+    fakeCurl(dir);
+    const result = run(dir, "wait_for_webui", { FAKE_CURL_MODE: "fail-once" });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      urlsOf(dir).length,
+      2,
+      "the wait must send the request again after the failure",
+    );
+    assert.match(
+      readFileSync(join(dir, "work", "logs", "webui-index.html"), "utf8"),
+      /wizard\.js/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // A QEMU process that has ended cannot serve the web UI. The helper reads the
 // exit status and stops, so a broken VM does not wait for the full deadline.
 test("an installer VM that has ended stops the wait", () => {
@@ -246,20 +279,19 @@ test("a validation that returns no text submits the install", () => {
     ]);
     // The install request must carry the cloud config, the target device, and
     // the power-off setting. A changed field name would reach the WebUI as the
-    // wrong install.
-    const fields = postFieldsOf(dir);
-    assert.ok(
-      fields.some((f) => f.startsWith("cloud-config=<")),
-      `expected a cloud-config field, got ${fields.join(", ")}`,
-    );
-    assert.ok(
-      fields.some((f) => f.startsWith("installation-device=")),
-      `expected an installation-device field, got ${fields.join(", ")}`,
-    );
-    assert.ok(
-      fields.some((f) => f.startsWith("power-off=")),
-      `expected a power-off field, got ${fields.join(", ")}`,
-    );
+    // wrong install. The validate request sends `cloud-config=<` and the
+    // install request sends `cloud-config@`, so a test reads the install
+    // request of its own line and not the log of both requests.
+    const installFields = fieldsOf(dir, "http://127.0.0.1:18080/install");
+    const validateFields = fieldsOf(dir, "http://127.0.0.1:18080/validate");
+    assert.deepEqual(installFields, [
+      `cloud-config@${join(dir, "work", "install-cloud-config.yaml")}`,
+      "installation-device=/dev/vda",
+      "power-off=on",
+    ]);
+    assert.deepEqual(validateFields, [
+      `cloud-config=<${join(dir, "work", "install-cloud-config.yaml")};type=text/plain`,
+    ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
