@@ -27,6 +27,7 @@ The host does not need pnpm, `just`, Minikube, kcov, or `ansible-lint`. The cont
 
 - Read [AGENTS.md](AGENTS.md). It has the writing rules, the commit message rules, and the commands to run before a commit.
 - Run `just format` before a commit. Run `just lint` and `just test` to check a change.
+- For a test-only pull request, answer the [risk-based testing questions](AGENTS.md#risk-based-testing) in the summary.
 - Use the [pull request template](.github/pull_request_template.md). The pull request title must follow [Conventional Commits](https://www.conventionalcommits.org/).
 - Use `style:` for a commit or pull request that only changes formatting. Release Please skips releases that contain only these commits.
 - Read the QA page in [docs/qa/](docs/qa) for the part that you change. It lists the checks that the part needs.
@@ -34,6 +35,7 @@ The host does not need pnpm, `just`, Minikube, kcov, or `ansible-lint`. The cont
 
 ## Report a problem or ask for a feature
 
+Before you file a test issue, apply the [risk-based testing policy](AGENTS.md#risk-based-testing).
 Open an issue with the [issue templates](.github/ISSUE_TEMPLATE).
 
 ## Add a Kustomize component
