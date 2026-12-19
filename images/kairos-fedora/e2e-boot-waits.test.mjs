@@ -31,8 +31,10 @@ import { fileURLToPath } from "node:url";
 // sleep counts the five seconds of a retry in `SECONDS` and returns at once, so
 // a deadline test moves its own deadline through the retries of its wait. The
 // deadline cases use ten seconds, two steps, so each case retries twice and
-// starts few SSH processes. The watchdog sleep of `wait_for_qemu_exit` stays a
-// real sleep.
+// starts few SSH processes. Each shell process of the harness is cheap but not
+// free, so a case that needs more than a few loop bodies is a case to shrink,
+// not a case to time. The watchdog sleep of `wait_for_qemu_exit` stays a real
+// sleep.
 //
 // A newline in the expected list is written as a separate argument to
 // `assert.deepEqual`, so a helper that issues the wrong command fails here.
