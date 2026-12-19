@@ -29,7 +29,11 @@ These files also belong to this part:
 
 - `images/*/build_files/`: The scripts that a `Containerfile` runs. The `Containerfile` mounts them from the `ctx` stage.
 - `images/kairos-fedora/e2e.sh`: The boot and install test for the Kairos image.
-  The test starts Docker and starts the test virtual machine, so run it on the host, not in the devcontainer.
+  The test uses a Docker daemon and QEMU.
+  The privileged devcontainer supplies Docker, QEMU, and OVMF.
+  The container user needs access to `/dev/kvm`.
+  When the container has no KVM device, run the test on a host.
+  The host needs Docker, QEMU, OVMF, curl, and an SSH client.
 - `images/*/release-notes-components.sh`: The scripts that add rows to the release notes.
 - `.github/release/README.md`: The description of the release sequence.
 
@@ -199,8 +203,11 @@ A person must check these items, because no automation covers them.
    The `devcontainer-base` workflow runs the pipeline on a matching pull request and on a version run.
 
 3. For `kairos-fedora`, read the boot and install test result on the pull request.
-   When you need to reproduce it, run `just e2e-kairos-fedora` on the host, because the test needs Docker.
-   The user who runs the test needs read and write access to `/dev/kvm`.
+   When you need to reproduce it, run `just e2e-kairos-fedora` in the devcontainer.
+   The devcontainer has Docker, QEMU, and OVMF.
+   The container user needs read and write access to `/dev/kvm`.
+   When the container has no KVM device, run the test on a host.
+   The host needs Docker, QEMU, OVMF, curl, and an SSH client.
    The README lists the settings, such as `KAIROS_IMAGE` and `E2E_WORKDIR`.
    The test takes a long time. The default install timeout is 25 minutes.
 4. For `kairos-fedora`, boot the image on real hardware when the change affects drivers, firmware, storage, networking, or the boot loader.
