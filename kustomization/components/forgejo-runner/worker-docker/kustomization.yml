@@ -15,7 +15,7 @@ images:
   - name: ghcr.io/marinatedconcrete/e2fsprogs
     newTag: 1.1.1@sha256:9a5b08a4ffe68a6e5f940c213e4d2d71fb1667c4540e418ccf6861b5b71be140
   - name: node
-    newTag: 26-bookworm@sha256:7c3962174e5880a36b74e44dccae51732f84818f4223577994084ffbcb2dc9da
+    newTag: 26-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
 replacements:
   - source:
       fieldPath: data.dnsServer
