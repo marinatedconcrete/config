@@ -53,7 +53,8 @@ function harness(dir) {
     // sleep returns at once, and each `sleep_step` counts the five seconds of
     // that body. A QEMU watchdog waits on that sleep, and it carries no step.
     // The deadline of a QEMU test is one second, so its watchdog does not use
-    // this sleep.
+    // this sleep. The script of its VM calls `command sleep`, so the fake that
+    // records TERM does not end at once.
     'sleep() { [[ "$1" == 5 ]] && return 0; command sleep "$@"; }',
     "sleep_step() {((SECONDS += 5))}",
     ...lines.slice(start, end - 1),
