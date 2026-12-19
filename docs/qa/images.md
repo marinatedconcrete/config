@@ -29,6 +29,7 @@ These files also belong to this part:
 
 - `images/*/build_files/`: The scripts that a `Containerfile` runs. The `Containerfile` mounts them from the `ctx` stage.
 - `images/kairos-fedora/e2e.sh`: The boot and install test for the Kairos image.
+  The test starts Docker and starts the test virtual machine, so run it on the host, not in the devcontainer.
 - `images/*/release-notes-components.sh`: The scripts that add rows to the release notes.
 - `.github/release/README.md`: The description of the release sequence.
 
@@ -99,7 +100,10 @@ For an image, check these items.
 - A change to `kairos-fedora` passes `e2e.sh` in the pull request.
   The workflow runs it when a changed path matches the workflow trigger.
 - A change to `e2e.sh` does not lower a timeout or remove a check without a reason in the commit message.
-- `images/kairos-fedora/e2e.test.mjs` tests the timeout suffixes of `e2e.sh`. The coverage gate runs this file on each push. The gate sets zero coverage floors for it. The test sources a copy of `e2e.sh`, so kcov does not measure `e2e.sh`.
+- The `images/kairos-fedora/e2e*.test.mjs` files test the helper functions of `e2e.sh`.
+  The coverage gate runs them on each push.
+  The gate sets zero coverage floors for the suite.
+  Each file sources a copy of `e2e.sh`, so kcov does not measure `e2e.sh`.
 
 ### Documentation
 
@@ -195,8 +199,8 @@ A person must check these items, because no automation covers them.
    The `devcontainer-base` workflow runs the pipeline on a matching pull request and on a version run.
 
 3. For `kairos-fedora`, read the boot and install test result on the pull request.
-   When you need to reproduce it, run `just e2e-kairos-fedora` in the devcontainer.
-   The container user needs read and write access to `/dev/kvm`.
+   When you need to reproduce it, run `just e2e-kairos-fedora` on the host, because the test needs Docker.
+   The user who runs the test needs read and write access to `/dev/kvm`.
    The README lists the settings, such as `KAIROS_IMAGE` and `E2E_WORKDIR`.
    The test takes a long time. The default install timeout is 25 minutes.
 4. For `kairos-fedora`, boot the image on real hardware when the change affects drivers, firmware, storage, networking, or the boot loader.
