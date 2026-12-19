@@ -19,8 +19,8 @@ import { fileURLToPath } from "node:url";
 // exits, when the page is not the installer, and when the deadline passes.
 // `submit_install` stops the script when the cloud config validation returns
 // text, and it continues when the install connection ends early. These tests
-// use a fake curl that writes files and exits with a given status. The tests
-// need no QEMU, no VM, and no network.
+// use a fake curl that writes the page file and exits with a given status. The
+// tests need no QEMU, no VM, and no network.
 //
 // The fake curl reads its own arguments and writes one log line for each
 // request with the URL and each form field, so a wrong URL, a wrong output
