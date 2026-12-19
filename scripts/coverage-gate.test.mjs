@@ -38,6 +38,7 @@ import {
   runShellTests,
   sumLcov,
   testNameFor,
+  testSuites,
 } from "./coverage-gate.mjs";
 
 const base = {
@@ -1158,6 +1159,99 @@ test("listComponents finds each kustomization file and its directory", () => {
     writeFileSync(path.join(root, "kustomization/tests/empty/keep"), "");
     mkdirSync(path.join(root, "kustomization/tests/no-test"));
     assert.deepEqual(listTestDirs(root), ["factorio"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("testSuites names the *.test.mjs files of a test directory with no test.yml", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    assert.deepEqual(testSuites(root), []);
+    const tests = path.join(root, "kustomization/tests/redis");
+    mkdirSync(tests, { recursive: true });
+    writeFileSync(path.join(tests, "metadata.yml"), "---\n");
+    writeFileSync(path.join(tests, "manifests.test.mjs"), "// a test\n");
+    writeFileSync(path.join(tests, "more.test.mjs"), "// a test\n");
+    writeFileSync(path.join(tests, "helpers.mjs"), "// a module\n");
+    assert.deepEqual(testSuites(root), [
+      {
+        name: "redis",
+        directory: "kustomization/tests/redis",
+        tests: ["manifests.test.mjs", "more.test.mjs"],
+        include: ["*.mjs"],
+        exclude: ["*.test.mjs"],
+        lines: 0,
+        branches: 0,
+        functions: 0,
+      },
+    ]);
+    // A test.yml means the matrix entry runs the directory. An empty directory
+    // has no file to run.
+    mkdirSync(path.join(root, "kustomization/tests/played"));
+    writeFileSync(
+      path.join(root, "kustomization/tests/played/test.yml"),
+      "---\n",
+    );
+    writeFileSync(
+      path.join(root, "kustomization/tests/played/x.test.mjs"),
+      "// a test\n",
+    );
+    mkdirSync(path.join(root, "kustomization/tests/empty"));
+    assert.deepEqual(
+      testSuites(root).map((suite) => suite.name),
+      ["redis"],
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a component with a Node test directory passes", () => {
+  const withNode = {
+    ...base,
+    components: [...base.components, "mosquitto"],
+    testNodeDirs: ["mosquitto"],
+  };
+  assert.deepEqual(checkComponents(withNode), []);
+  // The same component fails both checks when no Node suite runs its
+  // directory.
+  assert.deepEqual(checkComponents({ ...withNode, testNodeDirs: [] }), [
+    'Component "mosquitto" has no test directory "kustomization/tests/mosquitto".',
+    'Component "mosquitto" has no "mosquitto" entry in the kustomization-test matrix of .github/workflows/ci.yml.',
+  ]);
+});
+
+test("a Node suite runs the test files of a test directory with no test.yml", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    const tests = path.join(root, "kustomization/tests/redis");
+    mkdirSync(tests, { recursive: true });
+    const testFile = path.join(tests, "manifests.test.mjs");
+    writeFileSync(
+      testFile,
+      'import test from "node:test";\nimport assert from "node:assert/strict";\ntest("redis", () => assert.equal(1, 1));\n',
+    );
+    const stub = path.join(dir, "stub");
+    mkdirSync(stub);
+    stubKcov(stub, path.join(root, "shell/s.sh"));
+    const run = () =>
+      asStandaloneGate(() =>
+        main({
+          root,
+          argv: ["node", "gate.mjs"],
+          pathEnv: `${stub}${path.delimiter}${process.env.PATH}`,
+          uid: 1000,
+        }),
+      );
+    assert.equal(run(), 0);
+    // The same test file fails its assertion, so only a gate that runs the
+    // suite turns red. Without the suite this run is not measured.
+    writeFileSync(
+      testFile,
+      'import test from "node:test";\nimport assert from "node:assert/strict";\ntest("redis", () => assert.equal(1, 2));\n',
+    );
+    assert.equal(run(), 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

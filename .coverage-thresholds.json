@@ -91,7 +91,7 @@
     "allowlist": [
       {
         "name": "redis",
-        "reason": "The paperless test uses this component. It has no test of its own."
+        "reason": "The paperless test uses this component. It has no Minikube test of its own. The paperless play runs the Node manifest checks in kustomization/tests/redis, so its test directory is not empty."
       }
     ]
   }

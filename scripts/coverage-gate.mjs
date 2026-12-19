@@ -31,18 +31,55 @@ export function testNameFor(componentPath) {
   return componentPath.split("/").join("-");
 }
 
+// A test directory with a test.yml runs as one matrix entry. A test directory
+// with only *.test.mjs files runs in no matrix entry. A Node suite runs the
+// *.test.mjs files of such a directory, so a change to the directory fails the
+// coverage gate. A Node suite uses floor 0, like the other non-production
+// suites. Each file is named in the suite, so a renamed file fails a check.
+export function testSuites(root) {
+  const base = path.join(root, TESTS_DIR);
+  return readdirSync(base, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .map((name) => {
+      const dir = path.join(base, name);
+      const files = readdirSync(dir)
+        .filter((file) => file.endsWith(".test.mjs"))
+        .sort();
+      const hasPlay = existsSync(path.join(dir, "test.yml"));
+      if (hasPlay || files.length === 0) return null;
+      return {
+        name: testNameFor(name),
+        directory: `${TESTS_DIR}/${name}`,
+        tests: files,
+        include: ["*.mjs"],
+        exclude: ["*.test.mjs"],
+        lines: 0,
+        branches: 0,
+        functions: 0,
+      };
+    })
+    .filter((suite) => suite !== null)
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
 // Pure check. All inputs are plain values, so no file system is needed.
 // components: component paths relative to the components directory.
-// testDirs: test directory names. matrixEntries: names in the CI matrix.
+// testDirs: test directory names that hold a test.yml, so a matrix entry can
+// run them. testNodeDirs: test directory names that hold no test.yml. A Node
+// suite runs those files, so a directory with tests has a check.
+// matrixEntries: names in the CI matrix.
 // allowlist: names of components that have no test yet.
 export function checkComponents({
   components,
   testDirs,
+  testNodeDirs = [],
   matrixEntries,
   allowlist,
 }) {
   const errors = [];
   const tests = new Set(testDirs);
+  const nodeDirs = new Set(testNodeDirs);
   const matrix = new Set(matrixEntries);
   const allowed = new Set(allowlist);
   const known = new Set(components);
@@ -69,12 +106,12 @@ export function checkComponents({
       }
       continue;
     }
-    if (!hasTest) {
+    if (!hasTest && !nodeDirs.has(testName)) {
       errors.push(
         `Component "${component}" has no test directory "${TESTS_DIR}/${testName}".`,
       );
     }
-    if (!hasMatrix) {
+    if (!hasMatrix && !nodeDirs.has(testName)) {
       errors.push(
         `Component "${component}" has no "${testName}" entry in the ${MATRIX_KEY} matrix of ${CI_WORKFLOW}.`,
       );
@@ -455,6 +492,8 @@ export function main({
   const thresholds = JSON.parse(
     readFileSync(path.join(root, ".coverage-thresholds.json"), "utf8"),
   );
+  const nodeSuites = testSuites(root);
+  const suites = [...thresholds.node, ...nodeSuites];
   const lcovDir = badgeDir
     ? mkdtempSync(path.join(os.tmpdir(), "lcov-"))
     : null;
@@ -470,7 +509,7 @@ export function main({
   );
   if (kcov.error) errors.push(kcov.error);
   errors.push(
-    ...thresholds.node.flatMap((suite, index) => {
+    ...suites.flatMap((suite, index) => {
       const lcovFile = lcovDir
         ? path.join(lcovDir, `${index}.info`)
         : undefined;
@@ -508,6 +547,9 @@ export function main({
         testDirs: listTestDirs(root),
         matrixEntries: parseMatrixEntries(
           readFileSync(path.join(root, CI_WORKFLOW), "utf8"),
+        ),
+        testNodeDirs: nodeSuites.map((suite) =>
+          suite.directory.slice(TESTS_DIR.length + 1),
         ),
         allowlist: thresholds.components.allowlist.map((entry) => entry.name),
       }),
