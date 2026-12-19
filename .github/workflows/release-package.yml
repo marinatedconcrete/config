@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: publish-${{ fromJson(inputs.candidate).tag }}
@@ -19,6 +18,9 @@ concurrency:
 
 jobs:
   recover:
+    permissions:
+      contents: read
+      packages: read
     runs-on: ubuntu-latest
     outputs:
       recovered: ${{ steps.recover.outputs.recovered }}
@@ -117,6 +119,9 @@ jobs:
           runCmd: pnpm install --frozen-lockfile && just release-please-validate "$RELEASE_PATH"
 
   kairos-fedora:
+    permissions:
+      contents: read
+      packages: write
     needs: recover
     if: needs.recover.outputs.recovered == 'false' && fromJson(inputs.candidate).project == 'kairos-fedora'
     uses: ./.github/workflows/image-kairos-fedora.yml
@@ -126,6 +131,9 @@ jobs:
     secrets: inherit
 
   buildah-action-runner:
+    permissions:
+      contents: read
+      packages: write
     needs: recover
     if: needs.recover.outputs.recovered == 'false' && fromJson(inputs.candidate).project == 'buildah-action-runner'
     uses: ./.github/workflows/image-buildah-action-runner.yml
@@ -135,6 +143,9 @@ jobs:
     secrets: inherit
 
   github-runner-ci:
+    permissions:
+      contents: read
+      packages: write
     needs: recover
     if: needs.recover.outputs.recovered == 'false' && fromJson(inputs.candidate).project == 'github-runner-ci'
     uses: ./.github/workflows/image-github-runner-ci.yml
@@ -144,6 +155,9 @@ jobs:
     secrets: inherit
 
   e2fsprogs:
+    permissions:
+      contents: read
+      packages: write
     needs: recover
     if: needs.recover.outputs.recovered == 'false' && fromJson(inputs.candidate).project == 'e2fsprogs'
     uses: ./.github/workflows/image-e2fsprogs.yml
@@ -153,6 +167,9 @@ jobs:
     secrets: inherit
 
   vscode-ssh-server:
+    permissions:
+      contents: read
+      packages: write
     needs: recover
     if: needs.recover.outputs.recovered == 'false' && fromJson(inputs.candidate).project == 'vscode-ssh-server'
     uses: ./.github/workflows/image-vscode-ssh-server.yml
@@ -210,6 +227,9 @@ jobs:
           echo "digest=${DIGEST}" >> "${GITHUB_OUTPUT}"
 
   publish:
+    permissions:
+      contents: read
+      packages: write
     needs:
       [
         recover,
