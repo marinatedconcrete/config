@@ -17,11 +17,13 @@ import { fileURLToPath } from "node:url";
 
 // The boot waits of e2e.sh wait for a guest or for the end of a VM. No test
 // called them. `wait_for_qemu_exit` returns the status of the VM, or 124 and
-// stops the VM when the deadline passes. `wait_for_ssh`, `reboot_and_wait_for_ssh`,
-// and `wait_for_hostname` stop the script when the VM exits or the deadline
-// passes, and each one sets `ssh_ready` on the success path. `run_guest_checks`
-// runs the guest checks in order and stops the script on the first failure.
-// `require_cmd` stops the script for a command that is not in PATH.
+// stops the VM when the deadline passes. `wait_for_ssh` and
+// `reboot_and_wait_for_ssh` stop the script when the VM exits or the deadline
+// passes, and each one sets `ssh_ready` on the success path. `wait_for_hostname`
+// stops the script for the same reasons and keeps the last hostname result.
+// `run_guest_checks` runs the guest checks in order and stops the script on the
+// first failure. `require_cmd` stops the script for a command that is not in
+// PATH.
 //
 // The harness takes the functions of e2e.sh and sets each setting to a
 // temporary directory. It does not run main(). A fake ssh records each command
