@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.1](https://github.com/marinatedconcrete/config/compare/kustomize-paperless@v2.3.0...kustomize-paperless@v2.3.1) (2026-12-19)
+
+
+### Other Changes
+
+* **package:** update ghcr.io/paperless-ngx/paperless-ngx docker tag to v3.6.1 ([#1458](https://github.com/marinatedconcrete/config/issues/1458)) ([9d883f8](https://github.com/marinatedconcrete/config/commit/9d883f8789844ce0add959872361584f34018c52))
+
 ## [2.3.0](https://github.com/marinatedconcrete/config/compare/kustomize-paperless@v2.2.3...kustomize-paperless@v2.3.0) (2026-12-11)
 
 
