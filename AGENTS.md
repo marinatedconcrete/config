@@ -34,6 +34,37 @@
 
 - Run `just test` to run all Kustomize component tests and the tests of the release shell scripts in `.github/scripts/`. Run `just kustomization-test <component>` to test one component.
 
+### Risk-based testing
+
+Apply this policy to contributors, reviewers, and agents, including Hive scanner and quality agents.
+Before you file a test issue or propose a test-only pull request, answer these questions in the description.
+
+1. What could fail, and who or what would it affect?
+2. Which existing checks would miss the failure, and why?
+3. What is the simplest reliable way to detect it? Consider maintenance, CI time, and false alarms.
+
+Use coverage reports to find behavior to examine.
+Do not file an issue or request a test only because a line, branch, or file lacks coverage.
+If existing checks cover the risk, skip the new test. Cite the existing checks in any open discussion.
+
+- **Add** a test for behavior that matters. For example, a Service can select the wrong Pod even when the Deployment is ready. Write and read a key through the Redis Service to check the connection.
+- **Simplify** a test when a smaller check detects the same failure. For example, use an existing YAML parser to check a required input. Avoid a custom parser for one assertion.
+- **Skip** a new assertion about key order or spacing unless a consumer depends on it. Use the existing formatter for style checks.
+
+Use a unit test for an isolated rule. Use an integration test when the risk concerns the interaction between components.
+For a test of a test tool, identify a false pass or false failure it prevents.
+For example, a coverage check can pass when its file pattern selects no source files.
+Before you remove or combine tests, explain which protection remains and which protection you lose.
+
+### Coverage exceptions
+
+Keep required checks in force. Do not disable a check or lower a threshold only to get a passing result.
+For a proposed exception in [the coverage settings](.coverage-thresholds.json), document the uncovered behavior, its impact, and any other protection.
+Explain the cost of a direct test and when to review the exception again.
+
+- For a threshold change, show the results before and after the change. Limit the change to the affected suite and metric. Apply the same review to a 100% threshold.
+- Use the component allowlist only when both the standalone playbook and the CI matrix entry are absent. Record the reason for the exception. Remove the entry when you add the playbook and matrix entry together.
+
 ## Commit Messages
 
 - Use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages. Use types such as `feat`, `fix`, `docs`, `chore`, and `test`. Add `!` for a breaking change. For example, use `feat!: rename ...`.

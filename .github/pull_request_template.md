@@ -10,6 +10,13 @@ Also follow the breaking change instruction at the end of this description.
 
 <!-- Describe the change and the reason for it. Link related issues. Use "Part of #123" or "Closes #123". -->
 
+<!--
+For a test-only pull request, answer these questions in the summary, even when CI runs all tests.
+1. What could fail, and who or what would it affect?
+2. Which existing checks would miss the failure, and why?
+3. What is the simplest reliable way to detect it? Consider maintenance, CI time, and false alarms.
+-->
+
 ## Testing
 
 <!-- Describe the tests that you did and that CI does not run. Write "None" if CI covers the change. -->
