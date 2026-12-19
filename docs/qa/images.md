@@ -34,6 +34,7 @@ These files also belong to this part:
   The container user needs access to `/dev/kvm`.
   When the container has no KVM device, run the test on a host.
   The host needs Docker, QEMU, OVMF, curl, and an SSH client.
+  The host user needs read and write access to `/dev/kvm`.
 - `images/*/release-notes-components.sh`: The scripts that add rows to the release notes.
 - `.github/release/README.md`: The description of the release sequence.
 
@@ -208,6 +209,7 @@ A person must check these items, because no automation covers them.
    The container user needs read and write access to `/dev/kvm`.
    When the container has no KVM device, run the test on a host.
    The host needs Docker, QEMU, OVMF, curl, and an SSH client.
+   The host user needs read and write access to `/dev/kvm`.
    The README lists the settings, such as `KAIROS_IMAGE` and `E2E_WORKDIR`.
    The test takes a long time. The default install timeout is 25 minutes.
 4. For `kairos-fedora`, boot the image on real hardware when the change affects drivers, firmware, storage, networking, or the boot loader.
