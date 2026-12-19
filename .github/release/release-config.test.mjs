@@ -239,11 +239,18 @@ test("a config that breaks the release-please schema is reported", () => {
   ]);
 });
 
-test("a property that the schema forbids is reported", () => {
+test("release-please accepts component-no-space at the root", () => {
   const input = real();
   input.config["component-no-space"] = true;
+  assert.deepEqual(configProblems(input), []);
+});
+
+test("a property that the schema forbids is reported", () => {
+  const input = real();
+  input.schema.properties.forbidden = false;
+  input.config.forbidden = true;
   assert.deepEqual(configProblems(input), [
-    "release-please-config.json: $.component-no-space: no value is allowed (rule: schema)",
+    "release-please-config.json: $.forbidden: no value is allowed (rule: schema)",
   ]);
 });
 
