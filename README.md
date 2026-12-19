@@ -22,7 +22,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, make a change, and rep
 ## Documentation
 
 - [docs/qa/](docs/qa) has one review page for each part. Each page lists the checks that a change to that part needs.
-- [runbooks/](runbooks) has runbooks for the day-to-day operations of this stack.
+- [runbooks/](runbooks) has runbooks for the day-to-day operations of this stack. They cover a health and readiness check, a component rollback, and an incident response.
 - [docs/templates/](docs/templates) has the incident report and postmortem templates.
 - [.github/prompts/](.github/prompts) has prompts for coding agents. One adds a Kustomize component. One reviews a pull request.
 
