@@ -29,8 +29,8 @@ import { fileURLToPath } from "node:url";
 // temporary directory. It does not run main(). A fake ssh records each command
 // and answers it by name. The tests use no QEMU, no VM, and no network. A fake
 // sleep counts the five seconds of a retry in `SECONDS` and returns at once, so
-// a deadline test moves its own deadline through the retries of its wait. The
-// deadline cases use ten seconds, two steps, so each case retries twice and
+// a deadline test advances its own deadline through the retries of its wait.
+// The deadline cases use ten seconds, two steps, so each case retries twice and
 // starts few SSH processes. Each shell process of the harness is cheap but not
 // free, so a case that needs more than a few loop bodies is a case to shrink,
 // not a case to time. The watchdog sleep of `wait_for_qemu_exit` stays a real
@@ -57,7 +57,7 @@ function harness(dir) {
     // The fake clock of a deadline test. The polling sleep of a deadline wait
     // is five seconds. This function stands before the source of e2e.sh, so
     // every polling call gets the fake, which counts five seconds in `SECONDS`
-    // and returns at once. The retries of a wait then move its own deadline
+    // and returns at once. The retries of a wait then advance its own deadline
     // and no case waits on a real sleep. The watchdog sleep of
     // `wait_for_qemu_exit` is `$timeout_seconds`, so that call stays real, and
     // the script of a QEMU VM calls `command sleep`.
