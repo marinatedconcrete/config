@@ -39,6 +39,7 @@ The components are:
 The release setup is in [release tooling](./release-tooling.md).
 
 The [component rollback runbook](../../runbooks/component-rollback.md) returns a component to the last version that ran well.
+The [health and readiness runbook](../../runbooks/health-readiness.md) tells you how to check the Pods, the probe results, and the log of a deployed component.
 
 ### A rollback change
 
