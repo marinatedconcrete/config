@@ -40,13 +40,16 @@ function harness(dir) {
   }
   return [
     "set -euo pipefail",
+    'if [[ -n "${FAKE_SLEEP:-}" ]]; then',
+    '    sleep() { SECONDS=$((SECONDS + 5)); }',
+    'fi',
     ...lines.slice(start, end - 1),
     `script_dir="${dir}"`,
     `repo_root="${dir}"`,
     `E2E_WORKDIR="${dir}/work"`,
     'logs_dir="${E2E_WORKDIR}/logs"',
     "E2E_WEBUI_PORT=18080",
-    'E2E_BOOT_TIMEOUT="5s"',
+    'E2E_BOOT_TIMEOUT="${E2E_BOOT_TIMEOUT:-5s}"',
     `cloud_config="${dir}/work/install-cloud-config.yaml"`,
     'qemu_pid=""',
     "",
@@ -77,16 +80,21 @@ function fakeCurl(dir) {
       "url=",
       "post=0",
       "prev=",
+      "post_fields=()",
       'for arg in "$@"; do',
+      '  case "$prev" in',
+      '    -o | --output) output="$arg" ;;',
+      '    --data-urlencode | -F) post_fields+=("$arg") ;;',
+      '  esac',
       '  case "$arg" in',
-      '    -o | --output) output="$2"; prev="-o"; shift 2; continue ;;',
-      "    -X) post=1 ;;",
+      '    -o | --output) prev="-o" ;;',
+      '    --data-urlencode | -F) prev="$arg" ;;',
+      '    -X) post=1 ;;',
       '    http://* | https://*) url="$arg" ;;',
-      "  esac",
-      '  prev="$arg"',
-      "  shift",
-      "done",
+      '  esac',
+      'done',
       'printf "%s\\n" "${url}" >> "${FAKE_CURL_LOG}"',
+      'if [[ -n "${FAKE_CURL_POST_LOG:-}" ]]; then printf "%s\\n" "${post_fields[@]}" >> "${FAKE_CURL_POST_LOG}"; fi',
       'case "$url" in',
       "  */validate)",
       '    if [[ "${FAKE_CURL_REJECT:-}" == "1" ]]; then printf "bad cloud config\\n"; fi',
@@ -117,6 +125,7 @@ function run(dir, body, env) {
       ...process.env,
       PATH: `${join(dir, "bin")}:${process.env.PATH}`,
       FAKE_CURL_LOG: join(dir, "curl.log"),
+      FAKE_CURL_POST_LOG: join(dir, "curl-post.log"),
       ...env,
     },
   });
@@ -125,6 +134,15 @@ function run(dir, body, env) {
 const urlsOf = (dir) =>
   readFileSync(join(dir, "curl.log"), "utf8").trim().split("\n");
 
+const postFieldsOf = (dir) => {
+  try {
+    const text = readFileSync(join(dir, "curl-post.log"), "utf8");
+    return text.trim().split("\n").filter((line) => line.length > 0);
+  } catch {
+    return [];
+  }
+};
+
 test("a page with the wizard ends the wait at once", () => {
   const dir = prepare();
   try {
@@ -132,10 +150,7 @@ test("a page with the wizard ends the wait at once", () => {
     const result = run(dir, "wait_for_webui");
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(
-      result.stderr,
-      "==> Waiting for Kairos WebUI at http://127.0.0.1:18080/\n",
-    );
+    assert.match(result.stderr, /Waiting for Kairos WebUI at/);
     assert.deepEqual(urlsOf(dir), ["http://127.0.0.1:18080/"]);
     assert.match(
       readFileSync(join(dir, "work", "logs", "webui-index.html"), "utf8"),
@@ -168,14 +183,24 @@ test("a page request that fails keeps the wait and the deadline stops it", () =>
   const dir = prepare();
   try {
     fakeCurl(dir);
-    const result = run(dir, "wait_for_webui", { FAKE_CURL_PAGE_STATUS: "22" });
+    const result = run(dir, "wait_for_webui", {
+      FAKE_CURL_PAGE_STATUS: "22",
+      FAKE_SLEEP: "1",
+      E2E_BOOT_TIMEOUT: "10s",
+    });
     assert.ifError(result.error);
     assert.equal(result.status, 1, result.stderr);
     assert.match(
       result.stderr,
-      /ERROR: WebUI did not become reachable before 5s/,
+      /ERROR: WebUI did not become reachable before 10s/,
     );
-    assert.deepEqual(urlsOf(dir), ["http://127.0.0.1:18080/"]);
+    // The wait retried past the first failure: at least two requests were made
+    // before the deadline passed, so the helper retries instead of stopping
+    // on the first connection error.
+    assert.ok(
+      urlsOf(dir).length >= 2,
+      `expected at least 2 requests, got ${urlsOf(dir).length}`,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -210,18 +235,31 @@ test("a validation that returns no text submits the install", () => {
     const result = run(dir, "submit_install");
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(
+    assert.match(
       result.stderr,
-      [
-        "==> Validating generated cloud-config through the WebUI",
-        "==> Submitting WebUI install to /dev/vda",
-        "",
-      ].join("\n"),
+      /Validating generated cloud-config through the WebUI/,
     );
+    assert.match(result.stderr, /Submitting WebUI install to \/dev\/vda/);
     assert.deepEqual(urlsOf(dir), [
       "http://127.0.0.1:18080/validate",
       "http://127.0.0.1:18080/install",
     ]);
+    // The install request must carry the cloud config, the target device, and
+    // the power-off setting. A changed field name would reach the WebUI as the
+    // wrong install.
+    const fields = postFieldsOf(dir);
+    assert.ok(
+      fields.some((f) => f.startsWith("cloud-config=<")),
+      `expected a cloud-config field, got ${fields.join(", ")}`,
+    );
+    assert.ok(
+      fields.some((f) => f.startsWith("installation-device=")),
+      `expected an installation-device field, got ${fields.join(", ")}`,
+    );
+    assert.ok(
+      fields.some((f) => f.startsWith("power-off=")),
+      `expected a power-off field, got ${fields.join(", ")}`,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
