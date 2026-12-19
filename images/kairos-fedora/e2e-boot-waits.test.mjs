@@ -177,30 +177,46 @@ test("the QEMU wait returns the status of the VM", () => {
 
 // A VM that runs past the install deadline is a failure. The watchdog returns
 // 124 and stops the VM, and the helper removes its marker. The wait takes the
-// one second deadline and not the thirty seconds of the VM, and the VM does
-// not reach its last command.
+// one second deadline and not the thirty seconds of the VM. The child records
+// TERM, so a child that ends without a signal cannot pass this case.
 test("the QEMU wait returns 124 and stops the VM at the deadline", () => {
   const dir = prepare();
-  const vm_finished = join(dir, "vm-finished");
+  // The child keeps the output descriptors of this script, so its script
+  // writes them to a file. The test then does not wait for the child. The
+  // script reports TERM and ends at once, so a stop and a natural end differ.
+  const child_stopped = join(dir, "child-stopped");
+  const child_script = join(dir, "vm.sh");
+  writeFileSync(
+    child_script,
+    [
+      "#!/usr/bin/env bash",
+      `trap 'printf "term\\n" >>"${child_stopped}"; exit 0' TERM`,
+      // A loop of command sleeps, so the harness sleep function cannot make
+      // the child end without a signal. The child ends on its own after
+      // thirty seconds, so the test does not keep its descriptors.
+      "while (( SECONDS < 30 )); do command sleep 1; done",
+      "",
+    ].join("\n"),
+  );
   try {
     const result = run(
       dir,
       [
-        "start=$SECONDS",
-        // The VM keeps the output descriptors of this script, so it writes
-        // them to /dev/null. The test then does not wait for the VM.
-        `bash -c 'sleep 30; : >"${vm_finished}"' >/dev/null 2>&1 &`,
+        `bash "${child_script}" >/dev/null 2>&1 &`,
         "qemu_pid=$!",
+        "start=$SECONDS",
         "if wait_for_qemu_exit 1s; then echo status=0; else echo status=$?; fi",
-        'kill -0 "$qemu_pid" 2>/dev/null && echo alive || echo dead',
+        `if [[ "$(cat "${child_stopped}" 2>/dev/null)" == term ]]; then echo term; else echo no-term; fi`,
         "if ((SECONDS - start < 5)); then echo fast; else echo slow; fi",
         "",
       ].join("\n"),
     );
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, "status=124\ndead\nfast\n");
-    assert.equal(existsSync(vm_finished), false, "the VM must not finish");
+    // The child ends on its own after thirty seconds, so a test that waits
+    // for it reports "slow". A wait that did not stop the child reports
+    // "no-term" and "slow".
+    assert.equal(result.stdout, "status=124\nterm\nfast\n");
     assert.deepEqual(logsOf(dir), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
