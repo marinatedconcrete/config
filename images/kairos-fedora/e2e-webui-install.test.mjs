@@ -22,9 +22,11 @@ import { fileURLToPath } from "node:url";
 // use a fake curl that writes files and exits with a given status. The tests
 // need no QEMU, no VM, and no network.
 //
-// The fake curl reads its own arguments, so a wrong URL or a wrong output path
-// fails a test. The harness takes the functions of e2e.sh and sets each
-// setting to a temporary directory. It does not run main().
+// The fake curl reads its own arguments and writes one log line for each
+// request with the URL and each form field, so a wrong URL, a wrong output
+// path, or a field on the wrong request fails a test. The harness takes the
+// functions of e2e.sh and sets each setting to a temporary directory. It does
+// not run main().
 
 const here = dirname(fileURLToPath(import.meta.url));
 const start_line = "log() {";
