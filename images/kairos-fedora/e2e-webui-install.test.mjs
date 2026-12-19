@@ -100,12 +100,7 @@ function fakeCurl(dir) {
       "done",
       'line="${url:-unknown}"',
       'for field in "${fields[@]}"; do line="${line} | ${field}"; done',
-      // The descriptor block below keeps the log open without a redirect, so
-      // bash gives the wait no descriptor of its own and cannot charge the
-      // five seconds of the retry `sleep` to the fake clock of the case.
-      'exec {fd}>>"${FAKE_CURL_LOG}"',
-      'printf "%s\\n" "$line" >&"$fd"',
-      "exec {fd}>&-",
+      'printf "%s\\n" "$line" >> "${FAKE_CURL_LOG}"',
       'case "$url" in',
       "  */validate)",
       '    if [[ "${FAKE_CURL_REJECT:-}" == "1" ]]; then printf "bad cloud config\\n"; fi',
@@ -233,9 +228,20 @@ test("a page request that fails once does not end the wait", () => {
   const dir = prepare();
   try {
     fakeCurl(dir);
-    const result = run(dir, "wait_for_webui", { FAKE_CURL_MODE: "fail-once" });
-    assert.ifError(result.error);
+    const result = run(dir, "wait_for_webui", {
+      FAKE_CURL_MODE: "fail-once",
+      FAKE_SLEEP: "1",
+      E2E_BOOT_TIMEOUT: "10s",
+    });
+    // A retry reaches the wizard. A loop that ends on the first failure ends
+    // at its deadline, so the deadline message and the request count separate
+    // the two, and the exit status stays 0 for both.
     assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(
+      result.stderr,
+      /did not become reachable/,
+      "the wait must reach the wizard instead of its deadline",
+    );
     assert.equal(
       urlsOf(dir).length,
       2,
