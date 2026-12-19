@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/marinatedconcrete/config/compare/kairos-fedora-1.4.0...kairos-fedora-1.4.1) (2026-12-19)
+
+
+### Other Changes
+
+* **package:** update dependency k3s-io/k3s to v1.37.4+k3s1 ([#1525](https://github.com/marinatedconcrete/config/issues/1525)) ([d5e0235](https://github.com/marinatedconcrete/config/commit/d5e0235d3fd5ebff753281b7a8d9327b9200f5b1))
+
 ## [1.4.0](https://github.com/marinatedconcrete/config/compare/kairos-fedora-1.3.0...kairos-fedora-1.4.0) (2026-12-17)
 
 
