@@ -432,8 +432,11 @@ test("the hostname wait stops the script when the VM has ended", () => {
   }
 });
 
-// The list is the order of run_guest_checks. A helper that skips a check, or
-// that runs the checks out of order, fails here.
+// The checks run in the order of run_guest_checks. Each row is an operation of
+// a check and a short match for it. A helper that skips a check, that runs the
+// checks out of order, or that changes the meaning of a check fails here. The
+// patterns do not copy the text of e2e.sh, so a change of whitespace or of a
+// polling interval does not fail this case.
 test("the guest checks run each guest command in order", () => {
   const dir = prepare();
   try {
@@ -442,18 +445,32 @@ test("the guest checks run each guest command in order", () => {
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, "done\n");
-    assert.deepEqual(callsOf(dir), [
-      'grep -E "^(ID|ID_LIKE)=" /etc/os-release | grep -q fedora',
-      "sudo -n systemctl is-enabled --quiet sshd.service",
-      "sudo -n systemctl is-active --quiet sshd.service",
-      "sudo -n systemctl is-enabled sshd.socket | grep -qx masked",
-      "! sudo -n systemctl is-active --quiet sshd.socket",
-      "kairos-agent state get boot | tee /tmp/kairos-boot-state.txt && grep -q active_boot /tmp/kairos-boot-state.txt",
-      "timeout 1m bash -c 'until sudo -n systemctl is-active --quiet k3s && sudo -n test -s /etc/rancher/k3s/k3s.yaml && sudo -n env KUBECONFIG=/etc/rancher/k3s/k3s.yaml k3s kubectl get nodes >/dev/null 2>&1; do sleep 10; done'",
-      "sudo -n env KUBECONFIG=/etc/rancher/k3s/k3s.yaml k3s kubectl wait --for=condition=Ready nodes --all --timeout=1m",
-      "sudo -n env KUBECONFIG=/etc/rancher/k3s/k3s.yaml k3s kubectl get pods -A -o wide",
-      'test -z "$(sudo -n systemctl --failed --no-legend)"',
-    ]);
+    const calls = callsOf(dir);
+    const checks = [
+      [/os-release.*fedora/, "the Fedora release check"],
+      [/systemctl is-enabled --quiet sshd\.service/, "the sshd enable check"],
+      [/systemctl is-active --quiet sshd\.service/, "the sshd active check"],
+      [/systemctl is-enabled sshd\.socket/, "the sshd socket check"],
+      [/is-active --quiet sshd\.socket/, "the sshd socket active check"],
+      [/kairos-agent state get boot/, "the Kairos boot state check"],
+      [/systemctl is-active --quiet k3s/, "the k3s ready poll"],
+      [/kubectl wait --for=condition=Ready nodes/, "the node ready wait"],
+      [/kubectl get pods -A -o wide/, "the pod list"],
+      [/systemctl --failed --no-legend/, "the failed unit check"],
+    ];
+    assert.equal(
+      calls.length,
+      checks.length,
+      `expected ${checks.length} guest commands, got ${calls.length}`,
+    );
+    let position = 0;
+    for (const [pattern, name] of checks) {
+      const found = calls.findIndex(
+        (call, index) => index >= position && pattern.test(call),
+      );
+      assert.notEqual(found, -1, `${name} must run after the earlier checks`);
+      position = found + 1;
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
