@@ -451,18 +451,16 @@ test("the hostname wait stops the script when the VM has ended", () => {
   }
 });
 
-// The checks run in the order of run_guest_checks. Each row is a required
-// operation of a check and a short match for it. A helper that skips an
-// operation fails here. A helper that swaps two operations fails here only when
-// the earlier operation is a condition of the later one, as the Fedora check is
-// for every later check and the enabled sshd service is for its active check.
-// An operation that has no relation to the one before it may change position.
-// The patterns do not copy the text of e2e.sh, so a change of whitespace or of
-// a polling interval keeps this case. The case checks the operations that must
-// run and their dependency order. The VM workflow checks the meaning of each
-// command. The socket row does not match the `!` of its command, so removing
-// that `!` reverses the check and this case still passes; the VM workflow fails
-// on a reversal.
+// Each row is a required operation of run_guest_checks and a short match for
+// it. A helper that skips an operation fails here. The case enforces order only
+// where one operation depends on another. The Fedora identity check comes
+// before every later check, but the sshd enable and active checks only read
+// state, so they may change order. An operation that has no relation to another
+// may change position. The patterns do not copy the text of e2e.sh, so a change
+// of whitespace or of a polling interval keeps this case. The VM workflow
+// checks the meaning of each command. The socket row does not match the `!` of
+// its command, so removing that `!` reverses the check and this case still
+// passes; the VM workflow fails on a reversal.
 test("the guest checks run each guest command in order", () => {
   const dir = prepare();
   try {
@@ -485,8 +483,8 @@ test("the guest checks run each guest command in order", () => {
       ["the failed unit check", /systemctl --failed --no-legend/],
     ];
     // A later check that depends on an earlier one must run after it. The
-    // Fedora check is a condition of every later check, and the enabled sshd
-    // service is a condition of its active check. Other checks are independent.
+    // Fedora identity check is a condition of every later check. The other
+    // checks only read state, so no other pair has a dependency.
     const after = [
       ["the Fedora release check", "the sshd enable check"],
       ["the Fedora release check", "the sshd active check"],
@@ -497,7 +495,6 @@ test("the guest checks run each guest command in order", () => {
       ["the Fedora release check", "the node ready wait"],
       ["the Fedora release check", "the pod list"],
       ["the Fedora release check", "the failed unit check"],
-      ["the sshd enable check", "the sshd active check"],
     ];
     const positionOf = (name) => {
       const row = checks.find(([check_name]) => check_name === name);
