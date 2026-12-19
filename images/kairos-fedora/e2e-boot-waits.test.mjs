@@ -27,9 +27,9 @@ import { fileURLToPath } from "node:url";
 //
 // The harness takes the functions of e2e.sh and sets each setting to a
 // temporary directory. It does not run main(). A fake ssh records each command
-// and answers it by name. The tests use no QEMU, no VM, and no network. A test
-// that needs a deadline runs `sleep_step` first. Each call counts five seconds
-// of a loop body without a real wait, so those tests end without a sleep.
+// and answers it by name. The tests use no QEMU, no VM, and no network. A fake
+// sleep of a loop body adds five seconds to `SECONDS` and returns at once, so a
+// deadline test runs its loop bodies without a real wait.
 //
 // A newline in the expected list is written as a separate argument to
 // `assert.deepEqual`, so a helper that issues the wrong command fails here.
@@ -49,14 +49,13 @@ function harness(dir) {
   }
   return [
     "set -euo pipefail",
-    // A loop body of a deadline test then sleeps five seconds. A five second
-    // sleep returns at once, and each `sleep_step` counts the five seconds of
-    // that body. A QEMU watchdog waits on that sleep, and it carries no step.
-    // The deadline of a QEMU test is one second, so its watchdog does not use
-    // this sleep. The script of its VM calls `command sleep`, so the fake that
-    // records TERM does not end at once.
-    'sleep() { [[ "$1" == 5 ]] && return 0; command sleep "$@"; }',
-    "sleep_step() {((SECONDS += 5))}",
+    // A loop body of a deadline test then sleeps five seconds. The fake counts
+    // those five seconds in `SECONDS` and returns at once, so the loop reaches
+    // its deadline without a real wait. Each helper sets its deadline from
+    // `SECONDS`, so the fake sleep must come after that line. A watchdog sleep
+    // carries no step, and the script of a QEMU VM calls `command sleep`, so
+    // neither uses this fake.
+    'sleep() { if [[ "$1" == 5 ]]; then ((SECONDS += 5)); else command sleep "$@"; fi }',
     ...lines.slice(start, end - 1),
     `script_dir="${dir}"`,
     `repo_root="${dir}"`,
@@ -266,7 +265,7 @@ test("the SSH wait stops the script at the deadline", () => {
   const dir = prepare();
   try {
     fakeSsh(dir);
-    const result = run(dir, "sleep_step 2\nwait_for_ssh", {
+    const result = run(dir, "wait_for_ssh", {
       E2E_BOOT_TIMEOUT: "16s",
       FAKE_SSH_TRUE_STATUS: "255",
     });
@@ -328,7 +327,7 @@ test("the reboot wait stops the script at the deadline", () => {
   const dir = prepare();
   try {
     fakeSsh(dir);
-    const result = run(dir, "sleep_step\nreboot_and_wait_for_ssh", {
+    const result = run(dir, "reboot_and_wait_for_ssh", {
       E2E_BOOT_TIMEOUT: "16s",
       FAKE_SSH_REBOOT_TEST_STATUS: "255",
     });
@@ -371,7 +370,7 @@ test("the hostname wait stops the script with the last result", () => {
   const dir = prepare();
   try {
     fakeSsh(dir);
-    const result = run(dir, "sleep_step 2\nwait_for_hostname", {
+    const result = run(dir, "wait_for_hostname", {
       E2E_BOOT_TIMEOUT: "16s",
       FAKE_SSH_HOSTNAME: "other",
     });
@@ -397,7 +396,7 @@ test("the hostname wait keeps the wait after a failed request", () => {
   const dir = prepare();
   try {
     fakeSsh(dir);
-    const result = run(dir, "sleep_step 2\nwait_for_hostname", {
+    const result = run(dir, "wait_for_hostname", {
       E2E_BOOT_TIMEOUT: "16s",
       FAKE_SSH_HOSTNAME_EMPTY: "1",
     });
@@ -436,10 +435,11 @@ test("the hostname wait stops the script when the VM has ended", () => {
 });
 
 // The checks run in the order of run_guest_checks. Each row is an operation of
-// a check and a short match for it. A helper that skips a check, that runs the
-// checks out of order, or that changes the meaning of a check fails here. The
+// a check and a short match for it. A helper that skips an operation, that runs
+// the operations out of order, or that changes a command fails here. The
 // patterns do not copy the text of e2e.sh, so a change of whitespace or of a
-// polling interval does not fail this case.
+// polling interval does not fail this case. The case checks the operations and
+// their order; the VM workflow checks the actual results.
 test("the guest checks run each guest command in order", () => {
   const dir = prepare();
   try {
