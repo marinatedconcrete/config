@@ -100,7 +100,12 @@ function fakeCurl(dir) {
       "done",
       'line="${url:-unknown}"',
       'for field in "${fields[@]}"; do line="${line} | ${field}"; done',
-      'printf "%s\\n" "$line" >> "${FAKE_CURL_LOG}"',
+      // The descriptor block below keeps the log open without a redirect, so
+      // bash gives the wait no descriptor of its own and cannot charge the
+      // five seconds of the retry `sleep` to the fake clock of the case.
+      'exec {fd}>>"${FAKE_CURL_LOG}"',
+      'printf "%s\\n" "$line" >&"$fd"',
+      "exec {fd}>&-",
       'case "$url" in',
       "  */validate)",
       '    if [[ "${FAKE_CURL_REJECT:-}" == "1" ]]; then printf "bad cloud config\\n"; fi',
@@ -125,10 +130,14 @@ function fakeCurl(dir) {
   chmodSync(join(bin, "curl"), 0o755);
 }
 
-function run(dir, body, env) {
+function harnessScript(dir) {
   const script = join(dir, "harness.sh");
-  writeFileSync(script, harness(dir));
-  return spawnSync("bash", ["-c", `source "${script}"\n${body}`], {
+  if (!existsSync(script)) writeFileSync(script, harness(dir));
+  return script;
+}
+
+function run(dir, body, env) {
+  return spawnSync("bash", ["-c", `source "${harnessScript(dir)}"\n${body}`], {
     cwd: dir,
     encoding: "utf8",
     env: {
