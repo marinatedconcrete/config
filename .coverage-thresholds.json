@@ -69,6 +69,16 @@
       "lines": 0,
       "branches": 0,
       "functions": 0
+    },
+    {
+      "name": "verify-image-suite",
+      "directory": "scripts",
+      "tests": ["verify-image-suite.test.mjs"],
+      "include": ["verify-image-suite.mjs"],
+      "exclude": ["*.test.mjs", "node_modules/**"],
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
     }
   ],
   "shell": {
