@@ -3,6 +3,9 @@ name: Validate and Publish Release
 
 on:
   workflow_call:
+    secrets:
+      FORMWORK_REMOVER_PRIVATE_KEY:
+        required: true
     inputs:
       candidate:
         required: true
@@ -123,7 +126,6 @@ jobs:
     with:
       sha: ${{ fromJson(inputs.candidate).sha }}
       version: ${{ fromJson(inputs.candidate).version }}
-    secrets: inherit
 
   buildah-action-runner:
     needs: recover
@@ -132,7 +134,6 @@ jobs:
     with:
       sha: ${{ fromJson(inputs.candidate).sha }}
       version: ${{ fromJson(inputs.candidate).version }}
-    secrets: inherit
 
   github-runner-ci:
     needs: recover
@@ -141,7 +142,6 @@ jobs:
     with:
       sha: ${{ fromJson(inputs.candidate).sha }}
       version: ${{ fromJson(inputs.candidate).version }}
-    secrets: inherit
 
   e2fsprogs:
     needs: recover
@@ -150,7 +150,6 @@ jobs:
     with:
       sha: ${{ fromJson(inputs.candidate).sha }}
       version: ${{ fromJson(inputs.candidate).version }}
-    secrets: inherit
 
   vscode-ssh-server:
     needs: recover
@@ -159,7 +158,6 @@ jobs:
     with:
       sha: ${{ fromJson(inputs.candidate).sha }}
       version: ${{ fromJson(inputs.candidate).version }}
-    secrets: inherit
 
   # Sign the tested digest before the publisher writes a tag or a release.
   # This job runs no code from the repository or the image.
