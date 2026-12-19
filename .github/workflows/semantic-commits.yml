@@ -1,5 +1,6 @@
 ---
 name: Semantic Pull Request
+run-name: "PR #${{ github.event.pull_request.number }} | ${{ github.event.pull_request.title }}"
 
 on:
   pull_request:
@@ -14,6 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
+  actions: read
   contents: read
   pull-requests: read
 
@@ -22,7 +24,25 @@ jobs:
     name: Validate PR title
     runs-on: ubuntu-24.04-firewall
     steps:
+      - name: Check for a successful run with the same title and commit
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          RUN_TITLE: "PR #${{ github.event.pull_request.number }} | ${{ github.event.pull_request.title }}"
+        run: |
+          # If the lookup fails, validate the title again.
+          if gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/semantic-commits.yml/runs" \
+            -f event=pull_request -f head_sha="$HEAD_SHA" -f status=success |
+            jq -e 'any(.workflow_runs[];
+              .head_repository.full_name == env.HEAD_REPO and
+              .display_title == env.RUN_TITLE and
+              .id != (env.GITHUB_RUN_ID | tonumber))' >/dev/null; then
+            echo "validated=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Validate PR title
+        if: steps.previous.outputs.validated != 'true'
         uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
