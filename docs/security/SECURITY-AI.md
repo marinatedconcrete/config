@@ -56,12 +56,20 @@ Each rule in the result has a `ruleset_id`. Read the bypass list of a ruleset wi
 ### Branch protection
 
 Branch protection requires status checks. It does not require a review.
-The `branchProtectionRules` field needs the Administration (read) repository permission.
-An owner or an administrator holds that permission.
-A token without the permission gets `Resource not accessible by integration`.
+The required checks are ordinary branch protection, not a ruleset rule.
+GitHub publishes them on the `branches` endpoint, and any reader can call that endpoint:
+
+```sh
+gh api repos/marinatedconcrete/config/branches/main --jq '.protection.required_status_checks.contexts'
+```
+
+The dedicated `protection/required_status_checks` endpoint does need the Administration (read) repository permission.
+A token without the permission gets `Resource not accessible by integration` on that endpoint.
 That message is an example for an integration without the permission.
-The account role alone does not show whether a token can run the query.
-A reader without the permission can identify the required checks in a pull request.
+The `branchProtectionRules` field below also needs the permission.
+An owner or an administrator holds that permission.
+The account role alone does not show whether a token can run either read.
+A reader who has only a pull request can identify the required checks among the runs that reported.
 The third item of the list below gives that command.
 Read the settings with this command:
 
@@ -93,8 +101,8 @@ gh api graphql -f query='
 This query does not show the ruleset. Do not use the REST `required_pull_request_reviews` endpoint. It returns default values when the review rule is off.
 
 - Branch protection does not require an approving review (`requiresApprovingReviews` is `false`). The ruleset adds the review rule.
-- The required status checks are the build, the format check, the lint check, and a set of the component tests. The `kube-vip-wireguard` test and the five `pod-security-*` tests are not required. To read the current required checks with the permission, run the command in [Risk tiers](../risk-tiers.md#how-the-tier-is-set). The next item gives a command for a reader without the permission. To count the tests in the tree, run `ls kustomization/tests/*/test.yml | wc -l`.
-- A reader without the Administration (read) permission can identify the required checks among the runs that reported. The field `CheckRun.isRequired` gives that value. To read it, run the command in the next block with a pull request number. This query reads the pull request and its head commit, so it does not need the permission that the command above needs.
+- The required status checks are the build, the format check, the lint check, and a set of the component tests. The `kube-vip-wireguard` test and the five `pod-security-*` tests are not required. To read the current required checks, run the `branches` command above. That read needs no permission and lists a check that never ran. To count the tests in the tree, run `ls kustomization/tests/*/test.yml | wc -l`.
+- A reader who has only a pull request can identify the required checks among the runs that reported. The field `CheckRun.isRequired` gives that value. To read it, run the command in the next block with a pull request number. This query reads the pull request and its head commit. It lists only a check that reported, so a check that never ran is absent. Use the `branches` command above for the full set.
 
   ```sh
   gh api graphql -f query='
