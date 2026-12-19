@@ -368,6 +368,14 @@ kustomization-tests:
     #!/usr/bin/env bash
     set -euo pipefail
     find kustomization/tests/*/test.yml -print | while read -r file; do
+        component="${file%/*}"
+        for test_file in "${component}"/*.test.mjs; do
+            if [[ -f "${test_file}" ]]; then
+                echo -n "Running Node tests in ${test_file}..."
+                node --test "${test_file}"
+                echo "{{ BOLD + GREEN }}OK{{ NORMAL }}"
+            fi
+        done
         echo -n "Running tests in ${file}..."
         ansible-playbook ${file}
         echo "{{ BOLD + GREEN }}OK{{ NORMAL }}"
