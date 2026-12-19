@@ -1,52 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import {
-  findSuite,
-  missingTests,
-  patternMatches,
-  selected,
-} from "./verify-image-suite.mjs";
+import { findSuite, selected } from "./verify-image-suite.mjs";
 
 // The `verify-image` suite runs every test file of `actions/verify-image`.
-// `action-yaml.test.mjs` landed in #1450 and runs through the `*.test.mjs`
-// test glob. Only `tests` selects a test file, so a test list with one file
-// can skip a new test file and these checks fail on it.
+// `action-yaml.test.mjs` landed in #1450 and holds the action inputs test.
+// Only `tests` selects a test file, so a test list that drops that file runs
+// no failure of its own. This check reads the files that Node selects from
+// the suite directory, so it fails for a dropped file and passes for an
+// equivalent pattern.
 
-test("the verify-image suite runs every test file of the action", () => {
+test("the verify-image suite selects the action inputs test", () => {
   const suite = findSuite("verify-image");
   assert.equal(suite.directory, "actions/verify-image");
-  const tests = [
-    "action-yaml.test.mjs",
-    "renovate-manager.test.mjs",
-    "verify.test.mjs",
-  ];
-  assert.deepEqual(selected(suite, tests), tests);
-  assert.deepEqual(selected(suite, ["action-yaml.test.mjs"]), [
-    "action-yaml.test.mjs",
-  ]);
-  assert.deepEqual(
-    selected(suite, ["action.yml", "package.json", "verify.sh"]),
-    [],
-    "the suite selects an action source file as a test",
-  );
-});
-
-test("a pattern matches a name in the directory only", () => {
-  assert.ok(patternMatches("*.test.mjs", "verify.test.mjs"));
-  assert.ok(!patternMatches("*.test.mjs", "actions/verify.test.mjs"));
-  assert.ok(patternMatches("node_modules/**", "node_modules/x/y.js"));
-  assert.ok(!patternMatches("*.test.mjs", ".hidden.test.mjs"));
-});
-
-test("a test list with a name that is not a file reports the name", () => {
-  const suite = findSuite("verify-image");
-  assert.deepEqual(missingTests(suite), []);
-  assert.deepEqual(
-    missingTests({ ...suite, tests: ["verify.test.mjs", "action-yaml.mjs"] }),
-    ["action-yaml.mjs"],
+  const files = selected(suite);
+  assert.ok(
+    files.includes("action-yaml.test.mjs"),
+    `The verify-image suite does not select action-yaml.test.mjs. It selects ${JSON.stringify(files)}.`,
   );
 });
 
@@ -67,6 +39,19 @@ test("findSuite reads the suite from another repository root", () => {
       }),
     );
     assert.equal(findSuite("unit", root).directory, "x");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("selected lists the test files of the suite directory", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "verify-image-root-"));
+  try {
+    mkdirSync(path.join(root, "x"));
+    writeFileSync(path.join(root, "x", "a.test.mjs"), "");
+    writeFileSync(path.join(root, "x", "b.mjs"), "");
+    const suite = { name: "unit", directory: "x", tests: ["*.test.mjs"] };
+    assert.deepEqual(selected(suite, root), ["a.test.mjs"]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
