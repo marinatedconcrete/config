@@ -2,7 +2,7 @@
 # Usage: smoke-test.sh <image>
 set -eu
 
-docker run --rm --entrypoint /bin/sh "$1" -c '
+docker run --rm --entrypoint /bin/sh "$1" -ec '
   command -v mkfs.ext4
   truncate -s 1G /tmp/disk.img
   mkfs.ext4 -q -F -O ^has_journal /tmp/disk.img
