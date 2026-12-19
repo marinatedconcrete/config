@@ -442,12 +442,12 @@ test("the hostname wait stops the script when the VM has ended", () => {
 // The checks run in the order of run_guest_checks. Each row is an operation of
 // a check and a short match for it. A helper that skips an operation, that runs
 // the operations out of order, or that changes a command fails here. The
-// patterns do not copy the text of e2e.sh, so a change of whitespace does not
-// fail this case. The case checks the operations and their order; the VM
-// workflow checks the actual results. The socket row does not match the `!` of
-// its command, so removing that `!` reverses the check and this case still
-// passes. A test that checks the meaning of each command, not only its
-// presence, is the open gap; the VM workflow fails when a check is reversed.
+// patterns do not copy the text of e2e.sh, so a change of whitespace or of a
+// polling interval does not fail this case. The case checks the operations and
+// their order; the VM workflow checks the actual results. The socket row does
+// not match the `!` of its command, so removing that `!` reverses the check and
+// this case still passes. A test that checks the meaning of each command, not
+// only its presence, is the open gap; the VM workflow fails on a reversal.
 test("the guest checks run each guest command in order", () => {
   const dir = prepare();
   try {
