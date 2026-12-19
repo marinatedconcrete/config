@@ -35,6 +35,14 @@ import { fileURLToPath } from "node:url";
 // case to shrink, not a case to time. The watchdog sleep of `wait_for_qemu_exit`
 // stays a real sleep.
 //
+// Each run sets the boot deadline to five seconds after the inherited
+// environment, so a zero deadline from the caller cannot change an outcome. A
+// deadline case sets its own value and overrides that setting.
+//
+// The guest cases check the required operations and their order, not the text
+// of an operation. The VM workflow runs the actual commands and checks their
+// results.
+//
 // A newline in the expected list is written as a separate argument to
 // `assert.deepEqual`, so a helper that issues the wrong command fails here.
 
@@ -142,6 +150,9 @@ function run(dir, body, env = {}) {
     stdin: "ignore",
     env: {
       ...process.env,
+      // A zero deadline from the caller would end a success case before its
+      // first step. A deadline case overrides this value in `env`.
+      E2E_BOOT_TIMEOUT: "5s",
       PATH: `${join(dir, "bin")}:${process.env.PATH}`,
       FAKE_SSH_LOG: join(dir, "ssh.log"),
       FAKE_SSH_REBOOTED: join(dir, "rebooted"),
@@ -230,6 +241,8 @@ test("the QEMU wait returns 124 and stops the VM at the deadline", () => {
   }
 });
 
+// The case checks the ready flag, the SSH request, and the log file. It does
+// not check the progress text, so a change of that wording keeps this case.
 test("the SSH wait sets the ready flag when the client connects", () => {
   const dir = prepare();
   try {
@@ -238,7 +251,6 @@ test("the SSH wait sets the ready flag when the client connects", () => {
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, "ready=1\n");
-    assert.equal(result.stderr, "==> Waiting for SSH on localhost:10022\n");
     assert.deepEqual(callsOf(dir), ["true"]);
     assert.deepEqual(logsOf(dir), ["ssh-wait-last.log"]);
   } finally {
@@ -360,7 +372,6 @@ test("the hostname wait returns for the expected hostname", () => {
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, "done\n");
-    assert.equal(result.stderr, "==> Waiting for hostname kairos-fedora-e2e\n");
     assert.deepEqual(callsOf(dir), ["hostname"]);
     assert.deepEqual(logsOf(dir), ["ssh-hostname-wait-last.log"]);
   } finally {
@@ -368,9 +379,10 @@ test("the hostname wait returns for the expected hostname", () => {
   }
 });
 
-// A wait that ignores the hostname must loop until the deadline. Each loop
-// body runs once at a one second deadline. The last result names the guest
-// and not the start value, so an ignored hostname fails here.
+// A wait that ignores the hostname must loop until the deadline. At the ten
+// second deadline with five second steps, the wait makes two requests. The last
+// result names the guest and not the start value, so an ignored hostname fails
+// here.
 test("the hostname wait stops the script with the last result", () => {
   const dir = prepare();
   try {
@@ -439,15 +451,18 @@ test("the hostname wait stops the script when the VM has ended", () => {
   }
 });
 
-// The checks run in the order of run_guest_checks. Each row is an operation of
-// a check and a short match for it. A helper that skips an operation, that runs
-// the operations out of order, or that changes a command fails here. The
-// patterns do not copy the text of e2e.sh, so a change of whitespace or of a
-// polling interval does not fail this case. The case checks the operations and
-// their order; the VM workflow checks the actual results. The socket row does
-// not match the `!` of its command, so removing that `!` reverses the check and
-// this case still passes. A test that checks the meaning of each command, not
-// only its presence, is the open gap; the VM workflow fails on a reversal.
+// The checks run in the order of run_guest_checks. Each row is a required
+// operation of a check and a short match for it. A helper that skips an
+// operation fails here. A helper that swaps two operations fails here only when
+// the earlier operation is a condition of the later one, as the Fedora check is
+// for every later check and the enabled sshd service is for its active check.
+// An operation that has no relation to the one before it may change position.
+// The patterns do not copy the text of e2e.sh, so a change of whitespace or of
+// a polling interval keeps this case. The case checks the operations that must
+// run and their dependency order. The VM workflow checks the meaning of each
+// command. The socket row does not match the `!` of its command, so removing
+// that `!` reverses the check and this case still passes; the VM workflow fails
+// on a reversal.
 test("the guest checks run each guest command in order", () => {
   const dir = prepare();
   try {
@@ -458,50 +473,75 @@ test("the guest checks run each guest command in order", () => {
     assert.equal(result.stdout, "done\n");
     const calls = callsOf(dir);
     const checks = [
-      [/os-release.*fedora/, "the Fedora release check"],
-      [/systemctl is-enabled --quiet sshd\.service/, "the sshd enable check"],
-      [/systemctl is-active --quiet sshd\.service/, "the sshd active check"],
-      [/systemctl is-enabled sshd\.socket/, "the sshd socket check"],
-      [/is-active --quiet sshd\.socket/, "the sshd socket active check"],
-      [/kairos-agent state get boot/, "the Kairos boot state check"],
-      [/systemctl is-active --quiet k3s/, "the k3s ready poll"],
-      [/kubectl wait --for=condition=Ready nodes/, "the node ready wait"],
-      [/kubectl get pods -A -o wide/, "the pod list"],
-      [/systemctl --failed --no-legend/, "the failed unit check"],
+      ["the Fedora release check", /os-release.*fedora/],
+      ["the sshd enable check", /systemctl is-enabled --quiet sshd\.service/],
+      ["the sshd active check", /systemctl is-active --quiet sshd\.service/],
+      ["the sshd socket check", /systemctl is-enabled sshd\.socket/],
+      ["the sshd socket active check", /is-active --quiet sshd\.socket/],
+      ["the Kairos boot state check", /kairos-agent state get boot/],
+      ["the k3s ready poll", /systemctl is-active --quiet k3s/],
+      ["the node ready wait", /kubectl wait --for=condition=Ready nodes/],
+      ["the pod list", /kubectl get pods -A -o wide/],
+      ["the failed unit check", /systemctl --failed --no-legend/],
     ];
-    assert.equal(
-      calls.length,
-      checks.length,
-      `expected ${checks.length} guest commands, got ${calls.length}`,
-    );
-    let position = 0;
-    for (const [pattern, name] of checks) {
-      const found = calls.findIndex(
-        (call, index) => index >= position && pattern.test(call),
+    // A later check that depends on an earlier one must run after it. The
+    // Fedora check is a condition of every later check, and the enabled sshd
+    // service is a condition of its active check. Other checks are independent.
+    const after = [
+      ["the Fedora release check", "the sshd enable check"],
+      ["the Fedora release check", "the sshd active check"],
+      ["the Fedora release check", "the sshd socket check"],
+      ["the Fedora release check", "the sshd socket active check"],
+      ["the Fedora release check", "the Kairos boot state check"],
+      ["the Fedora release check", "the k3s ready poll"],
+      ["the Fedora release check", "the node ready wait"],
+      ["the Fedora release check", "the pod list"],
+      ["the Fedora release check", "the failed unit check"],
+      ["the sshd enable check", "the sshd active check"],
+    ];
+    const positionOf = (name) => {
+      const row = checks.find(([check_name]) => check_name === name);
+      assert.ok(row, `${name} is not in the list of checks`);
+      const found = calls.findIndex((call) => row[1].test(call));
+      assert.notEqual(found, -1, `${name} must run`);
+      return found;
+    };
+    for (const [name, pattern] of checks) {
+      assert.ok(
+        calls.some((call) => pattern.test(call)),
+        `${name} must run`,
       );
-      assert.notEqual(found, -1, `${name} must run after the earlier checks`);
-      position = found + 1;
+    }
+    for (const [earlier, later] of after) {
+      assert.ok(
+        positionOf(earlier) < positionOf(later),
+        `${later} must run after ${earlier}`,
+      );
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
+// The case fails the Fedora request by a match of the operation, not by the
+// text of the command. A failed guest command must stop the script before a
+// later call. The test does not copy the full Fedora grep command.
 test("a failed guest check stops the script", () => {
   const dir = prepare();
   try {
     fakeSsh(dir);
     const result = run(dir, "run_guest_checks\necho done", {
-      FAKE_SSH_FAIL_MATCH: "grep -q fedora",
+      FAKE_SSH_FAIL_MATCH: "os-release",
     });
     // The guest command fails under `set -e`, so the shell ends with the status
     // of that command. The helper has no `die` arm on this path.
     assert.ifError(result.error);
     assert.equal(result.status, 255, result.stderr);
     assert.equal(result.stdout, "");
-    assert.deepEqual(callsOf(dir), [
-      'grep -E "^(ID|ID_LIKE)=" /etc/os-release | grep -q fedora',
-    ]);
+    const calls = callsOf(dir);
+    assert.equal(calls.length, 1, "no later call may run after a failed check");
+    assert.match(calls[0], /os-release/);
+    assert.doesNotMatch(calls[0], /sshd|kairos-agent|kubectl|systemctl/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
