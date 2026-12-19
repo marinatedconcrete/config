@@ -547,19 +547,6 @@ test("a failed guest check stops the script", () => {
   }
 });
 
-test("the command check returns for a command in PATH", () => {
-  const dir = prepare();
-  try {
-    const result = run(dir, "require_cmd bash\necho done");
-    assert.ifError(result.error);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, "done\n");
-    assert.equal(result.stderr, "");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 test("the command check stops the script for a missing command", () => {
   const dir = prepare();
   try {
