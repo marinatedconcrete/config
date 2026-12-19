@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.2](https://github.com/marinatedconcrete/config/compare/kustomize-kube-vip-wireguard@v1.0.1...kustomize-kube-vip-wireguard@v1.0.2) (2026-12-19)
+
+
+### Documentation Updates
+
+* name the required components in the component READMEs ([5a218e7](https://github.com/marinatedconcrete/config/commit/5a218e767cf988263f2d49ca1754606120faf69e))
+
+
+### Other Changes
+
+* **package:** update busybox:1.38.0 docker digest to 850f8d5 ([#1457](https://github.com/marinatedconcrete/config/issues/1457)) ([f9f2b90](https://github.com/marinatedconcrete/config/commit/f9f2b901d19da7f0cd93183743710a1767bb422e))
+
 ## [1.0.1](https://github.com/marinatedconcrete/config/compare/kustomize-kube-vip-wireguard@v1.0.0...kustomize-kube-vip-wireguard@v1.0.1) (2026-11-25)
 
 
