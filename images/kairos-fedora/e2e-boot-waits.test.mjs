@@ -28,8 +28,11 @@ import { fileURLToPath } from "node:url";
 // The harness takes the functions of e2e.sh and sets each setting to a
 // temporary directory. It does not run main(). A fake ssh records each command
 // and answers it by name. The tests use no QEMU, no VM, and no network. A fake
-// sleep of a loop body adds five seconds to `SECONDS` and returns at once, so a
-// deadline test runs its loop bodies without a real wait.
+// sleep counts the five seconds of a retry in `SECONDS` and returns at once, so
+// a deadline test moves its own deadline through the retries of its wait. The
+// deadline cases use ten seconds, two steps, so each case retries twice and
+// starts few SSH processes. The watchdog sleep of `wait_for_qemu_exit` stays a
+// real sleep.
 //
 // A newline in the expected list is written as a separate argument to
 // `assert.deepEqual`, so a helper that issues the wrong command fails here.
@@ -49,12 +52,13 @@ function harness(dir) {
   }
   return [
     "set -euo pipefail",
-    // A loop body of a deadline test then sleeps five seconds. The fake counts
-    // those five seconds in `SECONDS` and returns at once, so the loop reaches
-    // its deadline without a real wait. Each helper sets its deadline from
-    // `SECONDS`, so the fake sleep must come after that line. A watchdog sleep
-    // carries no step, and the script of a QEMU VM calls `command sleep`, so
-    // neither uses this fake.
+    // The fake clock of a deadline test. The polling sleep of a deadline wait
+    // is five seconds. This function stands before the source of e2e.sh, so
+    // every polling call gets the fake, which counts five seconds in `SECONDS`
+    // and returns at once. The retries of a wait then move its own deadline
+    // and no case waits on a real sleep. The watchdog sleep of
+    // `wait_for_qemu_exit` is `$timeout_seconds`, so that call stays real, and
+    // the script of a QEMU VM calls `command sleep`.
     'sleep() { if [[ "$1" == 5 ]]; then ((SECONDS += 5)); else command sleep "$@"; fi }',
     ...lines.slice(start, end - 1),
     `script_dir="${dir}"`,
@@ -266,14 +270,14 @@ test("the SSH wait stops the script at the deadline", () => {
   try {
     fakeSsh(dir);
     const result = run(dir, "wait_for_ssh", {
-      E2E_BOOT_TIMEOUT: "16s",
+      E2E_BOOT_TIMEOUT: "10s",
       FAKE_SSH_TRUE_STATUS: "255",
     });
     assert.ifError(result.error);
     assert.equal(result.status, 1, result.stderr);
     assert.match(
       result.stderr,
-      /ERROR: SSH did not become reachable before 16s/,
+      /ERROR: SSH did not become reachable before 10s/,
     );
     assert.ok(callsOf(dir).length >= 2, "the SSH wait must try again");
   } finally {
@@ -328,14 +332,14 @@ test("the reboot wait stops the script at the deadline", () => {
   try {
     fakeSsh(dir);
     const result = run(dir, "reboot_and_wait_for_ssh", {
-      E2E_BOOT_TIMEOUT: "16s",
+      E2E_BOOT_TIMEOUT: "10s",
       FAKE_SSH_REBOOT_TEST_STATUS: "255",
     });
     assert.ifError(result.error);
     assert.equal(result.status, 1, result.stderr);
     assert.match(
       result.stderr,
-      /ERROR: SSH did not become reachable after reboot before 16s/,
+      /ERROR: SSH did not become reachable after reboot before 10s/,
     );
     assert.doesNotMatch(result.stderr, /==> Waiting for SSH/);
     assert.ok(
@@ -371,14 +375,14 @@ test("the hostname wait stops the script with the last result", () => {
   try {
     fakeSsh(dir);
     const result = run(dir, "wait_for_hostname", {
-      E2E_BOOT_TIMEOUT: "16s",
+      E2E_BOOT_TIMEOUT: "10s",
       FAKE_SSH_HOSTNAME: "other",
     });
     assert.ifError(result.error);
     assert.equal(result.status, 1, result.stderr);
     assert.match(
       result.stderr,
-      /ERROR: Expected hostname 'kairos-fedora-e2e' within 16s\. Last result: 'other'/,
+      /ERROR: Expected hostname 'kairos-fedora-e2e' within 10s\. Last result: 'other'/,
     );
     assert.ok(
       callsOf(dir).length >= 2,
@@ -397,14 +401,14 @@ test("the hostname wait keeps the wait after a failed request", () => {
   try {
     fakeSsh(dir);
     const result = run(dir, "wait_for_hostname", {
-      E2E_BOOT_TIMEOUT: "16s",
+      E2E_BOOT_TIMEOUT: "10s",
       FAKE_SSH_HOSTNAME_EMPTY: "1",
     });
     assert.ifError(result.error);
     assert.equal(result.status, 1, result.stderr);
     assert.match(
       result.stderr,
-      /ERROR: Expected hostname 'kairos-fedora-e2e' within 16s\. Last result: '<empty>'/,
+      /ERROR: Expected hostname 'kairos-fedora-e2e' within 10s\. Last result: '<empty>'/,
     );
     assert.ok(
       callsOf(dir).length >= 2,
@@ -437,9 +441,9 @@ test("the hostname wait stops the script when the VM has ended", () => {
 // The checks run in the order of run_guest_checks. Each row is an operation of
 // a check and a short match for it. A helper that skips an operation, that runs
 // the operations out of order, or that changes a command fails here. The
-// patterns do not copy the text of e2e.sh, so a change of whitespace or of a
-// polling interval does not fail this case. The case checks the operations and
-// their order; the VM workflow checks the actual results.
+// patterns do not copy the text of e2e.sh, so a change of whitespace does not
+// fail this case. The case checks the operations and their order; the VM
+// workflow checks the actual results.
 test("the guest checks run each guest command in order", () => {
   const dir = prepare();
   try {
