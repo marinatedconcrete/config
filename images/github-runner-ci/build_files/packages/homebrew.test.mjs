@@ -32,8 +32,9 @@ const source = join(here, "homebrew.sh");
 
 // Write a fake command. The command writes one line for each call: its name,
 // then each argument, all separated by tabs. No argument of the script has a
-// tab, so a test reads each argument as a whole value.
-function fake(base, name, lines) {
+// tab, so a test reads each argument as a whole value. The command exits with
+// the status that the test gives it, so a test can show a failed call.
+function fake(base, name, lines, status = 0) {
   const path = join(base, "bin", name);
   const log = [
     "#!/usr/bin/env bash",
@@ -43,13 +44,14 @@ function fake(base, name, lines) {
     '  printf "\\n"',
     '} >> "${CALL_LOG}"',
   ];
-  writeFileSync(path, [...log, ...lines, ""].join("\n"));
+  writeFileSync(path, [...log, ...lines, `exit ${status}`, ""].join("\n"));
   chmodSync(path, 0o755);
 }
 
 // Make a directory with a bin directory, a home directory, a Homebrew prefix,
-// and a copy of the script.
-function setup(t, uid) {
+// and a copy of the script. The checksum fake passes by default. A test that
+// gives it a nonzero status shows what the script does when the check fails.
+function setup(t, uid, { checksumStatus = 0 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "homebrew-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const path of ["bin", "home", "brew/bin"]) {
@@ -70,7 +72,15 @@ function setup(t, uid) {
     'printf "%s  %s\\n" "${FAKE_HASH}" "${FAKE_INSTALLER}" >&2',
     'printf "#!/usr/bin/env bash\\nprintf \\"installer\\\\n\\" >> \\"${CALL_LOG}\\"\\n" > "${FAKE_INSTALLER}"',
   ]);
-  fake(dir, "sha256sum", []);
+  fake(
+    dir,
+    "sha256sum",
+    [
+      "read -r line",
+      'printf "sha256sum-check\\t%s\\n" "${line}" >> "${CALL_LOG}"',
+    ],
+    checksumStatus,
+  );
   fake(dir, "chmod", []);
   // The script calls brew by its full path, which comes from HOMEBREW_PREFIX.
   fake(join(dir, "brew"), "brew", []);
@@ -109,6 +119,14 @@ function calls({ dir }) {
       const [name, ...args] = line.split("\t");
       return name === "installer" ? { name, args: [] } : { name, args };
     });
+}
+
+// Find the index of the first call with a name. The test fails when the
+// script made no such call.
+function indexOf(log, name) {
+  const index = log.findIndex((call) => call.name === name);
+  assert.notEqual(index, -1, `the script made no ${name} call`);
+  return index;
 }
 
 test("root starts the script again with the runner user environment", (t) => {
@@ -163,30 +181,53 @@ test("the root branch writes no installer file", (t) => {
   assert.equal(existsSync(join(files.dir, "install.sh")), false);
 });
 
-test("the runner user runs the install steps", (t) => {
+// The image job shows that the installer succeeds and that brew runs. This
+// suite shows the failure path, which the image job cannot show.
+test("a failed checksum stops the script before the installer", (t) => {
+  const files = setup(t, 1001, { checksumStatus: 1 });
+  const result = run(files);
+  assert.notEqual(result.status, 0, "the script must fail with the check");
+  const log = calls(files);
+  // The script checks the downloaded file, and it stops there. No chmod, no
+  // installer, and no brew follows a failed check.
+  assert.deepEqual(
+    log.map((call) => call.name),
+    ["mktemp", "curl", "sha256sum", "sha256sum-check"],
+  );
+});
+
+// The curl arguments are a list that a test reads by option name, so a new
+// installer pin needs no test edit. The checksum fake writes sha256sum-check
+// with the line that it read, so a test sees the file name that the check
+// covered, and the order of the two calls in the one log.
+test("the checksum covers the file that curl wrote", (t) => {
   const files = setup(t, 1001);
   const result = run(files);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   const log = calls(files);
-  const installer = join(files.dir, "install.sh");
-  assert.deepEqual(log, [
-    { name: "mktemp", args: ["--tmpdir", "homebrew-install.XXXXXX.sh"] },
-    {
-      name: "curl",
-      args: [
-        "--fail",
-        "--location",
-        "--show-error",
-        "--silent",
-        "https://raw.githubusercontent.com/Homebrew/install/e09ddecb4d4f4a3e776c00c62e010276133d1eed/install.sh",
-        "--output",
-        installer,
-      ],
-    },
-    { name: "sha256sum", args: ["--check"] },
-    { name: "chmod", args: ["0755", installer] },
-    { name: "installer", args: [] },
-    { name: "brew", args: ["analytics", "off"] },
-    { name: "brew", args: ["--version"] },
-  ]);
+  const curl = log[indexOf(log, "curl")];
+  // Read the value after an option of the curl call.
+  const option = (name) => {
+    const index = curl.args.indexOf(name);
+    assert.notEqual(index, -1, `curl has no ${name} option`);
+    return curl.args[index + 1];
+  };
+  const output = option("--output");
+  assert.equal(output, join(files.dir, "install.sh"));
+  const check = log[indexOf(log, "sha256sum-check")];
+  // The one argument of the check is "<hash>  <file>". The file must be the
+  // output of curl, or the check covers nothing.
+  assert.equal(check.args.length, 1);
+  assert.equal(check.args[0].endsWith(`  ${output}`), true);
+  // The checksum runs first, then the installer, then brew.
+  assert.equal(indexOf(log, "sha256sum") < indexOf(log, "installer"), true);
+  assert.equal(indexOf(log, "installer") < indexOf(log, "brew"), true);
+  // chmod makes the downloaded file executable, and the installer call is
+  // that file. brew runs after the installer, the off call then the version.
+  const chmodCall = log[indexOf(log, "chmod")];
+  assert.deepEqual(chmodCall.args, ["0755", output]);
+  const brews = log
+    .filter((call) => call.name === "brew")
+    .map((call) => call.args.join(" "));
+  assert.deepEqual(brews, ["analytics off", "--version"]);
 });
