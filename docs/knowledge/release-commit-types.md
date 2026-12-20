@@ -4,7 +4,7 @@ type: reference
 layer: project
 state: approved
 tags: [repo:marinatedconcrete/config, release-please, commits, pr-convention]
-source: release-please-config.json, Release Please 17.6.0 changelog code, marinatedconcrete/config#1108, marinatedconcrete/config#1176
+source: release-please-config.json, release-please 17.11.2 changelog code, marinatedconcrete/config#1108, marinatedconcrete/config#1176
 scope:
   paths: [actions/**, ansible/**, images/**, kustomization/**, renovate/**]
   labels: [area/release-tooling]
