@@ -215,6 +215,13 @@ test("the checksum covers the file that curl wrote", (t) => {
   const output = option("--output");
   assert.equal(output, join(files.dir, "install.sh"));
   const check = log[indexOf(log, "sha256sum-check")];
+  // The curl options stay a list, so this test reads them and does not depend
+  // on the pinned URL.
+  for (const name of ["--fail", "--location", "--show-error", "--silent"]) {
+    assert.notEqual(curl.args.indexOf(name), -1, `curl has no ${name} option`);
+  }
+  // The check reads the download on standard input, so its options are --check.
+  assert.deepEqual(log[indexOf(log, "sha256sum")].args, ["--check"]);
   // The one argument of the check is "<hash>  <file>". The file must be the
   // output of curl, or the check covers nothing.
   assert.equal(check.args.length, 1);
