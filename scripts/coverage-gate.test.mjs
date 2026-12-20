@@ -36,6 +36,7 @@ import {
   prepareKcov,
   runNodeSuite,
   runShellTests,
+  suiteTestFiles,
   sumLcov,
   testNameFor,
 } from "./coverage-gate.mjs";
@@ -990,6 +991,7 @@ test("runNodeSuite names the spawn error when the runner cannot start", () => {
   try {
     const fake = path.join(dir, "node");
     writeFileSync(fake, "#!/usr/bin/env bash\nexit 0\n", { mode: 0o644 });
+    writeFileSync(path.join(dir, "ok.test.mjs"), "");
     const saved = process.execPath;
     let errors;
     try {
@@ -1433,6 +1435,90 @@ test("main returns 1 and names an empty matrix list", () => {
     );
     assert.equal(value, 1);
     assert.match(output, /matrix in \.github\/workflows\/ci\.yml is empty/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("suiteTestFiles keeps one file name and gives no glob", () => {
+  const dir = tempDir("suite-files-");
+  try {
+    writeFileSync(path.join(dir, "a.test.mjs"), "");
+    writeFileSync(path.join(dir, "a.mjs"), "");
+    const suite = { directory: ".", tests: ["*.test.mjs"] };
+    assert.deepEqual(suiteTestFiles(dir, suite), ["a.test.mjs"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("suiteTestFiles recurses into a subdirectory of the suite directory", () => {
+  const dir = tempDir("suite-sub-");
+  try {
+    writeFileSync(path.join(dir, "a.test.mjs"), "");
+    mkdirSync(path.join(dir, "sub"));
+    writeFileSync(path.join(dir, "sub", "b.test.mjs"), "");
+    const suite = { directory: ".", tests: ["**/*.test.mjs"] };
+    assert.deepEqual(suiteTestFiles(dir, suite).sort(), [
+      "a.test.mjs",
+      "sub/b.test.mjs",
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("runNodeSuite runs a test in a subdirectory of the suite directory", () => {
+  const dir = tempDir("node-suite-sub-");
+  try {
+    writeFileSync(
+      path.join(dir, "a.test.mjs"),
+      'import test from "node:test";\nimport assert from "node:assert/strict";\ntest("a", () => assert.equal(1, 1));\n',
+    );
+    mkdirSync(path.join(dir, "sub"));
+    // This test fails on purpose. node starts it only for a file name
+    // argument of a recursive glob. The plain glob that the gate gave before
+    // this fix selects the top-level test and leaves this test out.
+    writeFileSync(
+      path.join(dir, "sub", "b.test.mjs"),
+      'import test from "node:test";\nimport assert from "node:assert/strict";\ntest("b", () => assert.fail("this test did not run"));\n',
+    );
+    const suite = {
+      name: "unit",
+      directory: ".",
+      include: ["*.mjs"],
+      exclude: ["*.test.mjs"],
+      lines: 0,
+      branches: 0,
+      functions: 0,
+      tests: ["**/*.test.mjs"],
+    };
+    const errors = runNodeSuite(dir, suite, undefined, gateEnv());
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /Suite "unit" failed \(exit code 1\)/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("runNodeSuite names a suite whose globs select no test file", () => {
+  const dir = tempDir("node-suite-empty-");
+  try {
+    writeFileSync(path.join(dir, "src.mjs"), "export const a = 1;\n");
+    const suite = {
+      name: "unit",
+      directory: ".",
+      include: ["*.mjs"],
+      exclude: ["*.test.mjs"],
+      lines: 0,
+      branches: 0,
+      functions: 0,
+      tests: ["*.test.mjs"],
+    };
+    const errors = runNodeSuite(dir, suite, undefined, gateEnv());
+    assert.deepEqual(errors, [
+      'Suite "unit" selected no test file. Check its "tests" globs and its directory.',
+    ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
