@@ -254,10 +254,12 @@ test("the checksum covers the file that curl wrote", (t) => {
   // The checksum runs first, then the installer, then brew.
   assert.equal(indexOf(log, "sha256sum") < indexOf(log, "installer"), true);
   assert.equal(indexOf(log, "installer") < indexOf(log, "brew"), true);
-  // chmod makes the downloaded file executable, and the installer call is
-  // that file. brew runs after the installer, the off call then the version.
+  // chmod makes the downloaded file executable, and it must run before the
+  // installer call, which is that file. brew runs after the installer, the
+  // off call then the version.
   const chmodCall = log[indexOf(log, "chmod")];
   assert.deepEqual(chmodCall.args, ["0755", output]);
+  assert.equal(indexOf(log, "chmod") < indexOf(log, "installer"), true);
   const brews = log
     .filter((call) => call.name === "brew")
     .map((call) => call.args.join(" "));
