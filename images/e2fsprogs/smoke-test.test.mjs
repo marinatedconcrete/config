@@ -24,8 +24,11 @@ const image = "ghcr.io/marinatedconcrete/e2fsprogs:pr-1.2.3.4";
 const extent = "Filesystem features: extent 64bit";
 
 // Make a directory with a bin directory. The fake docker records its argument
-// list and starts the last argument, which is the container text, with
-// /bin/sh -ec. The fake mkfs.ext4 and dumpe2fs answer the two image commands.
+// list and starts the container text the way docker does: it drops its own name
+// and the options before the image, then it starts the image and the rest with
+// executable -c, where $0 is the image. A real docker keeps that separation, so
+// an option inside the text stays part of the text. This fake keeps it too.
+// The fake mkfs.ext4 and dumpe2fs answer the two image commands.
 function setup(t) {
   const dir = mkdtempSync(join(tmpdir(), "e2fsprogs-smoke-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -38,7 +41,7 @@ function setup(t) {
   write("docker", [
     "#!/usr/bin/env bash",
     'printf "%s\\n" "$*" >> "${DOCKER_LOG}"',
-    'exec /bin/sh -ec "${@: -1}"',
+    'exec /bin/sh "${@:6}" "$5"',
   ]);
   write("mkfs.ext4", [
     "#!/usr/bin/env bash",
