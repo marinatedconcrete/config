@@ -32,7 +32,7 @@
 
 ## Tests
 
-- Run `just test` to run all Kustomize component tests and the tests of the release shell scripts in `.github/scripts/`. Run `just kustomization-test <component>` to test one component.
+- Run `just test` to run all Kustomize component tests and the tests of the release shell scripts in `.github/scripts/`. It does not run the Node suites in `.github/release/` or `scripts/`. Run `npm test --prefix .github/release` for the release suite. Run `just coverage-gate` for each Node suite and the shell tests. Run `just kustomization-test <component>` to test one component.
 
 ### Risk-based testing
 
