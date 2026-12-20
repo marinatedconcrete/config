@@ -1437,3 +1437,87 @@ test("main returns 1 and names an empty matrix list", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("nodeCoverageArgs keeps a test file list, not a glob", () => {
+  const suite = {
+    include: ["*.mjs"],
+    exclude: ["*.test.mjs"],
+    lines: 0,
+    branches: 0,
+    functions: 0,
+    tests: ["a.test.mjs", "sub/b.test.mjs"],
+  };
+  assert.deepEqual(nodeCoverageArgs(suite, undefined).slice(-2), [
+    "a.test.mjs",
+    "sub/b.test.mjs",
+  ]);
+});
+
+test("runNodeSuite gives node the file names of the suite tests glob", () => {
+  const dir = tempDir("node-suite-glob-");
+  try {
+    writeFileSync(
+      path.join(dir, "src.mjs"),
+      "export function f(a) {\n  if (a) return 1;\n  return 2;\n}\n",
+    );
+    writeFileSync(
+      path.join(dir, "src.test.mjs"),
+      'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { f } from "./src.mjs";\ntest("f", () => assert.equal(f(1), 1));\n',
+    );
+    const errors = runNodeSuite(
+      dir,
+      {
+        name: "unit",
+        directory: ".",
+        include: ["*.mjs"],
+        exclude: ["*.test.mjs"],
+        lines: 0,
+        branches: 0,
+        functions: 0,
+        tests: ["*.test.mjs"],
+      },
+      undefined,
+      gateEnv(),
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("runNodeSuite runs a test in a subdirectory of the suite directory", () => {
+  const dir = tempDir("node-suite-sub-");
+  try {
+    writeFileSync(
+      path.join(dir, "src.mjs"),
+      "export function f(a) {\n  return a;\n}\n",
+    );
+    writeFileSync(
+      path.join(dir, "a.test.mjs"),
+      'import test from "node:test";\nimport assert from "node:assert/strict";\ntest("a", () => assert.equal(1, 1));\n',
+    );
+    mkdirSync(path.join(dir, "sub"));
+    writeFileSync(
+      path.join(dir, "sub", "b.test.mjs"),
+      'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { f } from "../src.mjs";\ntest("b", () => assert.equal(f(3), 3));\n',
+    );
+    const errors = runNodeSuite(
+      dir,
+      {
+        name: "unit",
+        directory: ".",
+        include: ["*.mjs"],
+        exclude: ["*.test.mjs"],
+        lines: 0,
+        branches: 0,
+        functions: 0,
+        tests: ["*.test.mjs"],
+      },
+      undefined,
+      gateEnv(),
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
