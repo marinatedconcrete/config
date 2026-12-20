@@ -96,8 +96,6 @@ function valueAfter(args, option) {
   return index === -1 ? undefined : args[index + 1];
 }
 
-const image = "ghcr.io/marinatedconcrete/github-runner-ci:pr-1";
-
 test("the script makes the user with the defaults", (t) => {
   const files = setup(t);
   const result = run(files);
