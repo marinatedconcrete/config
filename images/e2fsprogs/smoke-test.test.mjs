@@ -23,11 +23,11 @@ const script = join(here, "smoke-test.sh");
 const image = "ghcr.io/marinatedconcrete/e2fsprogs:pr-1.2.3.4";
 const extent = "Filesystem features: extent 64bit";
 
-// Make a directory with a bin directory. The fake docker records its argument
-// list and starts the container text the way docker does: it drops its own name
-// and the options before the image, then it starts the image and the rest with
-// executable -c, where $0 is the image. A real docker keeps that separation, so
-// an option inside the text stays part of the text. This fake keeps it too.
+// Make a directory with a bin directory. The fake docker records each argument
+// on its own line and calls `shift 5` and `exec /bin/sh "$@"`. A real docker
+// drops its own name and the four options before the image, then it starts the
+// rest with /bin/sh. The rest is the shell options and the text, so an empty
+// argument or another option spelling reaches /bin/sh as docker would send it.
 // The fake mkfs.ext4 and dumpe2fs answer the two image commands.
 function setup(t) {
   const dir = mkdtempSync(join(tmpdir(), "e2fsprogs-smoke-"));
@@ -40,8 +40,11 @@ function setup(t) {
   };
   write("docker", [
     "#!/usr/bin/env bash",
-    'printf "%s\\n" "$*" >> "${DOCKER_LOG}"',
-    'exec /bin/sh "${@:6}" "$5"',
+    'for arg in "$@"; do',
+    '  printf "%s\\n" "$arg" >> "${DOCKER_LOG}"',
+    "done",
+    "shift 5",
+    'exec /bin/sh "$@"',
   ]);
   write("mkfs.ext4", [
     "#!/usr/bin/env bash",
@@ -83,13 +86,20 @@ test("the script runs one image as /bin/sh with -ec and makes the file system", 
   const files = setup(t);
   const result = run(files, [image], { FAKE_FEATURES: extent });
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  const log = calls(files);
-  assert.match(
-    log,
-    /^run --rm --entrypoint \/bin\/sh ghcr\.io\/marinatedconcrete\/e2fsprogs:pr-1\.2\.3\.4 -ec /,
-  );
-  assert.match(log, /^ *command -v mkfs\.ext4$/m);
-  assert.match(log, /^ *mkfs\.ext4 -q -F -O \^has_journal \/tmp\/disk\.img$/m);
+  // The log holds one line per argument. The first five are the call and the
+  // image, the sixth is the shell options, and the text follows as one line.
+  const call = calls(files).split("\n");
+  assert.deepEqual(call.slice(0, 5), [
+    "run",
+    "--rm",
+    "--entrypoint",
+    "/bin/sh",
+    image,
+  ]);
+  assert.equal(call[5], "-ec");
+  const text = call.slice(6).join("\n");
+  assert.match(text, /^ *command -v mkfs\.ext4$/m);
+  assert.match(text, /^ *mkfs\.ext4 -q -F -O \^has_journal \/tmp\/disk\.img$/m);
 });
 
 test("a file system with no extents fails the script", (t) => {
