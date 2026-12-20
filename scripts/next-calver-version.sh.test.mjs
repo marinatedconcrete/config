@@ -29,7 +29,7 @@ test("a leading zero does not change the tag number", () => {
 
 test("a dot in the month does not match another character", () => {
   assert.equal(
-    nextVersion(`${prefix}.5\n${prefix.replace(".", "x")}.5\n`),
+    nextVersion(`${prefix}.5\ndevcontainer-base-2026x11.9\n`),
     "2026.11.6\n",
   );
 });
