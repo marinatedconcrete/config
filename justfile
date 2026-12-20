@@ -393,9 +393,21 @@ release-scripts-test:
     bash .github/scripts/release-latest.test.sh
     bash .github/scripts/download-integrity.test.sh
 
+# Run the Node tests of the image build scripts.
+[group('test')]
+image-build-tests:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for test_file in images/*/packages-build.test.mjs; do
+        if [[ -f "${test_file}" ]]; then
+            echo -n "Running tests in ${test_file}..."
+            node --test "${test_file}"
+        fi
+    done
+
 # Run all tests..
 [group('test')]
-test: kustomization-tests release-scripts-test
+test: kustomization-tests release-scripts-test image-build-tests
 
 # Generate the release notes and the SBOM for an image.
 [group('release')]
