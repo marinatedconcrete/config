@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.2.0](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.1.0...kustomize-forgejo-runner@v1.2.0) (2026-12-20)
+
+
+### Features
+
+* **package:** update forgejo-runner-operator to v0.10.0 ([#1504](https://github.com/marinatedconcrete/config/issues/1504)) ([c5008a8](https://github.com/marinatedconcrete/config/commit/c5008a89608988c625352d46d3bac8860aec7ec1))
+
+
+### Bug Fixes
+
+* **forgejo-runner:** use a fallback image for Docker jobs ([#1499](https://github.com/marinatedconcrete/config/issues/1499)) ([3656c7a](https://github.com/marinatedconcrete/config/commit/3656c7a0d95214f6a7807faaa60dcbcfe216c391))
+
+
+### Other Changes
+
+* **package:** update docker.io/library/docker:29.10.2-dind-rootless docker digest to e56c5eb ([#1479](https://github.com/marinatedconcrete/config/issues/1479)) ([1699fb7](https://github.com/marinatedconcrete/config/commit/1699fb7db6c3fa437105c091abf6140c6e780fd0))
+* **package:** update ghcr.io/marinatedconcrete/e2fsprogs docker tag to v1.1.1 ([#1489](https://github.com/marinatedconcrete/config/issues/1489)) ([8199345](https://github.com/marinatedconcrete/config/commit/8199345170757558aad641565cc8982d96fae992))
+* **package:** update node.js to 46b1474 ([#1521](https://github.com/marinatedconcrete/config/issues/1521)) ([96d52bf](https://github.com/marinatedconcrete/config/commit/96d52bf9dc04dd6e6848c93062ec7f80e77a6578))
+* **package:** update node.js to 7c39621 ([#1520](https://github.com/marinatedconcrete/config/issues/1520)) ([203141d](https://github.com/marinatedconcrete/config/commit/203141dd4989be0011fa083ead09a66cb2dd4639))
+
 ## [1.1.0](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.0.3...kustomize-forgejo-runner@v1.1.0) (2026-12-16)
 
 
