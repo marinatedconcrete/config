@@ -44,14 +44,6 @@ const common = [
   "vim",
 ];
 
-const installCall = [
-  "install",
-  "--setopt=install_weak_deps=False",
-  "-y",
-  ...core,
-  ...common,
-];
-
 // Make a directory with a bin directory and a ctx directory. The
 // Containerfile copies build_files to /ctx, so a copy of build.sh runs the
 // copy of packages.sh in the test directory. Each fake exits with the status
@@ -97,17 +89,29 @@ function setup(t, status = {}) {
 }
 
 // A fake command writes its name and then one argument per line, and exits
-// with the status the test gives.
+// with the status the test gives. A status table holds one status for each
+// first argument, so a test can fail one call and let the other calls pass.
+// A missing entry passes.
 function fake(name, status) {
-  return [
+  const lines = [
     "#!/usr/bin/env bash",
     `printf '${name}\\n' >> "\${CALL_LOG}"`,
     'for arg in "$@"; do',
     '  printf "%s\\n" "$arg" >> "${CALL_LOG}"',
     "done",
-    `exit '${status ?? 0}'`,
-    "",
-  ].join("\n");
+  ];
+  const table = status !== null && typeof status === "object";
+  if (table) {
+    lines.push('case "${1:-}" in');
+    for (const [first, code] of Object.entries(status)) {
+      lines.push(`  ${first}) exit ${code} ;;`);
+    }
+    lines.push("esac", "exit 0");
+  } else {
+    lines.push(`exit '${status ?? 0}'`);
+  }
+  lines.push("");
+  return lines.join("\n");
 }
 
 // Replace one fixed path in a script. A missing path throws, so a change to
@@ -155,23 +159,6 @@ function callsOf(files, name) {
     .map((call) => call.args);
 }
 
-// Read one install call. The options of dnf and the package names can be in
-// any order, so the test compares sorted lists and counts repeats.
-function split(call) {
-  const options = [];
-  const names = [];
-  for (let i = 0; i < call.length; i += 1) {
-    const arg = call[i];
-    if (arg === "-y") options.push(arg);
-    else if (arg.startsWith("--setopt=")) options.push(arg);
-    else if (arg.startsWith("-")) {
-      options.push(arg);
-      i += 1;
-    } else names.push(arg);
-  }
-  return { options, names };
-}
-
 test("packages installs the expected packages after an upgrade", (t) => {
   const files = setup(t);
   const result = run(files, files.script);
@@ -179,21 +166,19 @@ test("packages installs the expected packages after an upgrade", (t) => {
   const calls = callsOf(files, "dnf");
   assert.equal(calls.length, 3, "the script calls dnf three times");
   assert.deepEqual(calls[0], ["upgrade", "-y"], "the script upgrades first");
-  const [kind, ...rest] = calls[1];
-  assert.equal(kind, "install", "the second call installs packages");
-  const { options, names } = split(rest);
+  // The order of options and packages inside one dnf call changes nothing,
+  // so the test compares the sorted arguments. A repeat moves the list to a
+  // different position and fails.
   assert.deepEqual(
-    options.toSorted(),
-    ["--setopt=install_weak_deps=False", "-y"],
-    "the call has the two options",
+    calls[1].toSorted(),
+    [
+      "--setopt=install_weak_deps=False",
+      "-y",
+      "install",
+      ...[...core, ...common].toSorted(),
+    ].toSorted(),
+    "the second call has the options and each expected package",
   );
-  const expected = [...core, ...common];
-  assert.deepEqual(
-    names.toSorted(),
-    expected.toSorted(),
-    "the call has each expected package",
-  );
-  assert.equal(names.length, expected.length, "the list has each package once");
   assert.deepEqual(calls[2], ["clean", "all"], "the build cleans the caches");
 });
 
@@ -209,15 +194,32 @@ test("a failed just.sh run stops the cache removal", (t) => {
   const files = setup(t, { "just.sh": "1" });
   const result = run(files, files.script);
   assert.notEqual(result.status, 0, "the script stops after just.sh");
-  assert.deepEqual(callsOf(files, "dnf"), [["upgrade", "-y"], installCall]);
+  const calls = callsOf(files, "dnf");
+  assert.equal(calls.length, 2, "the script upgrades and then installs");
+  assert.equal(calls[0][0], "upgrade", "the first call upgrades");
+  assert.equal(calls[1][0], "install", "the second call installs");
   assert.deepEqual(callsOf(files, "rm"), []);
 });
 
-test("a failed package install stops the cache removal", (t) => {
+test("a failed upgrade stops before the install", (t) => {
   const files = setup(t, { dnf: "1" });
   const result = run(files, files.script);
-  assert.notEqual(result.status, 0, "the install stops the script");
+  assert.notEqual(result.status, 0, "the upgrade stops the script");
   assert.deepEqual(callsOf(files, "dnf"), [["upgrade", "-y"]]);
+  assert.deepEqual(callsOf(files, "just.sh"), []);
+  assert.deepEqual(callsOf(files, "rm"), []);
+});
+
+test("a failed install stops the cache removal", (t) => {
+  // The upgrade passes, so the script reaches the install. The fake fails
+  // each call with the install verb only.
+  const files = setup(t, { dnf: { upgrade: "0", install: "1" } });
+  const result = run(files, files.script);
+  assert.notEqual(result.status, 0, "the install stops the script");
+  const calls = callsOf(files, "dnf");
+  assert.equal(calls.length, 2, "the script tries the upgrade and the install");
+  assert.equal(calls[0][0], "upgrade", "the first call upgrades");
+  assert.equal(calls[1][0], "install", "the second call installs");
   assert.deepEqual(callsOf(files, "just.sh"), []);
   assert.deepEqual(callsOf(files, "rm"), []);
 });
