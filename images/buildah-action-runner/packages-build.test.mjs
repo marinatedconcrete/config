@@ -104,30 +104,6 @@ function callsOf(files, name) {
     .map((call) => call.args);
 }
 
-// Read the options of one install call. The test compares the set of options
-// and the set of packages, because the order inside a dnf call changes
-// nothing. A repeated package or a repeated option fails the count.
-function split(call) {
-  const options = [];
-  const names = [];
-  for (let i = 0; i < call.length; i += 1) {
-    const arg = call[i];
-    // The -y flag is short. --setopt takes a value, so both words are one
-    // option and the value stays with it.
-    if (arg === "-y") options.push(arg);
-    else if (arg.startsWith("--setopt=")) options.push(arg);
-    else if (arg.startsWith("-")) {
-      options.push(arg);
-      i += 1;
-    } else names.push(arg);
-  }
-  return { options, names };
-}
-
-function installCalls(files) {
-  return callsOf(files, "dnf").filter((call) => call[0] === "install");
-}
-
 test("the image installs the expected packages with the expected options", (t) => {
   const files = setup(t);
   const result = run(files, files.script);
@@ -136,23 +112,28 @@ test("the image installs the expected packages with the expected options", (t) =
   assert.equal(calls.length, 1, "the script calls dnf once");
   const [call] = calls;
   assert.equal(call[0], "install", "the call installs packages");
-  const { options, names } = split(call.slice(1));
+  // Both expected options are single arguments, and the order inside one dnf
+  // call changes nothing. A sorted comparison keeps the duplicate check and
+  // the count check, and it fails an unknown option or package.
   assert.deepEqual(
-    options.toSorted(),
-    ["--setopt=install_weak_deps=False", "-y"],
-    "the call has the two options",
+    call.toSorted(),
+    [
+      "--setopt=install_weak_deps=False",
+      "-y",
+      "install",
+      ...expected,
+    ].toSorted(),
+    "the call has the two options and each expected package",
   );
-  assert.deepEqual(
-    names.toSorted(),
-    expected.toSorted(),
-    "the call has each expected package",
-  );
-  assert.equal(names.length, expected.length, "the list has each package once");
 });
 
 test("an install that fails stops the build", (t) => {
   const files = setup(t, { dnf: "1" });
   const result = run(files, files.script);
   assert.notEqual(result.status, 0, "the install stops the script");
-  assert.equal(installCalls(files).length, 1, "the script does not retry");
+  assert.deepEqual(
+    callsOf(files, "dnf").map((call) => call[0]),
+    ["install"],
+    "the script does not retry",
+  );
 });
