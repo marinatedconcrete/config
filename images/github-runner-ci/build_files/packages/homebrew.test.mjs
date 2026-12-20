@@ -220,6 +220,18 @@ test("the checksum covers the file that curl wrote", (t) => {
   for (const name of ["--fail", "--location", "--show-error", "--silent"]) {
     assert.notEqual(curl.args.indexOf(name), -1, `curl has no ${name} option`);
   }
+  // The URL names the commit that the script pins, so a new pin needs no test
+  // edit, and a URL without the pinned commit fails here.
+  const commit = readFileSync(source, "utf8").match(
+    /HOMEBREW_INSTALL_COMMIT="([0-9a-f]+)"/,
+  )[1];
+  assert.equal(
+    curl.args.includes(
+      `https://raw.githubusercontent.com/Homebrew/install/${commit}/install.sh`,
+    ),
+    true,
+    "the URL names the pinned commit",
+  );
   // The check reads the download on standard input, so its options are --check.
   assert.deepEqual(log[indexOf(log, "sha256sum")].args, ["--check"]);
   // The one argument of the check is "<hash>  <file>". The file must be the
