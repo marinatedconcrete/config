@@ -153,6 +153,9 @@ just test
 The test host must support user namespaces for `factorio`.
 A change to `minikube_test` can break a test for another component.
 Run `just test` for a change to `minikube_test`.
+The `just test` recipe runs only the `test.yml` playbooks.
+It skips the `*.test.mjs` Node tests in the test directories.
+Run `node --test kustomization/tests/<name>/<file>.test.mjs` for one of these tests.
 
 ### Check the Longhorn role
 
