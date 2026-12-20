@@ -4,6 +4,7 @@ import {
   chmodSync,
   constants,
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -400,11 +401,23 @@ export function mergeKcov({ kcov, kcovDir, runsDir }, root) {
   );
 }
 
+// Give node the file names, not the globs of the suite. node reads a glob that
+// follows a coverage option as a top-level match, so a test below the suite
+// directory would run in no check. globSync selects the file names here and in
+// the suite directory, so the child command holds no glob.
+export function suiteTestFiles(root, suite) {
+  const cwd = path.join(root, suite.directory);
+  return suite.tests.flatMap((glob) => globSync(glob, { cwd }));
+}
+
 export function runNodeSuite(root, suite, lcovFile, env) {
   console.log(`\n== Node coverage: ${suite.name} (${suite.directory})`);
   const result = spawnSync(
     process.execPath,
-    nodeCoverageArgs(suite, lcovFile),
+    nodeCoverageArgs(
+      { ...suite, tests: suiteTestFiles(root, suite) },
+      lcovFile,
+    ),
     {
       cwd: path.join(root, suite.directory),
       env,
