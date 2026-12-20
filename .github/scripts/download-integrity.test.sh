@@ -332,5 +332,64 @@ expect_equal 'init.sh: the pre-provisioned keys file is unchanged' "$(printf 'ss
 if [[ -s "${work}/log/urls" ]]; then downloaded=yes; else downloaded=no; fi
 expect_equal 'init.sh: no download runs when keys are pre-provisioned' "no" "${downloaded}"
 
+# The package scripts run during an image build. A copy of each script prints the
+# name of its next step in place of that call, so the fake dnf shows the install
+# call and the test reads it. Each package list is written again below: a package
+# that leaves a script must also leave this test, so a lost package fails a check.
+run_packages() {
+  rm -rf "${work}/log"
+  mkdir -p "${work}/log"
+  local status=0
+  FAKE_LOG="${work}/log" PATH="${work}/bin:${PATH}" \
+    bash "$1" > "${work}/log/output" 2>&1 || status=$?
+  printf '%s' "${status}"
+}
+
+# Print one recorded dnf call, without its first word.
+dnf_call() {
+  if [[ -f "${work}/log/dnf" ]]; then
+    awk -v wanted="$1" '$1 == wanted { $1 = ""; sub(/^ /, ""); print; exit }' "${work}/log/dnf"
+  fi
+}
+
+# Print the packages of an install call, without its options, in one line.
+packages_of() {
+  tr ' ' '\n' <<< "$1" | grep -v '^-' | sort | xargs
+}
+
+packages_of_list() {
+  tr ' ' '\n' <<< "$1" | sort | xargs
+}
+
+devcontainer_script="${ROOT}/images/devcontainer-base/build_files/packages.sh"
+devcontainer_packages="\
+  curl gzip tar \
+  libatomic bind-utils iproute iputils coreutils jq ripgrep sudo watch \
+  diffutils git kcov vim"
+# The last line runs a second download script. Print that path instead.
+sed -e 's#^/ctx/packages/#echo /ctx/packages/#' "${devcontainer_script}" > "${work}/devcontainer-packages.sh"
+status="$(run_packages "${work}/devcontainer-packages.sh")"
+expect_equal 'devcontainer packages: a run exits cleanly' 0 "${status}"
+devcontainer_install="$(dnf_call install)"
+expect_equal 'devcontainer packages: the script makes one install call' 1 \
+  "$(grep -c '^install' "${work}/log/dnf" || true)"
+expect_equal 'devcontainer packages: the install call keeps weak deps off' \
+  --setopt=install_weak_deps=False \
+  "$(grep -o -- '--setopt=install_weak_deps=False' <<< "${devcontainer_install}" || true)"
+expect_equal 'devcontainer packages: the package list is exact' \
+  "$(packages_of_list "${devcontainer_packages}")" "$(packages_of "${devcontainer_install}")"
+
+buildah_script="${ROOT}/images/buildah-action-runner/build_files/packages.sh"
+buildah_packages="curl jq nodejs"
+cp "${buildah_script}" "${work}/buildah-packages.sh"
+status="$(run_packages "${work}/buildah-packages.sh")"
+expect_equal 'buildah runner packages: a run exits cleanly' 0 "${status}"
+buildah_install="$(dnf_call install)"
+expect_equal 'buildah runner packages: the install call keeps weak deps off' \
+  --setopt=install_weak_deps=False \
+  "$(grep -o -- '--setopt=install_weak_deps=False' <<< "${buildah_install}" || true)"
+expect_equal 'buildah runner packages: the package list is exact' \
+  "$(packages_of_list "${buildah_packages}")" "$(packages_of "${buildah_install}")"
+
 printf '%d of %d checks failed\n' "${failed}" "${total}"
 ((failed == 0))
