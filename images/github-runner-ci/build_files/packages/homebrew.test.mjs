@@ -72,12 +72,15 @@ function setup(t, uid, { checksumStatus = 0 } = {}) {
     'printf "%s  %s\\n" "${FAKE_HASH}" "${FAKE_INSTALLER}" >&2',
     'printf "#!/usr/bin/env bash\\nprintf \\"installer\\\\n\\" >> \\"${CALL_LOG}\\"\\n" > "${FAKE_INSTALLER}"',
   ]);
+  // The fake check reads the line that the script gives it and records it with
+  // the status that it returns. A test reads both, so it knows that the check
+  // failed or passed and what file the check covered.
   fake(
     dir,
     "sha256sum",
     [
       "read -r line",
-      'printf "sha256sum-check\\t%s\\n" "${line}" >> "${CALL_LOG}"',
+      `printf "sha256sum-check\\t%s\\t%s\\n" "\${line}" ${checksumStatus} >> "\${CALL_LOG}"`,
     ],
     checksumStatus,
   );
@@ -104,7 +107,8 @@ function run({ dir, script }) {
   });
 }
 
-// Read the call log. Each call is one object: its name and its arguments.
+// Read the call log. Each call is one object: its name and its arguments. The
+// check record has the status that the check returned as its last field.
 function calls({ dir }) {
   let text;
   try {
@@ -189,11 +193,14 @@ test("a failed checksum stops the script before the installer", (t) => {
   assert.notEqual(result.status, 0, "the script must fail with the check");
   const log = calls(files);
   // The script checks the downloaded file, and it stops there. No chmod, no
-  // installer, and no brew follows a failed check.
+  // installer, and no brew follows a failed check. The record of the check
+  // carries the status that the fake returned, so this test shows that the
+  // script fails after a check that failed.
   assert.deepEqual(
     log.map((call) => call.name),
     ["mktemp", "curl", "sha256sum", "sha256sum-check"],
   );
+  assert.equal(log.at(-1).args.at(-1), "1", "the check returned a failure");
 });
 
 // The curl arguments are a list that a test reads by option name, so a new
@@ -220,24 +227,30 @@ test("the checksum covers the file that curl wrote", (t) => {
   for (const name of ["--fail", "--location", "--show-error", "--silent"]) {
     assert.notEqual(curl.args.indexOf(name), -1, `curl has no ${name} option`);
   }
-  // The URL names the commit that the script pins, so a new pin needs no test
-  // edit, and a URL without the pinned commit fails here.
-  const commit = readFileSync(source, "utf8").match(
-    /HOMEBREW_INSTALL_COMMIT="([0-9a-f]+)"/,
-  )[1];
-  assert.equal(
-    curl.args.includes(
-      `https://raw.githubusercontent.com/Homebrew/install/${commit}/install.sh`,
-    ),
-    true,
-    "the URL names the pinned commit",
+  // The one URL argument of curl names a full 40-digit commit, so a URL with
+  // HEAD, a short pin, or no pin fails here. The test reads the URL itself and
+  // not the script value, so a new pin needs no test edit.
+  const url = curl.args.find((arg) => arg.startsWith("https://"));
+  assert.match(
+    url ?? "",
+    /^https:\/\/raw\.githubusercontent\.com\/Homebrew\/install\/[0-9a-f]{40}\/install\.sh$/,
+    "the URL names a full commit",
   );
-  // The check reads the download on standard input, so its options are --check.
-  assert.deepEqual(log[indexOf(log, "sha256sum")].args, ["--check"]);
-  // The one argument of the check is "<hash>  <file>". The file must be the
-  // output of curl, or the check covers nothing.
-  assert.equal(check.args.length, 1);
+  // The check reads the download on standard input, so one of its options
+  // tells it to verify. A plain sha256sum hashes the line and exits 0, so
+  // this assertion must fail when --check is gone.
+  const checkOptions = log[indexOf(log, "sha256sum")].args;
+  assert.equal(
+    checkOptions.includes("--check") || checkOptions.includes("-c"),
+    true,
+    "the check asks sha256sum to verify",
+  );
+  // The record of the check holds "<hash>  <file>" and the status that the
+  // check returned. The file must be the output of curl, or the check covers
+  // nothing, and a pass means that a mismatch would have stopped the script.
+  assert.equal(check.args.length, 2);
   assert.equal(check.args[0].endsWith(`  ${output}`), true);
+  assert.equal(check.args[1], "0", "the check returned a pass");
   // The checksum runs first, then the installer, then brew.
   assert.equal(indexOf(log, "sha256sum") < indexOf(log, "installer"), true);
   assert.equal(indexOf(log, "installer") < indexOf(log, "brew"), true);
