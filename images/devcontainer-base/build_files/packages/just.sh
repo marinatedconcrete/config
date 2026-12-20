@@ -5,7 +5,7 @@ set -eoux pipefail
 # Install just in the base image for use in devcontainers.
 
 # renovate: datasource=github-releases depName=casey/just
-JUST_VERSION=1.59.0
+JUST_VERSION=1.60.0
 
 tools_dir="$(mktemp -d)"
 trap 'rm -rf "${tools_dir}"' EXIT
