@@ -16,19 +16,20 @@ import { fileURLToPath } from "node:url";
 // The github-runner-ci Containerfile runs this script once, before the package
 // script, and every later step uses the user that it makes. No test ran the
 // script, so a wrong group, a wrong home directory, or a missing ownership
-// check could reach main with only a static ShellCheck result. The image job
+// flag could reach main with only a static ShellCheck result. The image job
 // builds the image, and it needs the base image and a Docker daemon.
 //
-// The tests put fake groupadd, useradd, install, and git first on PATH. The
-// fakes write their arguments to a log and exit with the status that a test
-// gives. The tests read the calls, so they need no root access and no image.
+// The tests put fake groupadd, useradd, install, and git first on PATH. A fake
+// writes one line and then one line per argument, so a test reads each
+// argument on its own and in any order. The tests need no root access and no
+// image.
 
 const here = dirname(fileURLToPath(import.meta.url));
 const script = join(here, "build_files", "create-runner-user.sh");
 
-// Make a directory with a bin directory. The fake commands record one line per
-// argument. A test gives the exit status of each fake, so it can make one
-// command fail.
+// Make a directory with a bin directory. The fake commands record their name
+// and one line per argument. A test gives the exit status of each fake, so it
+// can make one command fail.
 function setup(t, status = {}) {
   const dir = mkdtempSync(join(tmpdir(), "runner-user-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -39,11 +40,10 @@ function setup(t, status = {}) {
       join(bin, name),
       [
         "#!/usr/bin/env bash",
-        `printf '${name}' >> "\${CALL_LOG}"`,
+        `printf '${name}\\n' >> "\${CALL_LOG}"`,
         'for arg in "$@"; do',
-        '  printf " %s" "$arg" >> "${CALL_LOG}"',
+        '  printf "%s\\n" "$arg" >> "${CALL_LOG}"',
         "done",
-        'printf "\\n" >> "${CALL_LOG}"',
         `exit '${status[name] ?? 0}'`,
         "",
       ].join("\n"),
@@ -58,7 +58,13 @@ function setup(t, status = {}) {
 function run({ dir, env }, extra = {}) {
   return spawnSync("bash", [script], {
     encoding: "utf8",
-    env: { ...env, CALL_LOG: join(dir, "calls.log"), ...extra },
+    env: {
+      ...env,
+      CALL_LOG: join(dir, "calls.log"),
+      // Keep the default user, and keep the test out of the real home paths.
+      HOME: dir,
+      ...extra,
+    },
   });
 }
 
@@ -70,21 +76,52 @@ function calls({ dir }) {
   }
 }
 
-test("the script makes the user and its directories with the defaults", (t) => {
+// Read the calls as a list of name and arguments. A name starts a new call.
+function parsed({ dir }) {
+  const list = [];
+  for (const line of calls({ dir }).split("\n")) {
+    if (line === "") continue;
+    if (["groupadd", "useradd", "install", "git"].includes(line)) {
+      list.push({ name: line, args: [] });
+    } else {
+      list[list.length - 1].args.push(line);
+    }
+  }
+  return list;
+}
+
+// The value after an option, in any position.
+function valueAfter(args, option) {
+  const index = args.indexOf(option);
+  return index === -1 ? undefined : args[index + 1];
+}
+
+const image = "ghcr.io/marinatedconcrete/github-runner-ci:pr-1";
+
+test("the script makes the user with the defaults", (t) => {
   const files = setup(t);
   const result = run(files);
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  const log = calls(files);
-  assert.match(log, /^groupadd --gid 1001 runner$/m);
-  assert.match(
-    log,
-    /^useradd --create-home --gid 1001 --home-dir \/home\/runner --shell \/bin\/bash --uid 1001 runner$/m,
+  const list = parsed(files);
+  assert.deepEqual(
+    list.map((call) => call.name),
+    ["groupadd", "useradd", "install", "git"],
   );
-  assert.match(
-    log,
-    /^install -d --owner runner --group runner \/home\/linuxbrew \/home\/runner\/\.cache/m,
-  );
-  assert.match(log, /^git config --system init\.defaultBranch main$/m);
+  assert.equal(valueAfter(list[0].args, "--gid"), "1001");
+  assert.deepEqual(list[0].args.slice(-1), ["runner"]);
+  const useradd = list[1].args;
+  assert.equal(valueAfter(useradd, "--uid"), "1001");
+  assert.equal(valueAfter(useradd, "--gid"), "1001");
+  assert.equal(valueAfter(useradd, "--home-dir"), "/home/runner");
+  assert.equal(valueAfter(useradd, "--shell"), "/bin/bash");
+  assert.ok(useradd.includes("--create-home"), "useradd creates the home");
+  assert.deepEqual(useradd.slice(-1), ["runner"]);
+  assert.deepEqual(list[3].args, [
+    "config",
+    "--system",
+    "init.defaultBranch",
+    "main",
+  ]);
 });
 
 test("the script uses the user settings from the environment", (t) => {
@@ -95,59 +132,74 @@ test("the script uses the user settings from the environment", (t) => {
     RUNNER_GID: "3003",
   });
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  const log = calls(files);
-  assert.match(log, /^groupadd --gid 3003 ci$/m);
-  assert.match(
-    log,
-    /^useradd --create-home --gid 3003 --home-dir \/home\/ci --shell \/bin\/bash --uid 2002 ci$/m,
-  );
-  assert.match(log, /^install -d --owner ci --group ci \/home\/linuxbrew/m);
+  const list = parsed(files);
+  assert.equal(valueAfter(list[0].args, "--gid"), "3003");
+  assert.deepEqual(list[0].args.slice(-1), ["ci"]);
+  const useradd = list[1].args;
+  assert.equal(valueAfter(useradd, "--uid"), "2002");
+  assert.equal(valueAfter(useradd, "--gid"), "3003");
+  assert.equal(valueAfter(useradd, "--home-dir"), "/home/ci");
+  assert.deepEqual(useradd.slice(-1), ["ci"]);
+  assert.equal(valueAfter(list[2].args, "--owner"), "ci");
+  assert.equal(valueAfter(list[2].args, "--group"), "ci");
 });
 
-test("the script gives every directory to the user", (t) => {
-  const files = setup(t);
-  const result = run(files);
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  const install = calls(files)
-    .split("\n")
-    .find((line) => line.startsWith("install "));
-  assert.ok(install, "the script calls install");
-  for (const path of [
+// The Containerfile sets HOME, the cache, config, and data paths from
+// RUNNER_USER, and the image smoke test runs only the default user. A test with
+// another user shows a home path that a hardcoded path would miss.
+for (const user of ["ci", "runner"]) {
+  const paths = (name) => [
     "/home/linuxbrew",
-    "/home/runner/.cache",
-    "/home/runner/.config",
-    "/home/runner/.local",
-    "/home/runner/.local/bin",
-    "/home/runner/.local/share",
-  ]) {
-    assert.ok(install.includes(` ${path}`), `install names ${path}`);
-  }
-});
+    `/home/${name}/.cache`,
+    `/home/${name}/.config`,
+    `/home/${name}/.local`,
+    `/home/${name}/.local/bin`,
+    `/home/${name}/.local/share`,
+  ];
+  test(`the install call gives every directory to ${user}`, (t) => {
+    const files = setup(t);
+    const result = run(files, { RUNNER_USER: user });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const install = parsed(files).find((call) => call.name === "install");
+    assert.ok(install, "the script calls install");
+    assert.ok(install.args.includes("-d"), "install -d makes a directory");
+    assert.equal(valueAfter(install.args, "--owner"), user);
+    assert.equal(valueAfter(install.args, "--group"), user);
+    const directories = install.args.filter((arg) => arg.startsWith("/"));
+    assert.deepEqual(
+      directories.sort(),
+      paths(user).sort(),
+      "install names each directory once",
+    );
+  });
+}
 
 test("a failed groupadd stops the script before useradd", (t) => {
   const files = setup(t, { groupadd: "1" });
   const result = run(files);
   assert.notEqual(result.status, 0);
-  const log = calls(files);
-  assert.match(log, /^groupadd /m);
-  assert.doesNotMatch(log, /^useradd /m);
+  assert.deepEqual(
+    parsed(files).map((call) => call.name),
+    ["groupadd"],
+  );
 });
 
 test("a failed useradd stops the script before install", (t) => {
   const files = setup(t, { useradd: "1" });
   const result = run(files);
   assert.notEqual(result.status, 0);
-  const log = calls(files);
-  assert.match(log, /^groupadd /m);
-  assert.match(log, /^useradd /m);
-  assert.doesNotMatch(log, /^install /m);
+  assert.deepEqual(
+    parsed(files).map((call) => call.name),
+    ["groupadd", "useradd"],
+  );
 });
 
 test("a failed install stops the script before git config", (t) => {
   const files = setup(t, { install: "1" });
   const result = run(files);
   assert.notEqual(result.status, 0);
-  const log = calls(files);
-  assert.match(log, /^install /m);
-  assert.doesNotMatch(log, /^git config /m);
+  assert.deepEqual(
+    parsed(files).map((call) => call.name),
+    ["groupadd", "useradd", "install"],
+  );
 });
