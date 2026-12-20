@@ -27,6 +27,24 @@ test("a leading zero does not change the tag number", () => {
   assert.equal(nextVersion(`${prefix}.008\n`), "2026.11.9\n");
 });
 
+test("a dot in the month does not match another character", () => {
+  assert.equal(
+    nextVersion(`${prefix}.5\n${prefix.replace(".", "x")}.5\n`),
+    "2026.11.6\n",
+  );
+});
+
+test("a tag of another month is ignored", () => {
+  assert.equal(
+    nextVersion(`${prefix}.3\ndevcontainer-base-2026.10.7\n`),
+    "2026.11.4\n",
+  );
+});
+
+test("a fourth number does not match", () => {
+  assert.equal(nextVersion(`${prefix}.1.2\n`), "2026.11.0\n");
+});
+
 test("tags with a different prefix are ignored", () => {
   assert.equal(
     nextVersion(`${prefix}.2\nother-image-2026.11.99\n`),
