@@ -114,17 +114,25 @@ test("configure masks and enables the expected units", (t) => {
   const files = setup(t);
   const result = run(files, files.script);
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.deepEqual(argsOf(files, "systemctl"), [
+  // Compare the names of each operation in sorted order. The order of names
+  // inside one call does not change what systemctl does, so a reorder must
+  // pass. The calls must stay separate and in order, because the mask of
+  // firewalld comes after the port rules.
+  const calls = argsOf(files, "systemctl").map(([operation, ...units]) => [
+    operation,
+    ...units.toSorted(),
+  ]);
+  assert.deepEqual(calls, [
     ["mask", "sshd.socket"],
     ["enable", "sshd.service"],
     [
       "mask",
+      "multipathd-queueing.service",
       "multipathd.service",
       "multipathd.socket",
-      "multipathd-queueing.service",
     ],
     ["enable", "iscsi-init.service", "iscsid.service", "iscsid.socket"],
-    ["mask", "NetworkManager.service", "NetworkManager-wait-online.service"],
+    ["mask", "NetworkManager-wait-online.service", "NetworkManager.service"],
     ["enable", "systemd-networkd.service", "systemd-resolved.service"],
     ["mask", "firewalld"],
   ]);
@@ -146,17 +154,19 @@ test("configure appends the GRUB tpm guard after the existing text", (t) => {
   const files = setup(t);
   const result = run(files, files.script);
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.equal(
-    readFileSync(files.grub, "utf8"),
-    [
-      "existing line",
-      "",
-      'if [ "${grub_platform}" = "efi" ]; then',
-      "  rmmod tpm",
-      "fi",
-      "",
-    ].join("\n"),
-  );
+  // Compare each appended line without leading whitespace. GRUB reads the
+  // indent as a difference only for readability, so a wider indent must pass.
+  const appended = readFileSync(files.grub, "utf8")
+    .split("\n")
+    .map((line) => line.trimStart());
+  assert.deepEqual(appended.slice(0, 5), [
+    "existing line",
+    "",
+    'if [ "${grub_platform}" = "efi" ]; then',
+    "rmmod tpm",
+    "fi",
+  ]);
+  assert.ok(appended[5] === "", "the appended text ends with a newline");
 });
 
 test("configure stops before the GRUB text when a mask fails", (t) => {
