@@ -41,8 +41,42 @@ resources:
 Add [`priorityclass`](../priorityclass/README.md) to the same `kustomization.yml`.
 It defines the `application` PriorityClass for the Frigate Pod.
 
+The ingress policy in this component permits no traffic.
+It protects the unauthenticated interface on port 5000 and the Frigate port 8971.
+The base component grants no ingress.
+To let designated clients reach Frigate, add your own `NetworkPolicy` resource to the same `kustomization.yml`.
+Select the Frigate Pods.
+Add a `from` selector that names the allowed clients.
+Allow TCP port 8971, the port named `https` on the Frigate container.
+Kubernetes combines allow rules across policies.
+A rule without a `from` selector permits every source.
+Do not edit the component NetworkPolicy to admit every source.
+
+For example:
+
+```yaml
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frigate-ingress-clients
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: frigate
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: my-allowed-client
+      ports:
+        - port: 8971
+          protocol: TCP
+```
+
 Use a CNI that enforces NetworkPolicy.
-The ingress policy permits TCP port 8971 and protects the unauthenticated interface on port 5000.
 Connect to `frigate-svc` on port 8971 with HTTPS.
 Get the initial administrator password from the Frigate container logs.
 Use the Frigate UI to add cameras and change settings.

@@ -9,7 +9,3 @@ spec:
       app.kubernetes.io/name: frigate
   policyTypes:
     - Ingress
-  ingress:
-    - ports:
-        - port: 8971
-          protocol: TCP
