@@ -30,6 +30,8 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const source = join(here, "homebrew.sh");
 
+const pinnedCommit = "e09ddecb4d4f4a3e776c00c62e010276133d1eed";
+
 const realHash =
   "34090c61925f5d5c4caca7f1f7089efac33056b1603b4d62b4671d8d22f28fb3";
 const wrongHash =
@@ -103,6 +105,9 @@ function setup(t, uid, hash = realHash) {
   write("sha256sum", [
     "#!/usr/bin/env bash",
     'printf "sha256sum\\n" >> "${CALL_LOG}"',
+    'for arg in "$@"; do',
+    '  printf "%s\\n" "$arg" >> "${CALL_LOG}"',
+    "done",
     "while read -r expected path; do",
     '  if [[ "${expected}" == "${FAKE_HASH}" ]]; then exit 0; fi',
     '  printf "%s: FAILED\\n" "${path}"',
@@ -252,10 +257,13 @@ test("the user branch runs the install steps in the script order", (t) => {
   for (const flag of ["--fail", "--location", "--show-error", "--silent"]) {
     assert.ok(curl.includes(flag), `curl uses ${flag}`);
   }
-  assert.match(
-    curl.join(" "),
-    /https:\/\/raw\.githubusercontent\.com\/Homebrew\/install\/[0-9a-f]{40}\/install\.sh/,
-    "curl uses a commit URL",
+  const installerUrl = curl.find((arg) =>
+    arg.startsWith("https://raw.githubusercontent.com/Homebrew/install/"),
+  );
+  assert.equal(
+    installerUrl,
+    `https://raw.githubusercontent.com/Homebrew/install/${pinnedCommit}/install.sh`,
+    "curl uses the URL of the pinned commit",
   );
   assert.ok(
     curl.includes(join(files.dir, "install.sh")),
@@ -321,4 +329,32 @@ test("the root hand-off sets a home that does not come from the caller", (t) => 
     "the hand-off sets the user home",
   );
   assert.ok(!args.includes(`HOME=${caller}`), "the caller home does not pass");
+});
+
+test("the installer URL names the pinned commit", (t) => {
+  const files = setup(t, 1001);
+  const result = run(files);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const curl = callOf(files, "curl").args;
+  const installerUrl = curl.find((arg) =>
+    arg.startsWith("https://raw.githubusercontent.com/Homebrew/install/"),
+  );
+  assert.equal(
+    installerUrl,
+    `https://raw.githubusercontent.com/Homebrew/install/${pinnedCommit}/install.sh`,
+    "the URL names the pinned commit",
+  );
+  assert.match(pinnedCommit, /^[0-9a-f]{40}$/, "the pin is a 40-digit commit");
+});
+
+test("the hash check runs with verification mode", (t) => {
+  const files = setup(t, 1001);
+  const result = run(files);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.deepEqual(
+    callOf(files, "sha256sum").args,
+    ["--check"],
+    "the hash check uses --check",
+  );
+  assert.equal(marker(files).includes("installer"), true, "the installer ran");
 });
