@@ -357,6 +357,8 @@ run_packages() {
 # as the call. A line that no longer runs a step prints no step line, so the
 # test fails.
 replace_steps() {
+  # The ${FAKE_LOG} below must stay literal in the generated script.
+  # shellcheck disable=SC2016
   sed -e 's#^/ctx/packages/\(.*\)$#printf "step:/ctx/packages/\1\\n" >> "${FAKE_LOG}/dnf"#' "$1"
 }
 
