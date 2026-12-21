@@ -32,7 +32,7 @@
 
 ## Tests
 
-- Run `just test` to run all Kustomize component tests and the tests of the release shell scripts in `.github/scripts/`. It does not run the Node suites in `.github/release/` or `scripts/`. Run `npm test --prefix .github/release` for the release suite. Run `just coverage-gate` for each Node suite and the shell tests. Run `just kustomization-test <component>` to test one component.
+- Run `just test` to run the Kustomize component playbooks and the release shell tests in `.github/scripts/`. Its only Node test is the `redis` manifest check in the `paperless` playbook. Run `just kustomization-test <component>` to run the Node tests in one test directory and its playbook. The `redis` directory has no playbook, so the recipe fails at the playbook step after its Node test passes. Run `npm test --prefix .github/release` for the release suite in `.github/release/`. Run `just coverage-gate` for the Node suites and the shell tests that `.coverage-thresholds.json` lists. The gate does not run the component Node tests, and its shell test list omits `download-integrity.test.sh`.
 
 ### Risk-based testing
 
