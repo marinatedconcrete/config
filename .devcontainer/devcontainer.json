@@ -41,7 +41,7 @@
       "nvmVersion": "0.42.0",
       "pnpmVersion": "none",
       // renovate: datasource=node-version depName=node
-      "version": "26.15.0"
+      "version": "26.15.1"
     }
   },
   "mounts": [
