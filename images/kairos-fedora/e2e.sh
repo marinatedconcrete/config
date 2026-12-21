@@ -105,7 +105,7 @@ build_installer_iso() {
         build-iso \
         --output /tmp/auroraboot \
         "oci:${docker_image}" \
-        >"${logs_dir}/auroraboot-build-iso.log" 2>&1
+        >"${logs_dir}/auroraboot-build-iso.log" 2>&1 || return $?
 
     iso_path="$(find_latest_iso)"
     [[ -n "$iso_path" ]] || die "AuroraBoot did not produce an ISO in ${E2E_WORKDIR}"

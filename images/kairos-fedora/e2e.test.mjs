@@ -14,7 +14,7 @@ function run(t, script, status = 0) {
     {
       cwd: import.meta.dirname,
       encoding: "utf8",
-      env: { PATH: process.env.PATH, E2E_WORKDIR: dir },
+      env: { HOME: dir, PATH: process.env.PATH, E2E_WORKDIR: dir },
       timeout: 5000,
     },
   );
@@ -68,7 +68,7 @@ test("a failed build cannot pass with a stale ISO", (t) => {
     `
     touch "$E2E_WORKDIR/old.iso"
     docker() { return 42; }
-    build_installer_iso image
+    iso_path="$(build_installer_iso image)"
   `,
     42,
   );
