@@ -13,11 +13,11 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # The digests are the sha256 of the release assets, with no prefix. Renovate
 # needs this form for the github-release-attachments datasource.
 # renovate: datasource=github-release-attachments depName=sigstore/cosign
-COSIGN_AMD64_VERSION=v3.1.6
-COSIGN_AMD64_DIGEST=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+COSIGN_AMD64_VERSION=v3.1.7
+COSIGN_AMD64_DIGEST=51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe
 # renovate: datasource=github-release-attachments depName=sigstore/cosign
-COSIGN_ARM64_VERSION=v3.1.6
-COSIGN_ARM64_DIGEST=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334
+COSIGN_ARM64_VERSION=v3.1.7
+COSIGN_ARM64_DIGEST=c84ae4e7cf6e53144927a255cc74f160d737d916332d2e78eec681ec33b90977
 
 OWNER_PREFIX="ghcr.io/marinatedconcrete/"
 # The identity is the GitHub workflow path, also when a Forgejo runner calls the
