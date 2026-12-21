@@ -333,8 +333,8 @@ if [[ -s "${work}/log/urls" ]]; then downloaded=yes; else downloaded=no; fi
 expect_equal 'init.sh: no download runs when keys are pre-provisioned' "no" "${downloaded}"
 
 # The package scripts run during an image build. A copy of each script prints the
-# name of its next step in place of that call, so the fake dnf shows the install
-# call and the test reads it. Each package list is written again below: a package
+# name of its next step in place of that call, so the fake dnf shows the calls
+# and the test reads them. Each package list is written again below: a package
 # that leaves a script must also leave this test, so a lost package fails a check.
 run_packages() {
   rm -rf "${work}/log"
@@ -390,6 +390,38 @@ expect_equal 'buildah runner packages: the install call keeps weak deps off' \
   "$(grep -o -- '--setopt=install_weak_deps=False' <<< "${buildah_install}" || true)"
 expect_equal 'buildah runner packages: the package list is exact' \
   "$(packages_of_list "${buildah_packages}")" "$(packages_of "${buildah_install}")"
+expect_equal 'buildah runner packages: -y is in the install call' \
+  -y "$(grep -o -- '-y' <<< "${buildah_install}" || true)"
+expect_equal 'buildah runner packages: no dnf upgrade runs' \
+  0 "$(grep -c '^upgrade' "${work}/log/dnf" || true)"
+expect_equal 'buildah runner packages: no dnf group install runs' \
+  0 "$(grep -c '^group' "${work}/log/dnf" || true)"
+
+runner_script="${ROOT}/images/github-runner-ci/build_files/packages.sh"
+runner_packages="bash bubblewrap ca-certificates file findutils jq procps-ng ripgrep shadow-utils ShellCheck unzip which xz yq"
+# The last line of the script runs /ctx/packages/homebrew.sh. The test prints
+# that path instead, so the suite stays in this process.
+sed -e 's#^/ctx/packages/#echo /ctx/packages/#' "${runner_script}" > "${work}/runner-packages.sh"
+status="$(run_packages "${work}/runner-packages.sh")"
+expect_equal 'runner packages: a run exits cleanly' 0 "${status}"
+runner_install="$(dnf_call install)"
+expect_equal 'runner packages: a run makes one install call' \
+  1 "$(grep -c '^install' "${work}/log/dnf" || true)"
+expect_equal 'runner packages: the install call keeps weak deps off' \
+  --setopt=install_weak_deps=False \
+  "$(grep -o -- '--setopt=install_weak_deps=False' <<< "${runner_install}" || true)"
+expect_equal 'runner packages: the package list is exact' \
+  "$(packages_of_list "${runner_packages}")" "$(packages_of "${runner_install}")"
+expect_equal 'runner packages: a run keeps the -y flag' \
+  -y "$(grep -o -- '-y' <<< "${runner_install}" || true)"
+expect_equal 'runner packages: a run upgrades the base image' \
+  '-y' "$(dnf_call upgrade)"
+expect_equal 'runner packages: a run installs the development-tools group' \
+  'install -y development-tools' \
+  "$(dnf_call group)"
+runner_homebrew_line="$(tail -n 1 "${work}/runner-packages.sh")"
+expect_equal 'runner packages: the script runs the homebrew script last' \
+  'echo /ctx/packages/homebrew.sh' "${runner_homebrew_line}"
 
 printf '%d of %d checks failed\n' "${failed}" "${total}"
 ((failed == 0))
