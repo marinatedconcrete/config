@@ -5,15 +5,15 @@ It is a monorepo. Each part has its own version, changelog, and release.
 
 ## Parts
 
-| Part                                                    | Path                        | What it is                                                                                                                   |
-| ------------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| [Kustomize components](kustomization/components)        | `kustomization/components/` | Reusable [Kustomize](https://kustomize.io/) components for a Kubernetes cluster. Most have a test in `kustomization/tests/`. |
-| Container images                                        | `images/`                   | Images that are published to GHCR. Each directory has a README.                                                              |
-| [GitHub Actions](actions/image-release-notes/README.md) | `actions/`                  | Composite actions. Today this is `image-release-notes`.                                                                      |
-| [Ansible collection](ansible)                           | `ansible/`                  | The `marinatedconcrete.config` collection of roles.                                                                          |
-| [Renovate presets](renovate/README.md)                  | `renovate/`                 | Shared [Renovate](https://docs.renovatebot.com/) presets that other repositories can extend.                                 |
-| [Release automation](.github/release/README.md)         | `.github/release/`          | Scripts that plan, validate, and publish releases.                                                                           |
-| [Operations](runbooks/component-rollback.md)            | `runbooks/`                 | Runbooks for day-to-day operations of this stack. Today this is the component rollback runbook.                              |
+| Part                                                    | Path                        | What it is                                                                                                                                                           |
+| ------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Kustomize components](kustomization/components)        | `kustomization/components/` | Reusable [Kustomize](https://kustomize.io/) components for a Kubernetes cluster. Most have a test in `kustomization/tests/`.                                         |
+| Container images                                        | `images/`                   | Images that are published to GHCR. Each directory has a README.                                                                                                      |
+| [GitHub Actions](actions/image-release-notes/README.md) | `actions/`                  | Composite actions. Today this is `image-release-notes`.                                                                                                              |
+| [Ansible collection](ansible)                           | `ansible/`                  | The `marinatedconcrete.config` collection of roles.                                                                                                                  |
+| [Renovate presets](renovate/README.md)                  | `renovate/`                 | Shared [Renovate](https://docs.renovatebot.com/) presets that other repositories can extend.                                                                         |
+| [Release automation](.github/release/README.md)         | `.github/release/`          | Scripts that plan, validate, and publish releases.                                                                                                                   |
+| [Operations](runbooks/component-rollback.md)            | `runbooks/`                 | Runbooks for day-to-day operations of this stack. Today this is the component rollback runbook, the health and readiness runbook, and the incident response runbook. |
 
 ## Contribute
 
@@ -22,7 +22,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, make a change, and rep
 ## Documentation
 
 - [docs/qa/](docs/qa) has one review page for each part. Each page lists the checks that a change to that part needs.
-- [runbooks/](runbooks) has runbooks for the day-to-day operations of this stack.
+- [runbooks/](runbooks) has runbooks for the day-to-day operations of this stack, including the incident response page that gives the first checks and the limit on what an agent may do during an incident.
 - [docs/templates/](docs/templates) has the incident report and postmortem templates.
 - [.github/prompts/](.github/prompts) has prompts for coding agents. One adds a Kustomize component. One reviews a pull request.
 
