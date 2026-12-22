@@ -13,6 +13,6 @@ configurations:
 images:
   - name: connection-manager
     newName: code.tswn.us/marinatedconcrete/forgejo-runner-operator/connection-manager
-    newTag: v0.10.0@sha256:9ae98b0d3dfa4b8cf4fb17f9c8017aea184865a51a0cd65290f77e4a00abbf2d
+    newTag: v0.11.0@sha256:0a6fd7eaf452ebf247089b37a6011dafecbe88e4946fe575797b610ab7a720f2
 resources:
   - rbac.yml
