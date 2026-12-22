@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.2.0...kustomize-forgejo-runner@v1.3.0) (2026-12-22)
+
+
+### Features
+
+* **package:** update forgejo-runner-operator to v0.11.0 ([#1559](https://github.com/marinatedconcrete/config/issues/1559)) ([bb2b191](https://github.com/marinatedconcrete/config/commit/bb2b191630410a3f6e8344f07cfe2d96096db6e2))
+
 ## [1.2.0](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.1.0...kustomize-forgejo-runner@v1.2.0) (2026-12-20)
 
 
