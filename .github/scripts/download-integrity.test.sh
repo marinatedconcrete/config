@@ -68,12 +68,14 @@ version_of() {
 }
 
 # Run a script with the fake commands. The first argument is the script path.
+# HOME points at a temporary directory. Then a tested script never reads the
+# real home directory. The suite also passes when the caller has no HOME.
 run_script() {
   rm -rf "${work}/log"
-  mkdir -p "${work}/log"
+  mkdir -p "${work}/log" "${work}/home-runner"
   local status=0
   FAKE_LOG="${work}/log" FAKE_FIXTURES="${work}/fixtures" HOMEBREW_PREFIX="${work}/prefix" \
-    PATH="${work}/bin:${PATH}" bash "$1" > "${work}/log/output" 2>&1 || status=$?
+    HOME="${work}/home-runner" PATH="${work}/bin:${PATH}" bash "$1" > "${work}/log/output" 2>&1 || status=$?
   printf '%s' "${status}"
 }
 
