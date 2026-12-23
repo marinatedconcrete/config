@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.2](https://github.com/marinatedconcrete/config/compare/kustomize-paperless@v2.3.1...kustomize-paperless@v2.3.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **paperless:** reduce shared CPU request to 25m ([#1555](https://github.com/marinatedconcrete/config/issues/1555)) ([6f70dda](https://github.com/marinatedconcrete/config/commit/6f70ddaef34d70008252f764b12a88c5c208984f))
+
 ## [2.3.1](https://github.com/marinatedconcrete/config/compare/kustomize-paperless@v2.3.0...kustomize-paperless@v2.3.1) (2026-12-19)
 
 
