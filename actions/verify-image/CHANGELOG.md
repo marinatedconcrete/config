@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/marinatedconcrete/config/compare/verify-image-1.0.0...verify-image-1.0.1) (2026-12-23)
+
+
+### Other Changes
+
+* **package:** update dependency sigstore/cosign to v3.1.7 ([738eb62](https://github.com/marinatedconcrete/config/commit/738eb62259e06a00307b7522eec5e4a67c6b8a6e))
+
 ## 1.0.0 (2026-12-11)
 
 
