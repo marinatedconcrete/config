@@ -82,6 +82,10 @@ jobs:
       matrix:
         kustomization-test:
           - docker-hub-proxy
+          - egress-coredns
+          - egress-deny-all
+          - egress-kubernetes-api
+          - egress-public-internet
           - factorio
           - forgejo-runner-base
           - forgejo-runner-operator
