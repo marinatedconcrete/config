@@ -5,6 +5,11 @@ on:
 
 jobs:
   coverage-gate:
+    # Cancel an older branch check. Keep tag runs and manual retries separate.
+    concurrency:
+      group: ${{ github.ref_type == 'branch' && github.run_attempt == 1 && format('coverage-check-{0}', github.ref) || format('coverage-run-{0}-{1}', github.run_id, github.run_attempt) }}
+      cancel-in-progress: true
+    timeout-minutes: 10
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -37,6 +42,7 @@ jobs:
 
   # This job has a write token. It runs only for a push to main, and it runs no code from a branch.
   publish-badge:
+    timeout-minutes: 5
     needs: coverage-gate
     if: github.ref == 'refs/heads/main'
     concurrency:

@@ -9,12 +9,17 @@ on: # yamllint disable-line rule:truthy
       - .github/workflows/verify-image.yml
       - actions/verify-image/**
 
+concurrency:
+  group: ${{ github.run_attempt == 1 && format('verify-image-pr-{0}', github.event.pull_request.number) || format('verify-image-run-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   test:
     name: Test Action Scripts
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
@@ -26,6 +31,7 @@ jobs:
 
   verify:
     name: Verify Signed Images
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
@@ -41,6 +47,7 @@ jobs:
 
   reject-unsigned:
     name: Reject an Unsigned Image
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
