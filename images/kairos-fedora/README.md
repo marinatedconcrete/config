@@ -70,6 +70,48 @@ The CI workflow builds the image in the local Docker daemon.
 Then the workflow runs the same test script.
 For release tags, the workflow publishes the image only after the end-to-end test passes.
 
+## Build Your Own Image
+
+A custom image forks this repository and builds its own `Containerfile` from the
+files in `images/kairos-fedora/`.
+Use these settings when you build:
+
+- `MODEL`: The hardware model. Use `generic` for an image that runs on any host.
+- `TRUSTED_BOOT`: Set to `true` to enable trusted boot. Use `false` otherwise.
+- `KUBERNETES_DISTRO`: The Kubernetes provider. Use `k3s` for K3s.
+- `KUBERNETES_VERSION`: The version of the provider. The default is `v1.37.4+k3s1`.
+- `VERSION`: The release version to record in the image.
+
+Run the build with:
+
+```sh
+docker build \
+  --build-arg MODEL=generic \
+  --build-arg TRUSTED_BOOT=false \
+  --build-arg KUBERNETES_DISTRO=k3s \
+  --build-arg KUBERNETES_VERSION=v1.37.4+k3s1 \
+  --build-arg VERSION=0.0.0-local \
+  -f images/kairos-fedora/Containerfile \
+  -t kairos-fedora:0.0.0-local \
+  images/kairos-fedora
+```
+
+The build uses the `build_files` pattern.
+The `Containerfile` mounts the scripts in `images/kairos-fedora/build_files/` from a
+`scratch` stage at `ctx`.
+It does not copy the scripts into the final image.
+Change `images/kairos-fedora/build_files/` to carry your own package installation and setup.
+Do not change the stages, arguments, mounts, labels, and final image settings.
+
+Two scripts do the setup:
+
+- `customization.sh` installs additional packages with `dnf`.
+  It runs after the Kairos install and before the Kairos init.
+- `configure.sh` sets services and firewall ports.
+  It runs after the Kairos init and before the image validation.
+
+Both scripts are executable and set `pipefail`.
+
 ## Release Notes
 
 The [Image Release Notes action](../../actions/image-release-notes/README.md) writes the release notes for this image.

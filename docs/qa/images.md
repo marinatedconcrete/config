@@ -197,7 +197,7 @@ A person must check these items, because no automation covers them.
 3. For `kairos-fedora`, read the boot and install test result on the pull request.
    When you need to reproduce it, run `just e2e-kairos-fedora` in the devcontainer.
    The container user needs read and write access to `/dev/kvm`.
-   The README lists the settings, such as `KAIROS_IMAGE` and `E2E_WORKDIR`.
+   The README lists the settings, such as `KAIROS_IMAGE` and `E2E_WORKDIR`, and the build arguments for a custom image.
    The test takes a long time. The default install timeout is 25 minutes.
 4. For `kairos-fedora`, boot the image on real hardware when the change affects drivers, firmware, storage, networking, or the boot loader.
    GRUB `tpm` settings and the Longhorn services are examples.
