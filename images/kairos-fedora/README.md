@@ -72,8 +72,41 @@ For release tags, the workflow publishes the image only after the end-to-end tes
 
 ## Build Your Own Image
 
-A custom image forks this repository and builds its own `Containerfile` from the
+There are two ways to build a custom image.
+Use the first option for extra packages or site configuration.
+Use the second option for changes to the Kairos install arguments.
+
+### Build on the published image
+
+The published image has already completed initialization and removed `/kairos-init`.
+Build on it for package installation or site configuration that runs after the
+Kairos init.
+Start a `scratch` stage for your build scripts, and then add your own stage
+on top of the published image, as the [Mack example](https://github.com/sdwilsh/ansible-playbooks/tree/main/images/mack) does:
+
+```dockerfile
+FROM scratch AS ctx
+COPY build_files /
+
+FROM ghcr.io/marinatedconcrete/kairos-fedora:1.3.0@sha256:2781ec914e82f8f43668e7153caaea224a243a867d0fd3ca7074ca986e35472d
+
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=cache,dst=/var/cache \
+    --mount=type=cache,dst=/var/log \
+    --mount=type=tmpfs,dst=/tmp \
+    /ctx/build.sh
+```
+
+The `build.sh` script runs after the image is initialized.
+It can install packages and apply site configuration.
+The `ctx` stage does not copy the scripts into the final image.
+Pin the image by digest: the signature covers the index, not the amd64 manifest.
+
+### Build from source
+
+The generic image forks this repository and builds its own `Containerfile` from the
 files in `images/kairos-fedora/`.
+Use this path when you need to change the Kairos install arguments.
 Use these settings when you build:
 
 - `MODEL`: The hardware model. Use `generic` for an image that runs on any host.
