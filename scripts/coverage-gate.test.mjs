@@ -25,7 +25,9 @@ import {
   findOnPath,
   formatShellReport,
   kcovWrapper,
+  checkNightlyRuns,
   listComponents,
+  listNodeOnlyTestDirs,
   listTestDirs,
   main,
   mergeKcov,
@@ -167,6 +169,32 @@ test("a gate that gives checkComponents the whole allowlist entry fails", () => 
   );
 });
 
+// The nightly check must honor the allowlist the same way. The repository
+// holds one allowlisted component, "redis", that runs through the paperless
+// test. Its test directory holds only Node test files. The gate must pass.
+test("main passes when the only node-only test directory is an allowlisted component", () => {
+  const { dir, root, stub } = allowlistRepo();
+  mkdirSync(path.join(root, "kustomization/tests/redis"));
+  writeFileSync(
+    path.join(root, "kustomization/tests/redis/manifests.test.mjs"),
+    'import test from "node:test";\n',
+  );
+  const badges = path.join(dir, "badges");
+  try {
+    const code = asStandaloneGate(() =>
+      main({
+        root,
+        argv: ["node", "gate.mjs", "--badge-dir", badges],
+        ...withStubKcov(stub),
+      }),
+    );
+    assert.equal(code, 0);
+    assert.ok(existsSync(path.join(badges, "coverage.json")));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 const workflow = `jobs:
   kustomization-test:
     strategy:
@@ -204,6 +232,66 @@ test("the matrix parser rejects a missing key, an empty list, and a quoted item"
       ),
     /Cannot parse/,
   );
+});
+
+test("a component with no test.yml holds no nightly run", () => {
+  const errors = checkNightlyRuns({
+    components: ["redis"],
+    nodeOnlyTestDirs: ["redis"],
+  });
+  assert.equal(errors.length, 1);
+  assert.match(
+    errors[0],
+    /"redis".*holds no test\.yml.*nightly job does not run/,
+  );
+});
+
+test("an allowlisted component with a node-only test directory passes", () => {
+  const errors = checkNightlyRuns({
+    components: ["redis"],
+    nodeOnlyTestDirs: ["redis"],
+    allowlist: ["redis"],
+  });
+  assert.deepEqual(errors, []);
+});
+
+test("a node-only directory that no component names still fails", () => {
+  const errors = checkNightlyRuns({
+    components: ["factorio"],
+    nodeOnlyTestDirs: ["redis"],
+  });
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /"redis".*holds no test\.yml/);
+});
+
+test("a directory with a test.yml passes the nightly check", () => {
+  assert.deepEqual(
+    checkNightlyRuns({
+      components: ["factorio"],
+      nodeOnlyTestDirs: [],
+    }),
+    [],
+  );
+});
+
+test("listNodeOnlyTestDirs finds a directory with Node tests and no playbook", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    assert.deepEqual(listNodeOnlyTestDirs(root), []);
+    mkdirSync(path.join(root, "kustomization/tests/redis"));
+    writeFileSync(
+      path.join(root, "kustomization/tests/redis/metadata.yml"),
+      "---\n",
+    );
+    writeFileSync(
+      path.join(root, "kustomization/tests/redis/manifests.test.mjs"),
+      'import test from "node:test";\n',
+    );
+    mkdirSync(path.join(root, "kustomization/tests/no-test"));
+    assert.deepEqual(listNodeOnlyTestDirs(root), ["redis"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("sumLcov adds the LF and LH lines of every file", () => {

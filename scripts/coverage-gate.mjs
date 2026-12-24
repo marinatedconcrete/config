@@ -124,6 +124,8 @@ export function listComponents(root) {
     .sort();
 }
 
+// A directory that holds a test.yml runs in the nightly job. The nightly job
+// builds its list the same way: test.yml at depth 2 of the tests directory.
 export function listTestDirs(root) {
   const base = path.join(root, TESTS_DIR);
   return readdirSync(base, { withFileTypes: true })
@@ -133,6 +135,55 @@ export function listTestDirs(root) {
         existsSync(path.join(base, entry.name, "test.yml")),
     )
     .map((entry) => entry.name);
+}
+
+// A directory that holds no test.yml runs no nightly job. A Node-only
+// directory, such as "redis", belongs here.
+export function listNodeOnlyTestDirs(root) {
+  const base = path.join(root, TESTS_DIR);
+  return readdirSync(base, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .filter((entry) => {
+      const dir = path.join(base, entry.name);
+      return (
+        readdirSync(dir).some((name) => name.endsWith(".test.mjs")) &&
+        !existsSync(path.join(dir, "test.yml"))
+      );
+    })
+    .map((entry) => entry.name);
+}
+
+// Check the nightly list. The nightly job runs every directory that holds a
+// test.yml, and no other directory. A component with no test.yml has no
+// nightly run. Report each directory that holds Node test files and no
+// test.yml, one error per directory. An allowlisted component names a test
+// directory that another component runs, so it passes, like checkComponents.
+// components: component paths relative to the components directory.
+// nodeOnlyTestDirs: test directory names that hold no test.yml.
+// allowlist: names of components that have no test of their own.
+export function checkNightlyRuns({ components, nodeOnlyTestDirs, allowlist }) {
+  const errors = [];
+  const allowed = new Set(allowlist);
+  const reported = new Set();
+  for (const component of components) {
+    const testName = testNameFor(component);
+    if (nodeOnlyTestDirs.includes(testName)) {
+      reported.add(testName);
+      if (!allowed.has(component)) {
+        errors.push(
+          `Component "${component}" has the test directory "${testName}", which holds no test.yml. The nightly job does not run this directory. Give it a test.yml, or remove the Node test files.`,
+        );
+      }
+    }
+  }
+  for (const name of nodeOnlyTestDirs) {
+    if (!reported.has(name)) {
+      errors.push(
+        `The test directory "${name}" holds no test.yml. The nightly job does not run this directory. Give it a test.yml, or remove the Node test files.`,
+      );
+    }
+  }
+  return errors;
 }
 
 // Add up the found and hit lines of an lcov report. Each file of the report has one LF and one LH line.
@@ -502,13 +553,21 @@ export function main({
 
   console.log("\n== Component tests");
   try {
+    const components = listComponents(root);
     errors.push(
       ...checkComponents({
-        components: listComponents(root),
+        components,
         testDirs: listTestDirs(root),
         matrixEntries: parseMatrixEntries(
           readFileSync(path.join(root, CI_WORKFLOW), "utf8"),
         ),
+        allowlist: thresholds.components.allowlist.map((entry) => entry.name),
+      }),
+    );
+    errors.push(
+      ...checkNightlyRuns({
+        components,
+        nodeOnlyTestDirs: listNodeOnlyTestDirs(root),
         allowlist: thresholds.components.allowlist.map((entry) => entry.name),
       }),
     );
