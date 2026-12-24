@@ -20,8 +20,8 @@ codegen-kube-vip:
     set -euo pipefail
 
     # renovate: datasource=docker depName=ghcr.io/kube-vip/kube-vip
-    KUBE_VIP_VERSION=v1.3.2
-    KUBE_VIP_DIGEST=sha256:50b25c001fe19628a932b42ec6f8ec31bb65a5e1811a723a57ceddbc5cd5aade
+    KUBE_VIP_VERSION=v1.3.3
+    KUBE_VIP_DIGEST=sha256:6ffacb684a7931640c402e41c027e3a45ec687df648eb3ade28943893248312f
     KUBE_VIP_IMAGE=ghcr.io/kube-vip/kube-vip@${KUBE_VIP_DIGEST}
 
     # Generate the VIP DaemonSet manifest.
