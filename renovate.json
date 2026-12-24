@@ -162,7 +162,7 @@
       "automerge": true,
       "automergeType": "branch",
       "groupName": "vscode-ssh-server",
-      "matchFileNames": ["images/vscode-ssh-server/Dockerfile"],
+      "matchFileNames": ["images/vscode-ssh-server/Containerfile"],
       "matchPackageNames": ["debian"],
       "matchUpdateTypes": ["digest"],
       "schedule": ["on the first day of the month"]

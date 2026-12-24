@@ -87,7 +87,7 @@ When the update is in a release path and its commit type is not `test`, Release 
   The default wait is three days after the release. The `k3s`, `renovate`, and `devcontainer-base` rules below set a different wait or a schedule.
 - Minor and digest updates of the Docker Hub images in `factorio`, `mosquitto`, and `unifi-network-application`.
   In `unifi-network-application`, these images are `busybox` and `mongo`. The `mongo` image stays below 8.1.0.
-- Monthly Debian digest updates in `images/vscode-ssh-server/Dockerfile`.
+- Monthly Debian digest updates in `images/vscode-ssh-server/Containerfile`.
 - Patch updates of `k3s-io/k3s` and `kubernetes/kubernetes` in all files, one week after the release, on the 14th and the 28th day of the month.
 - Digest, minor, and patch updates of GitHub's own actions (`actions/*`).
 - All updates of the packages named `prettier`, `pnpm`, `cli/cli`, and `node`, and the monthly `renovate` update.

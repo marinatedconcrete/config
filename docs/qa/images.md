@@ -23,7 +23,7 @@ Each image has its own directory, README, and workflow.
 | `e2fsprogs`             | `Containerfile` | release-please              |
 | `github-runner-ci`      | `Containerfile` | release-please              |
 | `kairos-fedora`         | `Containerfile` | release-please              |
-| `vscode-ssh-server`     | `Dockerfile`    | release-please (prerelease) |
+| `vscode-ssh-server`     | `Containerfile` | release-please (prerelease) |
 
 These files also belong to this part:
 
