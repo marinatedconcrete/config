@@ -4,16 +4,12 @@ FROM debian:stable-slim@sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31
 FROM scratch AS ctx
 COPY build_files /
 
-FROM debian:stable-slim@sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31a3914d4ae969cab
-
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     /ctx/install.sh && \
-    /ctx/cleanup.sh
-
-# Configure the dev user.
-RUN /ctx/setup-user.sh
+    /ctx/cleanup.sh && \
+    /ctx/setup-user.sh
 
 COPY root /
 
