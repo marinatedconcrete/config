@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-set -eux
+set -eoux pipefail
 
 # Install sshd and curl. ca-certificates verifies the authorized keys download.
 apt-get update

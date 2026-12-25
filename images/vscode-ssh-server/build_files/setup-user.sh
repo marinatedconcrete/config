@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-set -eux
+set -eoux pipefail
 
 # Configure the dev user.
 useradd -ms /bin/bash -u 1000 dev
