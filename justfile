@@ -261,6 +261,7 @@ ansible-lint:
 
     # Start Minikube to supply a correct Kubernetes context for ansible-lint.
     minikube start --interactive=false --profile=ansible-lint
+    python3 scripts/test_kairos_image.py
     cd ansible && ansible-lint
 
 # Check Containerfiles and Dockerfiles with hadolint.
