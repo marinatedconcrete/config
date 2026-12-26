@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.1.3](https://github.com/marinatedconcrete/config/compare/kustomize-kube-vip@v5.1.2...kustomize-kube-vip@v5.1.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **kube-vip:** set the generated version labels to v1.3.3 ([#1589](https://github.com/marinatedconcrete/config/issues/1589)) ([df3911a](https://github.com/marinatedconcrete/config/commit/df3911a4e4a1ca57bca644ff1454da01b29ea833))
+
+
+### Other Changes
+
+* **package:** update ghcr.io/kube-vip/kube-vip docker tag to v1.3.3 ([#1558](https://github.com/marinatedconcrete/config/issues/1558)) ([4bbd5ba](https://github.com/marinatedconcrete/config/commit/4bbd5ba8fac893e91273b0274e8a16f1d5bef5e1))
+
 ## [5.1.2](https://github.com/marinatedconcrete/config/compare/kustomize-kube-vip@v5.1.1...kustomize-kube-vip@v5.1.2) (2026-12-12)
 
 
