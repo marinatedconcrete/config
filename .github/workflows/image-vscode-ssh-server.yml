@@ -26,6 +26,11 @@ on: # yamllint disable-line rule:truthy
       digest:
         value: ${{ jobs.build-container.outputs.digest }}
 
+# Only a newer run for the same pull request can cancel an image check.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('{0}-{1}', github.workflow, github.ref) || format('image-vscode-ssh-server-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-container:
     outputs:
