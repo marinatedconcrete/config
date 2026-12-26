@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.2](https://github.com/marinatedconcrete/config/compare/kairos-fedora-1.4.1...kairos-fedora-1.4.2) (2026-12-26)
+
+
+### Documentation Updates
+
+* **kairos-fedora:** document how to build a custom image ([#1565](https://github.com/marinatedconcrete/config/issues/1565)) ([6274972](https://github.com/marinatedconcrete/config/commit/6274972ecc1b7f5259a0d50e1d6f1776951492f4))
+
 ## [1.4.1](https://github.com/marinatedconcrete/config/compare/kairos-fedora-1.4.0...kairos-fedora-1.4.1) (2026-12-19)
 
 
