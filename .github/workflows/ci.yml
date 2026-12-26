@@ -81,6 +81,7 @@ jobs:
     strategy:
       matrix:
         kustomization-test:
+          - authelia
           - docker-hub-proxy
           - factorio
           - forgejo-runner-base
