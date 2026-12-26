@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/marinatedconcrete/config/compare/kustomize-factorio@v1.0.1...kustomize-factorio@v1.1.0) (2026-12-26)
+
+
+### Features
+
+* **package:** update ofsm/ofsm docker tag to v0.11.0 ([058787e](https://github.com/marinatedconcrete/config/commit/058787ee5ca85b1a07f7c66f1fdadb64b8395010))
+
 ## [1.0.1](https://github.com/marinatedconcrete/config/compare/kustomize-factorio@v1.0.0...kustomize-factorio@v1.0.1) (2026-12-23)
 
 
