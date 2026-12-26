@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.3](https://github.com/marinatedconcrete/config/compare/kustomize-unifi-network-application@v2.0.2...kustomize-unifi-network-application@v2.0.3) (2026-12-26)
+
+
+### Other Changes
+
+* **package:** update lscr.io/linuxserver/unifi-network-application docker tag to v10.6.111 ([#1570](https://github.com/marinatedconcrete/config/issues/1570)) ([4d0e071](https://github.com/marinatedconcrete/config/commit/4d0e0714ab6eb6283e75f386754b9db4e6668ed4))
+* **package:** update unifi ([#1563](https://github.com/marinatedconcrete/config/issues/1563)) ([759aa70](https://github.com/marinatedconcrete/config/commit/759aa70dab4620db9471ed6a9a2e9bec519821da))
+
 ## [2.0.2](https://github.com/marinatedconcrete/config/compare/kustomize-unifi-network-application@v2.0.1...kustomize-unifi-network-application@v2.0.2) (2026-12-23)
 
 
