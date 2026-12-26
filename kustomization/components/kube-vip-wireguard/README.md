@@ -2,6 +2,7 @@
 
 [![Current Version](https://img.shields.io/badge/dynamic/json?style=for-the-badge&label=version&query=%24.kustomization%2Fcomponents%2Fkube-vip-wireguard&url=https%3A%2F%2Fraw.githubusercontent.com%2Fmarinatedconcrete%2Fconfig%2Frefs%2Fheads%2Fmain%2F.release-please-manifest.json)](https://github.com/marinatedconcrete/config/releases?q=%22kustomize-kube-vip-wireguard%22)
 [![Pod Security Standard: Privileged](https://img.shields.io/badge/pod_security_standard-privileged-red?style=for-the-badge&logo=kubernetes&logoColor=%23326CE5)](https://kubernetes.io/docs/concepts/security/pod-security-standards/)
+[![Priority Class](https://img.shields.io/badge/dynamic/yaml?style=for-the-badge&label=priorityclass&url=https%3A%2F%2Fgithub.com%2Fmarinatedconcrete%2Fconfig%2Fraw%2Frefs%2Fheads%2Fmain%2Fkustomization%2Fcomponents%2Fkube-vip-wireguard%2Fdaemonset%2Fwireguard.yml&query=%24.spec.template.spec.priorityClassName)](https://github.com/marinatedconcrete/config/tree/main/kustomization/components/priorityclass)
 
 This component adds a third [kube-vip](https://kube-vip.io/) `DaemonSet`, `kube-vip-wg-ds`, to the `kube-vip` component. `kube-vip-wg-ds` serves the `Service` resources that use the load balancer class `kube-vip.io/wireguard`. Each of these `Service` resources has an IP address on a WireGuard tunnel, and a peer outside the cluster sends traffic into that tunnel.
 
