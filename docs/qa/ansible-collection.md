@@ -89,7 +89,7 @@ Apply each item that matches the change.
   Commit `9cc8e0f` changed only this file and made a breaking `ansible-collection` release.
   See [Renovate presets](renovate-presets.md) for the update rules.
 - The `requires_ansible` value in `ansible/meta/runtime.yml` keeps the form `">=X.Y.Z"`.
-  A custom manager in `renovate.json` reads it.
+  Renovate does not update this value.
 - A change to the Renovate rules for the collection passes `just renovate-lint`.
 
 ## Automated validation coverage
