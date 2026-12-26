@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.0](https://github.com/marinatedconcrete/config/compare/image-release-notes-1.3.2...image-release-notes-1.4.0) (2026-12-26)
+
+
+### Features
+
+* **package:** update anchore/syft docker tag to v1.58.0 ([#1487](https://github.com/marinatedconcrete/config/issues/1487)) ([87a60e2](https://github.com/marinatedconcrete/config/commit/87a60e2c5739931d1b4901441fe66bc680dfdc01))
+
+
+### Other Changes
+
+* **package:** lock file maintenance ([#1550](https://github.com/marinatedconcrete/config/issues/1550)) ([c7aacd6](https://github.com/marinatedconcrete/config/commit/c7aacd64981b0232626ae31876c84e5d9c538076))
+
 ## [1.3.2](https://github.com/marinatedconcrete/config/compare/image-release-notes-1.3.1...image-release-notes-1.3.2) (2026-11-27)
 
 

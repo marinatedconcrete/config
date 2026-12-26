@@ -1,5 +1,5 @@
 {
-  "actions/image-release-notes": "1.3.2",
+  "actions/image-release-notes": "1.4.0",
   "actions/verify-image": "1.0.1",
   "ansible": "3.0.0",
   "images/buildah-action-runner": "1.2.0",
