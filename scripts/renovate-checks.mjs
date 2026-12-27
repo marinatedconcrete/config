@@ -73,12 +73,21 @@ function globToRegExp(glob) {
   return new RegExp(`^${source}$`, "i");
 }
 
+// Renovate reads a value that starts with / and ends with / or /i as a regular
+// expression. Both the literal-path check and patternToRegExp read this one shape,
+// so a value that smuggles a file name into the body cannot hide behind the skip.
+export function isRegExpExpression(value) {
+  return /^\/(.+)\/(i?)$/s.test(value);
+}
+
 // Renovate reads a pattern that starts with / or !/ and ends with / or /i as a regular
 // expression. A "!" at the start negates the expression. Renovate reads any other
 // pattern as a glob. This check does not support a pattern that starts with "!".
 // It reads the pattern as a glob, and it reads the "!" as a literal character.
 export function patternToRegExp(pattern) {
-  const form = /^\/(.+)\/(i?)$/s.exec(pattern);
+  const form = isRegExpExpression(pattern)
+    ? /^\/(.+)\/(i?)$/s.exec(pattern)
+    : null;
   return form ? new RegExp(form[1], form[2]) : globToRegExp(pattern);
 }
 
@@ -187,10 +196,6 @@ const GLOB_CHARACTERS = ["*", "?", "{", "[", "!"];
 // Renovate reads a value that starts with / and ends with / or /i as a regular
 // expression, the same form that patternToRegExp reads. A regular expression is not a
 // file name, so the check skips it.
-function isRegExpPattern(name) {
-  return /^\/.+\//i.test(name);
-}
-
 // Read the matchFileNames values of the packageRules objects in a config. A value that is
 // not a string is skipped, because Renovate rejects it in the validator.
 export function matchFileNamesEntries(config) {
@@ -222,7 +227,7 @@ export function findUntrackedFileNames({
     .filter(
       (name) =>
         !known.has(name) &&
-        !isRegExpPattern(name) &&
+        !isRegExpExpression(name) &&
         !allowed.some((a) => a.file === file && a.matchFileNames === name) &&
         !GLOB_CHARACTERS.some((char) => name.includes(char)),
     )

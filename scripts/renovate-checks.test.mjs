@@ -11,6 +11,7 @@ import {
   checkRenovateConfig,
   findDeadManagers,
   findMissingPresets,
+  isRegExpExpression,
   findUntrackedFileNames,
   matchFileNamesEntries,
   patternToRegExp,
@@ -553,6 +554,34 @@ test("a regular expression in matchFileNames is not reported", () => {
     }),
     [],
   );
+});
+
+// A leading slash alone is not enough. The anchored shape requires the value to
+// start with / and end with / or /i, so a repository-relative path such as
+// "/images/a/Dockerfile" is read as a file name and fails when it is untracked.
+test("a leading slash does not hide a stale file name", () => {
+  const [failure] = findUntrackedFileNames({
+    file: "renovate.json",
+    config: {
+      packageRules: [{ matchFileNames: ["/images/a/Dockerfile"] }],
+    },
+    files: ["Dockerfile", "renovate.json"],
+  });
+  assert.match(failure, /\/images\/a\/Dockerfile/);
+  assert.match(failure, /does not track/);
+});
+
+// The helper and patternToRegExp read one anchored shape, so a value that
+// smuggles a file name into the body of the expression cannot hide behind the
+// skip.
+test("isRegExpExpression matches the same shape patternToRegExp reads", () => {
+  assert.ok(isRegExpExpression("/^Dockerfile$/i"));
+  assert.ok(isRegExpExpression("/^Containerfile$/"));
+  assert.equal(isRegExpExpression("/^a$/g"), false);
+  assert.equal(isRegExpExpression("/images/a/Dockerfile"), false);
+  assert.equal(isRegExpExpression("a/b/c"), false);
+  assert.equal(isRegExpExpression("./Dockerfile"), false);
+  assert.equal(isRegExpExpression(""), false);
 });
 
 test("one matchFileNames string is read as one entry", () => {
