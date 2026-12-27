@@ -6,6 +6,9 @@
 // Rule 2: Each extends entry that starts with github>marinatedconcrete/config// or
 // local>marinatedconcrete/config// must name a file that exists. The check reads the
 // extends entries at all levels of the file. It does not check other forms of entry.
+// Rule 3: Each exact matchFileNames entry in a packageRules object must name a file that
+// the repository tracks. The check reads a glob as a pattern, so it reports an exact name
+// only. A rename that leaves the old name behind is silent: the rule then matches no file.
 //
 // Usage: node scripts/renovate-checks.mjs
 // Run the script from the repository root. The script reads the files that git tracks.
@@ -165,10 +168,47 @@ export function findMissingPresets({ file, config, files }) {
   });
 }
 
+// A matchFileNames value that holds one of these characters is a glob. The check compares
+// only a plain name with the list of tracked files.
+const GLOB_CHARACTERS = ["*", "?", "{", "[", "!"];
+
+// Read the matchFileNames values of the packageRules objects in a config. A value that is
+// not a string is skipped, because Renovate rejects it in the validator.
+export function matchFileNamesEntries(config) {
+  const entries = [];
+  const rules = config?.packageRules;
+  if (!Array.isArray(rules)) return entries;
+  for (const rule of rules) {
+    const value = rule?.matchFileNames;
+    if (typeof value === "string") entries.push(value);
+    else if (Array.isArray(value))
+      entries.push(...value.filter((name) => typeof name === "string"));
+  }
+  return entries;
+}
+
+// A name that holds a glob character is a pattern, so the check compares only an exact
+// name with the list of tracked files. A pattern stays outside the check, because the
+// script has no way to read the files that a pattern selects.
+export function findUntrackedFileNames({ file, config, files }) {
+  const known = new Set(files);
+  return matchFileNamesEntries(config)
+    .filter(
+      (name) =>
+        !known.has(name) &&
+        !GLOB_CHARACTERS.some((char) => name.includes(char)),
+    )
+    .map(
+      (name) =>
+        `${file}: packageRules matchFileNames entry "${name}" names a file that the repository does not track. Fix it or remove it.`,
+    );
+}
+
 export function checkRenovateConfig({ configs, files, readFile }) {
   return configs.flatMap(({ file, config }) => [
     ...findDeadManagers({ file, config, files, readFile }),
     ...findMissingPresets({ file, config, files }),
+    ...findUntrackedFileNames({ file, config, files }),
   ]);
 }
 

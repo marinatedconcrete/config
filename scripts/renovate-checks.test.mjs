@@ -10,6 +10,8 @@ import {
   checkRenovateConfig,
   findDeadManagers,
   findMissingPresets,
+  findUntrackedFileNames,
+  matchFileNamesEntries,
   patternToRegExp,
   presetPath,
 } from "./renovate-checks.mjs";
@@ -440,6 +442,89 @@ test("an extends entry in a package rule or a nested object is checked", () => {
   assert.equal(failures.length, 2);
   assert.match(failures[0], /needs renovate\/rule\.json,/);
   assert.match(failures[1], /needs renovate\/alerts\.json,/);
+});
+
+// Rule 3. A rename that leaves the old file name in a rule is silent, so the check
+// reports the name that the repository does not track.
+test("a matchFileNames entry that names an untracked file fails", () => {
+  const [failure] = findUntrackedFileNames({
+    file: "renovate/devcontainer.json",
+    config: {
+      packageRules: [
+        { matchFileNames: [".devcontainer/Dockerfile", "renovate.json"] },
+      ],
+    },
+    files: ["renovate.json", "renovate/devcontainer.json"],
+  });
+  assert.match(failure, /\.devcontainer\/Dockerfile/);
+  assert.match(failure, /does not track/);
+});
+
+test("a matchFileNames entry that names a tracked file passes", () => {
+  assert.deepEqual(
+    findUntrackedFileNames({
+      file: "renovate.json",
+      config: {
+        packageRules: [{ matchFileNames: ["images/e2fsprogs/Containerfile"] }],
+      },
+      files: ["images/e2fsprogs/Containerfile", "renovate.json"],
+    }),
+    [],
+  );
+});
+
+test("a glob in matchFileNames is not reported", () => {
+  assert.deepEqual(
+    findUntrackedFileNames({
+      file: "renovate.json",
+      config: {
+        packageRules: [
+          { matchFileNames: ["**/e2e.sh", "images/*/Containerfile"] },
+        ],
+      },
+      files: ["renovate.json"],
+    }),
+    [],
+  );
+});
+
+test("one matchFileNames string is read as one entry", () => {
+  assert.deepEqual(
+    matchFileNamesEntries({
+      packageRules: [{ matchFileNames: "renovate.json" }, {}],
+    }),
+    ["renovate.json"],
+  );
+  assert.deepEqual(matchFileNamesEntries({}), []);
+  assert.deepEqual(matchFileNamesEntries(undefined), []);
+});
+
+test("a package rule with no matchFileNames passes", () => {
+  assert.deepEqual(
+    findUntrackedFileNames({
+      file: "renovate.json",
+      config: { packageRules: [{ matchPackageNames: ["pnpm"] }] },
+      files: ["renovate.json"],
+    }),
+    [],
+  );
+});
+
+test("the combined check reports the untracked file name", () => {
+  const failures = checkRenovateConfig({
+    configs: [
+      {
+        file: "renovate.json",
+        config: {
+          packageRules: [{ matchFileNames: ["images/a/Dockerfile"] }],
+        },
+      },
+    ],
+    files: ["renovate.json"],
+    readFile: () => "",
+  });
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /does not track/);
 });
 
 test("only the /regex/ and /regex/i forms are regular expressions", () => {
