@@ -193,9 +193,6 @@ export function findMissingPresets({ file, config, files }) {
 // only a plain name with the list of tracked files.
 const GLOB_CHARACTERS = ["*", "?", "{", "[", "!"];
 
-// Renovate reads a value that starts with / and ends with / or /i as a regular
-// expression, the same form that patternToRegExp reads. A regular expression is not a
-// file name, so the check skips it.
 // Read the matchFileNames values of the packageRules objects in a config. A value that is
 // not a string is skipped, because Renovate rejects it in the validator.
 export function matchFileNamesEntries(config) {
