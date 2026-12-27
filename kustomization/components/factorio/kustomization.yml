@@ -4,7 +4,7 @@ kind: Component
 
 images:
   - name: ofsm/ofsm
-    newTag: 0.11.0@sha256:28b67864f4b6fde97068ad87dfcbb2462bd55ec09839221c23bb094e2d72020e
+    newTag: 0.11.1@sha256:5392a2f655795936b89ca27bf362bfca5122dc549069b0a4436e9eaeb209b5f5
 resources:
   - statefulset.yml
   - service.yml
