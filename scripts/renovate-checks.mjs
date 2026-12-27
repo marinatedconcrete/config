@@ -35,6 +35,18 @@ export const CONSUMER_ONLY_MANAGERS = [
   },
 ];
 
+// A shared preset can also hold a package rule for a file that only consumer
+// repositories have. The check skips a rule that this list names. Each entry
+// needs the file, one matchFileNames value of the rule, and the reason.
+export const CONSUMER_ONLY_RULE_NAMES = [
+  {
+    file: "renovate/devcontainer.json",
+    matchFileNames: ".devcontainer/Dockerfile",
+    reason:
+      "The devcontainer build file was named Dockerfile before this repository renamed it. A consumer that uses the old name keeps the versioning rule after a preset upgrade.",
+  },
+];
+
 // Convert a glob to a regular expression. Renovate uses minimatch for a glob. The result
 // can differ from minimatch, for example for "[...]" or for "**" inside a directory name.
 // Renovate ignores case in a glob, so the expression ignores case too.
@@ -172,6 +184,13 @@ export function findMissingPresets({ file, config, files }) {
 // only a plain name with the list of tracked files.
 const GLOB_CHARACTERS = ["*", "?", "{", "[", "!"];
 
+// Renovate reads a value that starts with / and ends with / or /i as a regular
+// expression, the same form that patternToRegExp reads. A regular expression is not a
+// file name, so the check skips it.
+function isRegExpPattern(name) {
+  return /^\/.+\//i.test(name);
+}
+
 // Read the matchFileNames values of the packageRules objects in a config. A value that is
 // not a string is skipped, because Renovate rejects it in the validator.
 export function matchFileNamesEntries(config) {
@@ -187,15 +206,24 @@ export function matchFileNamesEntries(config) {
   return entries;
 }
 
-// A name that holds a glob character is a pattern, so the check compares only an exact
-// name with the list of tracked files. A pattern stays outside the check, because the
-// script has no way to read the files that a pattern selects.
-export function findUntrackedFileNames({ file, config, files }) {
+// A name that holds a glob character or that is a regular expression is a pattern, so
+// the check compares only an exact name with the list of tracked files. A pattern stays
+// outside the check, because the script has no way to read the files that a pattern
+// selects. A name that CONSUMER_ONLY_RULE_NAMES lists stays outside the check, because
+// a shared preset can name a file that only consumer repositories have.
+export function findUntrackedFileNames({
+  file,
+  config,
+  files,
+  allowed = CONSUMER_ONLY_RULE_NAMES,
+}) {
   const known = new Set(files);
   return matchFileNamesEntries(config)
     .filter(
       (name) =>
         !known.has(name) &&
+        !isRegExpPattern(name) &&
+        !allowed.some((a) => a.file === file && a.matchFileNames === name) &&
         !GLOB_CHARACTERS.some((char) => name.includes(char)),
     )
     .map(

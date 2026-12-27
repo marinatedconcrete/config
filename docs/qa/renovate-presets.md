@@ -41,7 +41,8 @@ The `marinatedconcrete` preset has a custom manager that updates these tags.
   The check does not read the tag after `#`.
 - Check that each exact `matchFileNames` entry in a `packageRules` object names a file that the repository tracks.
   `just renovate-lint` fails when it names an untracked file.
-  The check skips a value that holds a glob character, because it reads only a plain name.
+  The check skips a value that holds a glob character or that is a regular expression, because it reads only a plain name.
+  In a shared preset, keep a file name that a consumer can have, for example a file that a rename left for consumers. Add the name to `CONSUMER_ONLY_RULE_NAMES` in `scripts/renovate-checks.mjs`. The entry needs the preset file, the `matchFileNames` value, and the reason.
 
 ### Consumer impact
 
