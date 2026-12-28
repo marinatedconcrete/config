@@ -193,3 +193,22 @@ test("a newTag that reaches the top of the file fails the reader", () => {
     /states no kube-vip newTag/,
   );
 });
+
+test("manifestVersions strips one pair of quotes", () => {
+  const text = manifest(VERSION).replace(
+    `app.kubernetes.io/version: ${VERSION}`,
+    `app.kubernetes.io/version: "${VERSION}"`,
+  );
+  assert.deepEqual(manifestVersions(text, "vip.yml"), [VERSION, VERSION]);
+});
+
+test("a manifest with one version label fails the reader", () => {
+  const text = manifest(VERSION).replace(
+    `\n        app.kubernetes.io/version: ${VERSION}`,
+    "",
+  );
+  assert.throws(
+    () => manifestVersions(text, "vip.yml"),
+    /holds 1 app\.kubernetes\.io\/version labels/,
+  );
+});

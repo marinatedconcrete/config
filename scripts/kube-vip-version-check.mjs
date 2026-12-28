@@ -80,11 +80,22 @@ function imageFor(lines, index) {
 export function manifestVersions(text, file) {
   const versions = [];
   for (const line of text.split("\n")) {
-    const match = /^\s+app\.kubernetes\.io\/version:\s*(\S+)\s*$/.exec(line);
-    if (match) versions.push(match[1]);
+    const match = /^\s+app\.kubernetes\.io\/version:\s*(.*)\s*$/.exec(line);
+    if (match === null) continue;
+    // The YAML value may carry quotes. A quoted value holds the same text as
+    // the bare form, so the reader strips one pair of matching quotes.
+    const value = match[1]
+      .replace(/^"(.*)"$/, "$1")
+      .replace(/^\'(.*)\'$/, "$1");
+    versions.push(value);
   }
   if (versions.length === 0) {
     throw new Error(`${file} states no app.kubernetes.io/version label.`);
+  }
+  if (versions.length !== 2) {
+    throw new Error(
+      `${file} holds ${versions.length} app.kubernetes.io/version labels. The generated DaemonSets hold two, one on the DaemonSet and one on the pod template.`,
+    );
   }
   return versions;
 }

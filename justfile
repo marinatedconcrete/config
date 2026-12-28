@@ -24,6 +24,11 @@ codegen-kube-vip:
     KUBE_VIP_DIGEST=sha256:6ffacb684a7931640c402e41c027e3a45ec687df648eb3ade28943893248312f
     KUBE_VIP_IMAGE=ghcr.io/kube-vip/kube-vip@${KUBE_VIP_DIGEST}
 
+    # Export the pin. The yq passes that set the version label read it with
+    # strenv, which reads the environment only. A plain shell variable would
+    # leave the labels empty.
+    export KUBE_VIP_VERSION
+
     # Generate the VIP DaemonSet manifest.
     DEST=kustomization/components/kube-vip/daemonset/vip.yml
     SCRATCH=$(mktemp --tmpdir daemonset-XXX.yml)
