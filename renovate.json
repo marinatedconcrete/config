@@ -263,7 +263,7 @@
       "customType": "regex",
       "managerFilePatterns": [
         "/^.*(Container|Docker)file$/",
-        "/^\\.devcontainer/build_files/.*\\.sh$/",
+        "/^\\.devcontainer/build_files/(packages/)?.*\\.sh$/",
         "/^images/.*/build_files/.*\\.sh$/"
       ],
       "matchStrings": [
