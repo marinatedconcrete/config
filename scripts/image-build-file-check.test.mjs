@@ -6,7 +6,7 @@ import {
   checkImageBuildFiles,
   imageDirs,
   tableRows,
-  workflowBuildFile,
+  workflowBuildFiles,
 } from "./image-build-file-check.mjs";
 
 const QA_TABLE = [
@@ -21,12 +21,12 @@ const QA_TABLE = [
 
 const WORKFLOW = (lines) => lines.join("\n");
 
-const BUILD_STEP = (file) =>
+const BUILD_STEP = (file, context = "images/alpha") =>
   [
     "      - name: Build Image",
     "        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0",
     "        with:",
-    "          context: images/alpha",
+    `          context: ${context}`,
     file === null ? null : `          file: ${file}`,
     "          push: false",
     "      - name: Smoke Test Image",
@@ -69,7 +69,9 @@ test("the table and the workflows agree with the directories", () => {
         ".github/workflows/image-alpha.yml": WORKFLOW(
           BUILD_STEP("images/alpha/Containerfile"),
         ),
-        ".github/workflows/image-beta.yml": WORKFLOW(BUILD_STEP(null)),
+        ".github/workflows/image-beta.yml": WORKFLOW(
+          BUILD_STEP(null, "images/beta"),
+        ),
       },
     }),
     [],
@@ -201,17 +203,86 @@ test("buildFilesIn reads the top level of one directory only", () => {
   );
 });
 
-test("workflowBuildFile reads each build step of a workflow", () => {
+test("workflowBuildFiles reads each build step with its own keys", () => {
   const text = [
-    ...BUILD_STEP("images/e2fsprogs/Containerfile"),
-    ...BUILD_STEP(null),
+    ...BUILD_STEP("images/e2fsprogs/Containerfile", "images/e2fsprogs"),
+    ...BUILD_STEP(null, "images/e2fsprogs"),
   ].join("\n");
-  assert.deepEqual(workflowBuildFile(text, "images/e2fsprogs"), [
+  assert.deepEqual(workflowBuildFiles(text, "images/e2fsprogs"), [
     "images/e2fsprogs/Containerfile",
     `images/e2fsprogs/${DEFAULT_BUILD_FILE}`,
   ]);
 });
 
+test("a step keeps its own file key when the next step names one", () => {
+  // The two-step form with the default first and an explicit Containerfile
+  // second. The reader must not carry the second file value into the first
+  // step, and it must resolve each default against its own context.
+  const text = [
+    ...BUILD_STEP(null, "images/alpha"),
+    ...BUILD_STEP("images/beta/Containerfile", "images/beta"),
+  ].join("\n");
+  assert.deepEqual(workflowBuildFiles(text, "images/alpha"), [
+    "images/alpha/Dockerfile",
+    "images/beta/Containerfile",
+  ]);
+});
+
+test("a step with no context key resolves its default against the directory", () => {
+  const text = [
+    "      - name: Build Image",
+    "        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0",
+    "        with:",
+    "          push: false",
+  ].join("\n");
+  assert.deepEqual(workflowBuildFiles(text, "images/alpha"), [
+    `images/alpha/${DEFAULT_BUILD_FILE}`,
+  ]);
+});
+
+test("a step ends at a sequence item of the same level", () => {
+  const text = [
+    "      - name: Build Image",
+    "        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0",
+    "        with:",
+    "          context: images/alpha",
+    "      - name: Another",
+    "        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0",
+    "        with:",
+    "          context: images/beta",
+    "          file: images/beta/Containerfile",
+  ].join("\n");
+  assert.deepEqual(workflowBuildFiles(text, "images/alpha"), [
+    "images/alpha/Dockerfile",
+    "images/beta/Containerfile",
+  ]);
+});
+
 test("imageDirs reads one entry per directory", () => {
   assert.deepEqual(imageDirs(FILES), ["alpha", "beta"]);
+});
+
+test("a workflow that builds a different name in a tracked directory fails", () => {
+  // The directory holds one tracked build file. The workflow names another
+  // path that the repository also tracks, so the mismatch branch runs.
+  const files = [...FILES, "images/beta/build_files/Containerfile"];
+  const problems = run({
+    files,
+    workflows: {
+      ".github/workflows/image-beta.yml": WORKFLOW(
+        BUILD_STEP("images/beta/build_files/Containerfile", "images/beta"),
+      ),
+    },
+  });
+  assert.equal(problems.length, 1);
+  assert.match(
+    problems[0],
+    /image-beta\.yml builds images\/beta\/build_files\/Containerfile, but images\/beta holds Dockerfile/,
+  );
+});
+
+test("a heading with no rows fails the reader", () => {
+  assert.deepEqual(run({ qaMarkdown: "## Scope\n\n" }), [
+    'the table under "## Scope" has no rows.',
+  ]);
 });

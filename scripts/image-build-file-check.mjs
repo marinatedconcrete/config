@@ -32,15 +32,6 @@ export const BUILD_FILE_TABLE_HEADING = "## Scope";
 // Buildx looks for this name in the context directory.
 export const DEFAULT_BUILD_FILE = "Dockerfile";
 
-// An image directory that holds no build file. Each entry names the reason.
-export const NO_BUILD_FILE_EXCEPTIONS = [
-  {
-    dir: "images/kairos-fedora",
-    reason:
-      "The Kairos build runs in the kairos-init container. The directory holds the ISO settings and its tests, not a build file.",
-  },
-];
-
 export function trackedFiles() {
   return execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
     .split("\0")
@@ -98,25 +89,48 @@ export function tableRows(markdown) {
   }));
 }
 
-// Return the path that one workflow names in its build steps, or null.
-// The check reads each docker/build-push-action step. A step with no file key
-// builds the default name that Buildx looks for in the context directory.
-export function workflowBuildFile(workflowText, dir) {
+// Return the file: and context: values of every docker/build-push-action step
+// in one workflow, or null when the workflow holds no such step. The reader
+// walks the YAML lines as a tree: a step holds the keys of one "with:" block
+// only, so a value that a later step sets cannot reach an earlier step. A step
+// with no file key builds the default name that Buildx looks for in its own
+// context, so the reader resolves each default against the context of that
+// step and falls back to the image directory when the step sets no context.
+export function workflowBuildFiles(workflowText, dir) {
   const lines = workflowText.split("\n");
-  const found = [];
-  for (const [index, line] of lines.entries()) {
-    if (!/uses:\s*docker\/build-push-action@/.test(line)) continue;
-    let key = null;
+  const strip = (value) => value.replace(/^["\']|["\']$/g, "");
+  const columnOf = (line) => line.length - line.trimStart().length;
+  const steps = [];
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    if (line.trim() === "" || line.trimStart().startsWith("#")) continue;
+    const uses = /^uses:\s*(\S+)/.exec(line.trimStart());
+    if (!uses || !uses[1].startsWith("docker/build-push-action@")) continue;
+    const step = { file: null, context: null };
+    steps.push(step);
+    const column = columnOf(line);
+    // The keys of one step sit deeper in the file than the uses key. A line at
+    // the same depth or shallower ends the step, so the step holds its own keys
+    // only. A sequence item, a line that starts with "- ", is a nested list at
+    // the same block level, so it does not end the step. The reader keeps the
+    // value of the first "file:" key of the step.
     for (const follow of lines.slice(index + 1)) {
-      // A line that starts in column 1 ends the step. The keys of one step sit
-      // deeper in the file than the uses key.
-      if (/^\S/.test(follow)) break;
-      const match = /^\s+file:\s*(\S+)\s*$/.exec(follow);
-      if (match) key = match[1];
+      if (follow.trim() === "" || follow.trimStart().startsWith("#")) continue;
+      if (columnOf(follow) < column) break;
+      if (columnOf(follow) === column && /^-\s/.test(follow.trimStart())) break;
+      const key = /^([\w-]+):\s*(.*)$/.exec(follow.trimStart());
+      if (key === null) continue;
+      if (key[1] === "file" && step.file === null) step.file = strip(key[2]);
+      if (key[1] === "context" && step.context === null)
+        step.context = strip(key[2]);
     }
-    found.push(key ?? `${dir}/${DEFAULT_BUILD_FILE}`);
   }
-  return found.length === 0 ? null : found;
+  if (steps.length === 0) return null;
+  return steps.map((step) => {
+    // A step with no file key builds the default name in its own context.
+    const context = step.context ?? dir;
+    return step.file ?? `${context}/${DEFAULT_BUILD_FILE}`;
+  });
 }
 
 export function imageDirs(files) {
@@ -159,11 +173,8 @@ export function checkImageBuildFiles({ files, qaMarkdown, readWorkflow }) {
         `${dir} holds ${buildFiles.length} build files (${buildFiles.join(", ")}). Keep one build file per image directory.`,
       );
     }
-    const exempt = NO_BUILD_FILE_EXCEPTIONS.some((entry) => entry.dir === dir);
-    if (found === null && !exempt) {
-      problems.push(
-        `${dir} holds no build file. Add one, or add the directory to NO_BUILD_FILE_EXCEPTIONS with its reason.`,
-      );
+    if (found === null) {
+      problems.push(`${dir} holds no build file. Add one.`);
     }
     if (!stated.has(image)) {
       problems.push(
@@ -192,7 +203,7 @@ export function checkImageBuildFiles({ files, qaMarkdown, readWorkflow }) {
       );
       continue;
     }
-    const named = workflowBuildFile(text, dir);
+    const named = workflowBuildFiles(text, dir);
     if (named === null) {
       problems.push(
         `${workflow} has no docker/build-push-action step, so no check builds ${dir}/${found}.`,
