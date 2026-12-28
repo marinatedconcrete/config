@@ -63,6 +63,7 @@ jobs:
           build-args: |
             VERSION=${{ inputs.version || steps.version_tag.outputs.tag }}
           context: images/vscode-ssh-server
+          file: images/vscode-ssh-server/Containerfile
           labels: |
             ${{ steps.metadata.outputs.labels }}
             org.opencontainers.image.revision=${{ inputs.sha || github.sha }}
