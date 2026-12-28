@@ -24,6 +24,11 @@ codegen-kube-vip:
     KUBE_VIP_DIGEST=sha256:6ffacb684a7931640c402e41c027e3a45ec687df648eb3ade28943893248312f
     KUBE_VIP_IMAGE=ghcr.io/kube-vip/kube-vip@${KUBE_VIP_DIGEST}
 
+    # Export the pin. The yq passes that set the version label read it with
+    # strenv, which reads the environment only. A plain shell variable would
+    # leave the labels empty.
+    export KUBE_VIP_VERSION
+
     # Generate the VIP DaemonSet manifest.
     DEST=kustomization/components/kube-vip/daemonset/vip.yml
     SCRATCH=$(mktemp --tmpdir daemonset-XXX.yml)
@@ -64,6 +69,11 @@ codegen-kube-vip:
 
     # Sort the environment variables by name.
     yq -i '.spec.template.spec.containers[0].env |= sort_by(.name)' ${SCRATCH}
+
+    # Set the version label from the pin. The image carries the version of its own
+    # release. The pin is the version that the components state in newTag.
+    yq -i '.metadata.labels."app.kubernetes.io/version" = strenv(KUBE_VIP_VERSION)' ${SCRATCH}
+    yq -i '.spec.template.metadata.labels."app.kubernetes.io/version" = strenv(KUBE_VIP_VERSION)' ${SCRATCH}
 
     # Write the final manifest.
     echo '# @codegen-command: just codegen-kube-vip' > ${DEST}
@@ -121,6 +131,11 @@ codegen-kube-vip:
 
     # Sort the environment variables by name.
     yq -i '.spec.template.spec.containers[0].env |= sort_by(.name)' ${SCRATCH}
+
+    # Set the version label from the pin. The image carries the version of its own
+    # release. The pin is the version that the components state in newTag.
+    yq -i '.metadata.labels."app.kubernetes.io/version" = strenv(KUBE_VIP_VERSION)' ${SCRATCH}
+    yq -i '.spec.template.metadata.labels."app.kubernetes.io/version" = strenv(KUBE_VIP_VERSION)' ${SCRATCH}
 
     # Write the final manifest.
     echo '# @codegen-command: just codegen-kube-vip' > ${DEST}
@@ -196,6 +211,11 @@ codegen-kube-vip:
 
     # Sort the environment variables by name.
     yq -i '.spec.template.spec.containers[0].env |= sort_by(.name)' ${SCRATCH}
+
+    # Set the version label from the pin. The image carries the version of its own
+    # release. The pin is the version that the components state in newTag.
+    yq -i '.metadata.labels."app.kubernetes.io/version" = strenv(KUBE_VIP_VERSION)' ${SCRATCH}
+    yq -i '.spec.template.metadata.labels."app.kubernetes.io/version" = strenv(KUBE_VIP_VERSION)' ${SCRATCH}
 
     # Write the final manifest.
     echo '# @codegen-command: just codegen-kube-vip' > ${DEST}
@@ -317,6 +337,12 @@ pod-security-lint:
 path-policy-lint:
     node scripts/path-policy.mjs check
 
+# Check that the kube-vip version is one value in the recipe pin, the component
+# tags, and the generated manifests.
+[group('lint')]
+kube-vip-version-lint:
+    node scripts/kube-vip-version-check.mjs
+
 # Check the Renovate configuration.
 [group('lint')]
 renovate-lint:
@@ -341,7 +367,7 @@ shellcheck-lint:
 
 # Run all linters.
 [group('lint')]
-lint: actionlint-lint ansible-lint hado-lint kustomize-lint path-policy-lint pod-security-lint renovate-lint shellcheck-lint
+lint: actionlint-lint ansible-lint hado-lint kube-vip-version-lint kustomize-lint path-policy-lint pod-security-lint renovate-lint shellcheck-lint
 
 # Run the Kairos Fedora end-to-end test for startup and installation.
 [group('test')]
