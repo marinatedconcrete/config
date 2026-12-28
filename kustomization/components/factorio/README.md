@@ -43,3 +43,16 @@ resources:
 ## Enable User Namespaces
 
 The `Pod` runs in a user namespace, because the component sets `hostUsers: false`. Each node must support user namespaces. Read the [Kubernetes requirements for user namespaces](https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/#before-you-begin) for the versions of the kernel, the container runtime, and Kubernetes. On a node without this support, the `Pod` does not start.
+
+# Optional Patches
+
+## Stop the server
+
+Add this field to the consumer `kustomization.yml` to stop the server and keep the `StatefulSet`.
+Remove the field to use the replica count from the component again.
+
+```yaml
+replicas:
+  - name: factorio-statefulset
+    count: 0
+```

@@ -89,15 +89,12 @@ Paperless removes each file from this PVC after processing.
 
 ### `kustomization.yml`
 
+Select one patch for the Samba Service.
+For kube-vip, replace the file name below with `patches/configure-samba-annotation.yml`.
+
 ```yaml
 patches:
-  # Configure the external IP address for the Samba service.
   - path: patches/configure-samba-address.yml
-    target:
-      kind: Service
-      name: samba-svc
-  # As an alternative, configure a kube-vip annotation.
-  - path: patches/configure-samba-annotation.yml
     target:
       kind: Service
       name: samba-svc
@@ -110,7 +107,7 @@ patches:
 apiVersion: v1
 kind: Service
 metadata:
-  name: this-is-ignored-but-is-required
+  name: samba-svc
 spec:
   loadBalancerIP: 192.0.2.2
 ```
@@ -119,9 +116,11 @@ spec:
 
 ```yaml
 ---
-- op: add
-  path: /metadata/annotations
-  value:
+apiVersion: v1
+kind: Service
+metadata:
+  name: samba-svc
+  annotations:
     kube-vip.io/loadbalancerIPs: 192.0.2.2
 ```
 
@@ -139,6 +138,28 @@ Do not use a JSON patch with a container index, because the index can change.
 The Samba container can mount the other volumes of the `Pod`, for example `paperless-media`.
 
 # Optional Patches
+
+## Add labels to volume claims
+
+Add this transformer to the consumer `kustomization.yml`.
+It sets one label on each `PersistentVolumeClaim` in the build, including claims from other components such as Redis.
+It keeps all other labels.
+Use a patch with a name selector for one claim.
+
+```yaml
+transformers:
+  - |-
+    apiVersion: builtin
+    kind: LabelTransformer
+    metadata:
+      name: label-volume-claims
+    labels:
+      example.org/backup: daily
+    fieldSpecs:
+      - kind: PersistentVolumeClaim
+        path: metadata/labels
+        create: true
+```
 
 ## HTTP Hostnames
 
