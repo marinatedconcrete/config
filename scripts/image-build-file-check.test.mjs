@@ -240,21 +240,24 @@ test("a step with no context key resolves its default against the directory", ()
   ]);
 });
 
-test("a step ends at a sequence item of the same level", () => {
+test("an unnamed step holds its own stale file path", () => {
+  // A valid build step can start with the uses key when it names no step name.
+  // The named build after it sets a file key, and the unnamed build keeps its
+  // own stale path. The named build must not hide the unnamed one.
   const text = [
+    "      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0",
+    "        with:",
+    "          context: images/alpha",
+    "          file: images/alpha/Gonefile",
     "      - name: Build Image",
     "        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0",
     "        with:",
     "          context: images/alpha",
-    "      - name: Another",
-    "        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0",
-    "        with:",
-    "          context: images/beta",
-    "          file: images/beta/Containerfile",
+    "          file: images/alpha/Containerfile",
   ].join("\n");
   assert.deepEqual(workflowBuildFiles(text, "images/alpha"), [
-    "images/alpha/Dockerfile",
-    "images/beta/Containerfile",
+    "images/alpha/Gonefile",
+    "images/alpha/Containerfile",
   ]);
 });
 

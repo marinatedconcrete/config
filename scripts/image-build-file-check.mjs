@@ -104,7 +104,9 @@ export function workflowBuildFiles(workflowText, dir) {
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index];
     if (line.trim() === "" || line.trimStart().startsWith("#")) continue;
-    const uses = /^uses:\s*(\S+)/.exec(line.trimStart());
+    // A step can start with a "name:" key, or it can start with the "uses:"
+    // key when it names no step name. The reader reads both forms.
+    const uses = /^-?\s*uses:\s*(\S+)/.exec(line.trimStart());
     if (!uses || !uses[1].startsWith("docker/build-push-action@")) continue;
     const step = { file: null, context: null };
     steps.push(step);
