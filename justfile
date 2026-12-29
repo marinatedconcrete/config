@@ -288,7 +288,7 @@ ansible-lint:
 hado-lint:
     #!/usr/bin/env bash
     set -euo pipefail
-    find . \( -name .git -o -name node_modules \) -prune -o -type f -name "*erfile*" -print | while read -r file; do
+    find . \( -name .git -o -name node_modules \) -prune -o -type f \( -name Containerfile -o -name Dockerfile \) -print | while read -r file; do
         echo -n "Running \`hadolint\` on ${file}..."
         hadolint ${file}
         echo "{{ BOLD + GREEN }}OK{{ NORMAL }}"
