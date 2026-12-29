@@ -522,16 +522,29 @@ test("a matchFileNames entry that names a tracked file passes", () => {
   );
 });
 
-test("a glob in matchFileNames is not reported", () => {
+// Renovate reads a glob with minimatch, and minimatch reads the bash extended
+// glob forms "@(a|b)" and "+(a|b)" as one pattern. A value that holds one of
+// these markers holds no plain file name, so the check must skip the value
+// before the literal lookup. Without the skip, "@(justfile|package.json)"
+// fails as a missing file even though it matches a tracked file.
+test("an extended glob in matchFileNames is not reported", () => {
   assert.deepEqual(
     findUntrackedFileNames({
       file: "renovate.json",
       config: {
         packageRules: [
-          { matchFileNames: ["**/e2e.sh", "images/*/Containerfile"] },
+          {
+            matchFileNames: [
+              "@(justfile|package.json)",
+              "+(justfile|package.json)",
+              "?(justfile)",
+              "!(justfile)",
+              "*(@(justfile))",
+            ],
+          },
         ],
       },
-      files: ["renovate.json"],
+      files: ["justfile", "package.json", "renovate.json"],
     }),
     [],
   );

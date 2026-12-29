@@ -193,6 +193,15 @@ export function findMissingPresets({ file, config, files }) {
 // only a plain name with the list of tracked files.
 const GLOB_CHARACTERS = ["*", "?", "{", "[", "!"];
 
+// A matchFileNames value that holds one of these two-character sequences is an extended
+// glob. bash and minimatch read it as one pattern, such as "@(a|b)". The check skips the
+// value before the literal lookup, so an extended glob cannot fail as a missing file.
+const EXTENDED_GLOB_MARKERS = ["@(", "?(", "+(", "!(", "*("];
+
+function hasExtendedGlobMarker(name) {
+  return EXTENDED_GLOB_MARKERS.some((marker) => name.includes(marker));
+}
+
 // Read the matchFileNames values of the packageRules objects in a config. A value that is
 // not a string is skipped, because Renovate rejects it in the validator.
 export function matchFileNamesEntries(config) {
@@ -226,7 +235,8 @@ export function findUntrackedFileNames({
         !known.has(name) &&
         !isRegExpExpression(name) &&
         !allowed.some((a) => a.file === file && a.matchFileNames === name) &&
-        !GLOB_CHARACTERS.some((char) => name.includes(char)),
+        !GLOB_CHARACTERS.some((char) => name.includes(char)) &&
+        !hasExtendedGlobMarker(name),
     )
     .map(
       (name) =>
