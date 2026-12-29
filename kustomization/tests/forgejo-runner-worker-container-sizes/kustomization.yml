@@ -1,0 +1,36 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../forgejo-runner-worker-container
+components:
+  - ../../components/forgejo-runner/worker-container-sizes
+patches:
+  - target:
+      kind: Worker
+      name: container
+    patch: |-
+      - op: add
+        path: /spec/resourceProfiles/connectionRef
+        value:
+          name: container
+      - op: add
+        path: /spec/resourceProfiles/budget
+        value:
+          cpu: "3"
+          memory: 6Gi
+      - op: add
+        path: /spec/resourceProfiles/defaultName
+        value: legacy
+      - op: add
+        path: /spec/resourceProfiles/sizes/0
+        value:
+          name: legacy
+          label: container-legacy
+          requests:
+            cpu: "1"
+            memory: 2Gi
+          limits:
+            cpu: "4"
+            memory: 8Gi

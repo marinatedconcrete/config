@@ -87,6 +87,7 @@ jobs:
           - forgejo-runner-operator
           - forgejo-runner-worker-buildah
           - forgejo-runner-worker-container
+          - forgejo-runner-worker-container-sizes
           - forgejo-runner-worker-docker
           - gdp-coraltpu
           - kube-vip

@@ -6,13 +6,14 @@ These components share one release-please package: `kustomize-forgejo-runner`.
 The shared Git tag has the form `kustomize-forgejo-runner@v{version}`.
 Release-please tracks only this directory for the shared release.
 
-| Component                                      | Purpose                                                              |
-| ---------------------------------------------- | -------------------------------------------------------------------- |
-| [base](base/README.md)                         | The runner base. RBAC and image configuration for each job namespace |
-| [operator](operator/README.md)                 | The Forgejo runner operator                                          |
-| [worker-buildah](worker-buildah/README.md)     | A `Worker` for image builds with Buildah                             |
-| [worker-container](worker-container/README.md) | A `Worker` for jobs that run in a container                          |
-| [worker-docker](worker-docker/README.md)       | A `Worker` for jobs that need a Docker daemon                        |
+| Component                                                  | Purpose                                                              |
+| ---------------------------------------------------------- | -------------------------------------------------------------------- |
+| [base](base/README.md)                                     | The runner base. RBAC and image configuration for each job namespace |
+| [operator](operator/README.md)                             | The Forgejo runner operator                                          |
+| [worker-buildah](worker-buildah/README.md)                 | A `Worker` for image builds with Buildah                             |
+| [worker-container](worker-container/README.md)             | A `Worker` for jobs that run in a container                          |
+| [worker-container-sizes](worker-container-sizes/README.md) | Shared resource profiles for the container worker                    |
+| [worker-docker](worker-docker/README.md)                   | A `Worker` for jobs that need a Docker daemon                        |
 
 ## Requirements
 

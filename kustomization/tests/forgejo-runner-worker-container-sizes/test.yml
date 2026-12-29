@@ -1,0 +1,25 @@
+---
+- name: Forgejo Runner Worker Container Sizes Tests
+  gather_facts: false
+  hosts: localhost
+  roles:
+    - role: marinatedconcrete.config.minikube_test
+      vars:
+        minikube_test__test_dir: kustomization/tests/forgejo-runner-worker-container-sizes
+  tasks:
+    - name: Get the Worker
+      kubernetes.core.k8s_info:
+        api_version: forgejo.tswn.us/v1alpha1
+        context: "{{ minikube_test__context }}"
+        kind: Worker
+        name: container
+        namespace: "{{ minikube_test__namespace }}"
+      register: worker
+    - name: Check that the Worker has the site profile and the shared profiles
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - profiles.defaultName == 'legacy'
+          - profiles.sizes | map(attribute='label') | sort == ['container-l', 'container-legacy', 'container-m', 'container-s', 'container-xs']
+      vars:
+        profiles: "{{ (worker.resources | first).spec.resourceProfiles }}"
