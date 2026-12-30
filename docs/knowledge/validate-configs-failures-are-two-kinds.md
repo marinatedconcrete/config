@@ -30,13 +30,19 @@ this kind.
 
 Examples:
 
-- Run 52479807701 on head `867a4696` fails `lint` and one shard. Run 52480373075
-  on the same head passes all jobs 4 minutes later. The diff changes only
-  `scripts/` and `kustomization/` Node files.
-- Run 52479732652 on head `1ab62fdd` fails `lint` and one shard. This head is
-  the parent of `867a4696`. No second run on this head confirms the kind yet.
+- Run 52479807701 on head `867a4696` fails `lint` and one shard. Both jobs time
+  out while they fetch the forgejo-runner-operator CRDs at v0.12.3. Run
+  52480373075 on the same head passes all jobs 4 minutes later. The diff
+  changes only `scripts/` and `kustomization/` Node files.
+- Run 52479732652 on head `1ab62fdd` fails `lint` and one shard. This head is a
+  sibling of `867a4696`, not its parent: both commits have the same parent,
+  `1b8e6c05`, and the same tree, `0d3580bd`. A retry on a sibling proves the
+  same tree can pass, but it is not a second run on this head. No second run on
+  head `1ab62fdd` confirms the kind yet.
 - Run 52219638298 on head `bbd94d3a` fails `lint`. The head changes only three
-  generated kube-vip manifests. The next head `ab4e4a66` passes.
+  generated kube-vip manifests. Its parent `ab4e4a66` passes in run 52219485684.
+  The next head `d4a30bb2` passes in run 52225635763. The retry test compares
+  only heads with the same code: a pass on a later head can hide a branch cause.
 
 ## Kind 2: the branch content
 
@@ -53,15 +59,20 @@ Examples:
   on a Git 404 error while Kustomize fetches the cert-manager CertificateRequest
   CRD. The diff has no cause for that fetch. Keep the two failures separate.
   The 404 is a kind 1 or unknown candidate, not a branch-content cause.
-- Run 52048022939 on head `3c70421` fails `check-format`, and the same run
-  cancels the shards. Check the run before you sort a failure: one run can hold
-  both kinds and cancelled jobs at the same time. The path policy check runs
-  under `just lint`, not under `just check-format`, so a path policy rule is
-  not the cause. The same head passes `lint`. Compare the head with its merge
-  base to read the full branch diff, not the last commit alone. The last
-  commit touches only `justfile-modules` files and `.github/policies/paths.json`,
-  but the branch also touches the root `README.md`, the release plan files,
-  and `justfile`. The log names the file, but the diff gives no clear cause.
+- Run 52048022939 on head `3c70421` fails `check-format`. This is a branch
+  formatting error, not an unknown cause. Prettier 3.10.3, the repository pin,
+  reports `README.md` at this head and wants one space removed at line 14 in
+  the `Justfile modules` table row. Commit `30fa34a7` adds that row to the
+  branch, and `README.md` at the merge base `df3911a4` passes. The full branch
+  diff shows the cause. Check the head with the merge base, not the last commit
+  alone: the last commit touches only `justfile-modules` files and
+  `.github/policies/paths.json`. The path policy check runs under `just lint`,
+  not under `just check-format`, so a path policy rule is not the cause, and
+  the same head passes `lint`. The same run fails the `gdp-coraltpu` shard at
+  its `Validate configs` step and cancels seven shards. The diff has no cause
+  for that shard failure, so keep it separate from the formatting cause. Check
+  the run before you sort a failure: one run can hold both kinds and cancelled
+  jobs at the same time.
 
 ## Unknown cause
 
