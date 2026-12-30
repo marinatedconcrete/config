@@ -853,7 +853,7 @@ test("prepareKcov returns an error and makes no directory when kcov, bash, or a 
   }
 });
 
-test("nodeCoverageArgs adds the lcov reporters only when a file is given", () => {
+test("nodeCoverageArgs always adds the lcov reporters", () => {
   const suite = {
     include: ["*.mjs"],
     exclude: ["*.test.mjs"],
@@ -862,25 +862,21 @@ test("nodeCoverageArgs adds the lcov reporters only when a file is given", () =>
     functions: 3,
     tests: ["*.test.mjs"],
   };
-  const plain = nodeCoverageArgs(suite, undefined);
-  assert.ok(plain.includes("--test-coverage-include=*.mjs"));
-  assert.ok(plain.includes("--test-coverage-exclude=*.test.mjs"));
-  assert.ok(plain.includes("--test-coverage-lines=1"));
-  assert.ok(plain.includes("--test-coverage-branches=2"));
-  assert.ok(plain.includes("--test-coverage-functions=3"));
-  assert.equal(plain.includes("--test-reporter=lcov"), false);
-  assert.equal(plain.at(-1), "*.test.mjs");
-
-  const withLcov = nodeCoverageArgs(suite, "/tmp/x.info");
-  assert.deepEqual(withLcov.slice(-5), [
+  const args = nodeCoverageArgs(suite, "/tmp/x.info");
+  assert.ok(args.includes("--test-coverage-include=*.mjs"));
+  assert.ok(args.includes("--test-coverage-exclude=*.test.mjs"));
+  assert.ok(args.includes("--test-coverage-lines=1"));
+  assert.ok(args.includes("--test-coverage-branches=2"));
+  assert.ok(args.includes("--test-coverage-functions=3"));
+  // The gate counts the source files of every suite from the lcov report,
+  // so the reporters run with or without a badge directory.
+  assert.deepEqual(args.slice(-5), [
     "--test-reporter=spec",
     "--test-reporter-destination=stdout",
     "--test-reporter=lcov",
     "--test-reporter-destination=/tmp/x.info",
     "*.test.mjs",
   ]);
-  assert.ok(withLcov.includes("--test-reporter=lcov"));
-  assert.equal(withLcov.length, plain.length + 4);
 });
 
 test("runShellTests names each test that fails and returns no error for a test that passes", () => {
@@ -930,6 +926,40 @@ test("mergeKcov throws when kcov cannot merge the runs", () => {
   }
 });
 
+// A suite whose include globs match no source file passes with an empty
+// report. This test prevents a false pass when a suite entry stops matching
+// its source, for example after a directory move or a typo in a glob.
+// Run the suite as the gate runs it: with the lcov file, because the gate
+// counts the source files of every suite from that report.
+test("runNodeSuite fails a suite that measures no source file", () => {
+  const dir = tempDir("node-empty-");
+  try {
+    writeFileSync(
+      path.join(dir, "ok.test.mjs"),
+      'import test from "node:test";\nimport assert from "node:assert/strict";\ntest("ok", () => assert.equal(1, 1));\n',
+    );
+    const errors = runNodeSuite(
+      dir,
+      {
+        name: "empty",
+        directory: ".",
+        include: ["*.cjs"],
+        exclude: ["*.test.mjs"],
+        lines: 100,
+        branches: 100,
+        functions: 100,
+        tests: ["ok.test.mjs"],
+      },
+      undefined,
+      gateEnv(),
+    );
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /Suite "empty" measured no source file/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("runNodeSuite names the suite and its thresholds when a test fails", () => {
   const dir = tempDir("node-suite-");
   try {
@@ -949,15 +979,16 @@ test("runNodeSuite names the suite and its thresholds when a test fails", () => 
         functions: 0,
         tests: ["broken.test.mjs"],
       },
-      undefined,
+      path.join(dir, "broken.info"),
       gateEnv(),
     );
     assert.equal(errors.length, 1);
     assert.match(errors[0], /^Suite "unit" failed \(exit code 1\)\./);
     assert.match(errors[0], /"lines":0,"branches":0,"functions":0/);
+    writeFileSync(path.join(dir, "src.mjs"), "export const a = 1;\n");
     writeFileSync(
       path.join(dir, "ok.test.mjs"),
-      'import test from "node:test";\nimport assert from "node:assert/strict";\ntest("ok", () => assert.equal(1, 1));\n',
+      'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { a } from "./src.mjs";\ntest("ok", () => assert.equal(a, 1));\n',
     );
     assert.deepEqual(
       runNodeSuite(
@@ -972,7 +1003,7 @@ test("runNodeSuite names the suite and its thresholds when a test fails", () => 
           functions: 0,
           tests: ["ok.test.mjs"],
         },
-        undefined,
+        path.join(dir, "ok.info"),
         gateEnv(),
       ).length,
       0,
