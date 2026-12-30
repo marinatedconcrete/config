@@ -6,6 +6,9 @@
 // Rule 2: Each extends entry that starts with github>marinatedconcrete/config// or
 // local>marinatedconcrete/config// must name a file that exists. The check reads the
 // extends entries at all levels of the file. It does not check other forms of entry.
+// Rule 3: Each exact matchFileNames entry in a packageRules object must name a file that
+// the repository tracks. The check reads a glob as a pattern, so it reports an exact name
+// only. A rename that leaves the old name behind is silent: the rule then matches no file.
 //
 // Usage: node scripts/renovate-checks.mjs
 // Run the script from the repository root. The script reads the files that git tracks.
@@ -29,6 +32,18 @@ export const CONSUMER_ONLY_MANAGERS = [
     ],
     reason:
       "The manager reads release URLs in kustomization files of consumer repositories. This repository uses local component paths.",
+  },
+];
+
+// A shared preset can also hold a package rule for a file that only consumer
+// repositories have. The check skips a rule that this list names. Each entry
+// needs the file, one matchFileNames value of the rule, and the reason.
+export const CONSUMER_ONLY_RULE_NAMES = [
+  {
+    file: "renovate/devcontainer.json",
+    matchFileNames: ".devcontainer/Dockerfile",
+    reason:
+      "The devcontainer build file was named Dockerfile before this repository renamed it. A consumer that uses the old name keeps the versioning rule after a preset upgrade.",
   },
 ];
 
@@ -58,12 +73,21 @@ function globToRegExp(glob) {
   return new RegExp(`^${source}$`, "i");
 }
 
+// Renovate reads a value that starts with / and ends with / or /i as a regular
+// expression. Both the literal-path check and patternToRegExp read this one shape,
+// so a value that smuggles a file name into the body cannot hide behind the skip.
+export function isRegExpExpression(value) {
+  return /^\/(.+)\/(i?)$/s.test(value);
+}
+
 // Renovate reads a pattern that starts with / or !/ and ends with / or /i as a regular
 // expression. A "!" at the start negates the expression. Renovate reads any other
 // pattern as a glob. This check does not support a pattern that starts with "!".
 // It reads the pattern as a glob, and it reads the "!" as a literal character.
 export function patternToRegExp(pattern) {
-  const form = /^\/(.+)\/(i?)$/s.exec(pattern);
+  const form = isRegExpExpression(pattern)
+    ? /^\/(.+)\/(i?)$/s.exec(pattern)
+    : null;
   return form ? new RegExp(form[1], form[2]) : globToRegExp(pattern);
 }
 
@@ -165,10 +189,70 @@ export function findMissingPresets({ file, config, files }) {
   });
 }
 
+// A matchFileNames value that holds one of these characters is a glob. The check compares
+// only a plain name with the list of tracked files.
+const GLOB_CHARACTERS = ["*", "?", "{", "[", "!"];
+
+// A matchFileNames value that holds one of these two-character sequences is an extended
+// glob. bash and minimatch read it as one pattern, such as "@(a|b)". The check skips the
+// value before the literal lookup, so an extended glob cannot fail as a missing file.
+const EXTENDED_GLOB_MARKERS = ["@(", "?(", "+(", "!(", "*("];
+
+function hasExtendedGlobMarker(name) {
+  return EXTENDED_GLOB_MARKERS.some((marker) => name.includes(marker));
+}
+
+// Read the matchFileNames values of the packageRules objects in a config. A value that is
+// not a string is skipped, because Renovate rejects it in the validator.
+export function matchFileNamesEntries(config) {
+  const entries = [];
+  const rules = config?.packageRules;
+  if (!Array.isArray(rules)) return entries;
+  for (const rule of rules) {
+    const value = rule?.matchFileNames;
+    if (typeof value === "string") entries.push(value);
+    else if (Array.isArray(value))
+      entries.push(...value.filter((name) => typeof name === "string"));
+  }
+  return entries;
+}
+
+// A name that holds a glob character or that is a regular expression is a pattern, so
+// the check compares only an exact name with the list of tracked files. A pattern stays
+// outside the check, because the script has no way to read the files that a pattern
+// selects. A name that CONSUMER_ONLY_RULE_NAMES lists stays outside the check, because
+// a shared preset can name a file that only consumer repositories have.
+export function findUntrackedFileNames({
+  file,
+  config,
+  files,
+  allowed = CONSUMER_ONLY_RULE_NAMES,
+}) {
+  // Renovate matches a glob with nocase: true, so it reads a plain name without
+  // regard to case. The lookup must ignore case too, or a valid rule such as
+  // "containerfile" fails when git tracks "Containerfile". The failure message
+  // keeps the spelling that the rule holds.
+  const known = new Set(files.map((path) => path.toLowerCase()));
+  return matchFileNamesEntries(config)
+    .filter(
+      (name) =>
+        !known.has(name.toLowerCase()) &&
+        !isRegExpExpression(name) &&
+        !allowed.some((a) => a.file === file && a.matchFileNames === name) &&
+        !GLOB_CHARACTERS.some((char) => name.includes(char)) &&
+        !hasExtendedGlobMarker(name),
+    )
+    .map(
+      (name) =>
+        `${file}: packageRules matchFileNames entry "${name}" names a file that the repository does not track. Fix it or remove it.`,
+    );
+}
+
 export function checkRenovateConfig({ configs, files, readFile }) {
   return configs.flatMap(({ file, config }) => [
     ...findDeadManagers({ file, config, files, readFile }),
     ...findMissingPresets({ file, config, files }),
+    ...findUntrackedFileNames({ file, config, files }),
   ]);
 }
 

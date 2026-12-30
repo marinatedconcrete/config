@@ -7,9 +7,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   CONSUMER_ONLY_MANAGERS,
+  CONSUMER_ONLY_RULE_NAMES,
   checkRenovateConfig,
   findDeadManagers,
   findMissingPresets,
+  isRegExpExpression,
+  findUntrackedFileNames,
+  matchFileNamesEntries,
   patternToRegExp,
   presetPath,
 } from "./renovate-checks.mjs";
@@ -261,6 +265,52 @@ test("the real consumer-only list names real managers", () => {
   }
 });
 
+// The real list must name a rule that the preset file really holds. A list entry
+// that names no rule would keep the check quiet without protecting a consumer.
+test("the real consumer-only rule list names real rules", () => {
+  for (const { file, matchFileNames, reason } of CONSUMER_ONLY_RULE_NAMES) {
+    const config = JSON.parse(
+      readFileSync(new URL(`../${file}`, import.meta.url), "utf8"),
+    );
+    assert.ok(
+      (config.packageRules ?? []).some(
+        (r) =>
+          Array.isArray(r.matchFileNames) &&
+          r.matchFileNames.includes(matchFileNames),
+      ),
+      `${file} has no packageRule with matchFileNames ${matchFileNames}`,
+    );
+    assert.ok(reason.length > 0);
+  }
+});
+
+// A shared preset keeps a file name that only consumer repositories may have.
+// The check skips the name when the list names it, and it still fails on another
+// untracked name in the same file.
+test("a consumer-only rule name is skipped and another name still fails", () => {
+  const allowed = [
+    {
+      file: "renovate/devcontainer.json",
+      matchFileNames: "a/Dockerfile",
+      reason: "Test.",
+    },
+  ];
+  const check = (file) =>
+    findUntrackedFileNames({
+      file,
+      config: {
+        packageRules: [{ matchFileNames: ["a/Dockerfile", "a/Gonefile"] }],
+      },
+      files: ["renovate.json"],
+      allowed,
+    });
+  const failures = check("renovate/devcontainer.json");
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /a\/Gonefile/);
+  assert.doesNotMatch(failures[0], /a\/Dockerfile/);
+  assert.equal(check("renovate.json").length, 2);
+});
+
 test("a glob ignores case and a regular expression does not", () => {
   assert.ok(patternToRegExp("**/containerfile").test("images/a/Containerfile"));
   assert.ok(patternToRegExp("/^a\\.yml$/").test("a.yml"));
@@ -440,6 +490,168 @@ test("an extends entry in a package rule or a nested object is checked", () => {
   assert.equal(failures.length, 2);
   assert.match(failures[0], /needs renovate\/rule\.json,/);
   assert.match(failures[1], /needs renovate\/alerts\.json,/);
+});
+
+// Rule 3. A rename that leaves the old file name in a rule is silent, so the check
+// reports the name that the repository does not track. The file is renovate.json,
+// because CONSUMER_ONLY_RULE_NAMES exempts the devcontainer preset name.
+test("a matchFileNames entry that names an untracked file fails", () => {
+  const [failure] = findUntrackedFileNames({
+    file: "renovate.json",
+    config: {
+      packageRules: [
+        { matchFileNames: ["images/a/Dockerfile", "renovate.json"] },
+      ],
+    },
+    files: ["renovate.json"],
+  });
+  assert.match(failure, /images\/a\/Dockerfile/);
+  assert.match(failure, /does not track/);
+});
+
+// Renovate matches a glob with nocase: true, so it reads a plain name without
+// regard to case. The lookup ignores case, so "containerfile" passes when git
+// tracks "Containerfile", and the failure keeps the rule spelling.
+test("a matchFileNames entry that differs from a tracked name only in case passes", () => {
+  assert.deepEqual(
+    findUntrackedFileNames({
+      file: "renovate.json",
+      config: {
+        packageRules: [
+          { matchFileNames: ["images/kairos-fedora/containerfile"] },
+        ],
+      },
+      files: ["images/kairos-fedora/Containerfile", "renovate.json"],
+    }),
+    [],
+  );
+});
+
+test("a matchFileNames entry that names a tracked file passes", () => {
+  assert.deepEqual(
+    findUntrackedFileNames({
+      file: "renovate.json",
+      config: {
+        packageRules: [{ matchFileNames: ["images/e2fsprogs/Containerfile"] }],
+      },
+      files: ["images/e2fsprogs/Containerfile", "renovate.json"],
+    }),
+    [],
+  );
+});
+
+// Renovate reads a glob with minimatch, and minimatch reads the bash extended
+// glob forms "@(a|b)" and "+(a|b)" as one pattern. A value that holds one of
+// these markers holds no plain file name, so the check must skip the value
+// before the literal lookup. Without the skip, "@(justfile|package.json)"
+// fails as a missing file even though it matches a tracked file.
+test("an extended glob in matchFileNames is not reported", () => {
+  assert.deepEqual(
+    findUntrackedFileNames({
+      file: "renovate.json",
+      config: {
+        packageRules: [
+          {
+            matchFileNames: [
+              "@(justfile|package.json)",
+              "+(justfile|package.json)",
+              "?(justfile)",
+              "!(justfile)",
+              "*(@(justfile))",
+            ],
+          },
+        ],
+      },
+      files: ["justfile", "package.json", "renovate.json"],
+    }),
+    [],
+  );
+});
+
+// Renovate reads a value that starts with / and ends with / or /i as a regular
+// expression. A regular expression holds no glob character, so the check must
+// read the same form that patternToRegExp reads. Without the skip, a value
+// such as "/^Dockerfile$/i" fails when no file with that literal name exists.
+test("a regular expression in matchFileNames is not reported", () => {
+  assert.deepEqual(
+    findUntrackedFileNames({
+      file: "renovate.json",
+      config: {
+        packageRules: [
+          { matchFileNames: ["/^Dockerfile$/i", "/^Containerfile$/"] },
+        ],
+      },
+      files: ["Dockerfile", "renovate.json"],
+    }),
+    [],
+  );
+});
+
+// A leading slash alone is not enough. The anchored shape requires the value to
+// start with / and end with / or /i, so a repository-relative path such as
+// "/images/a/Dockerfile" is read as a file name and fails when it is untracked.
+test("a leading slash does not hide a stale file name", () => {
+  const [failure] = findUntrackedFileNames({
+    file: "renovate.json",
+    config: {
+      packageRules: [{ matchFileNames: ["/images/a/Dockerfile"] }],
+    },
+    files: ["Dockerfile", "renovate.json"],
+  });
+  assert.match(failure, /\/images\/a\/Dockerfile/);
+  assert.match(failure, /does not track/);
+});
+
+// The helper and patternToRegExp read one anchored shape, so a value that
+// smuggles a file name into the body of the expression cannot hide behind the
+// skip.
+test("isRegExpExpression matches the same shape patternToRegExp reads", () => {
+  assert.ok(isRegExpExpression("/^Dockerfile$/i"));
+  assert.ok(isRegExpExpression("/^Containerfile$/"));
+  assert.equal(isRegExpExpression("/^a$/g"), false);
+  assert.equal(isRegExpExpression("/images/a/Dockerfile"), false);
+  assert.equal(isRegExpExpression("a/b/c"), false);
+  assert.equal(isRegExpExpression("./Dockerfile"), false);
+  assert.equal(isRegExpExpression(""), false);
+});
+
+test("one matchFileNames string is read as one entry", () => {
+  assert.deepEqual(
+    matchFileNamesEntries({
+      packageRules: [{ matchFileNames: "renovate.json" }, {}],
+    }),
+    ["renovate.json"],
+  );
+  assert.deepEqual(matchFileNamesEntries({}), []);
+  assert.deepEqual(matchFileNamesEntries(undefined), []);
+});
+
+test("a package rule with no matchFileNames passes", () => {
+  assert.deepEqual(
+    findUntrackedFileNames({
+      file: "renovate.json",
+      config: { packageRules: [{ matchPackageNames: ["pnpm"] }] },
+      files: ["renovate.json"],
+    }),
+    [],
+  );
+});
+
+test("the combined check reports the untracked file name", () => {
+  const failures = checkRenovateConfig({
+    configs: [
+      {
+        file: "renovate.json",
+        config: {
+          packageRules: [{ matchFileNames: ["images/a/Dockerfile"] }],
+        },
+      },
+    ],
+    files: ["renovate.json"],
+    readFile: () => "",
+  });
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /does not track/);
 });
 
 test("only the /regex/ and /regex/i forms are regular expressions", () => {
