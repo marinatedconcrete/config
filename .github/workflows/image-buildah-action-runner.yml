@@ -26,6 +26,11 @@ on: # yamllint disable-line rule:truthy
       digest:
         value: ${{ jobs.build-buildah-action-runner.outputs.digest }}
 
+# Only a newer run for the same pull request can cancel an image check.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('{0}-{1}', github.workflow, github.ref) || format('image-buildah-action-runner-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-buildah-action-runner:
     name: Build Buildah Action Runner Image

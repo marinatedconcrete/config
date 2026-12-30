@@ -30,6 +30,11 @@ on: # yamllint disable-line rule:truthy
       release-notes-artifact:
         value: ${{ jobs.build-github-runner-ci.outputs.release-notes-artifact }}
 
+# Only a newer run for the same pull request can cancel an image check.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('{0}-{1}', github.workflow, github.ref) || format('image-github-runner-ci-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-github-runner-ci:
     name: Build GitHub Runner CI Image

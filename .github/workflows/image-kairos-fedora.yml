@@ -34,6 +34,11 @@ on: # yamllint disable-line rule:truthy
       release-notes-artifact:
         value: ${{ jobs.build-container.outputs.release-notes-artifact }}
 
+# Only a newer run for the same pull request can cancel an image check.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('{0}-{1}', github.workflow, github.ref) || format('image-kairos-fedora-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-container:
     runs-on: ubuntu-26.04
