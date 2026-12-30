@@ -399,6 +399,16 @@ export function mergeKcov({ kcov, kcovDir, runsDir }, root) {
   );
 }
 
+// A suite measures Node coverage when one of its thresholds is above zero.
+// A suite with three zero thresholds uses Node to run tests only, for
+// example a test that runs a shell script. It has no source file of its
+// own, because its only .mjs files are tests and the exclude patterns drop
+// them. The empty-report guard applies to a suite that measures coverage
+// only, so a test-only suite keeps passing.
+export function suiteMeasuresNodeCoverage(suite) {
+  return suite.lines > 0 || suite.branches > 0 || suite.functions > 0;
+}
+
 // Count the files of a coverage report. A suite whose include globs match no
 // source file prints an empty coverage report and exits 0. The report gives
 // one SF line for each source file that the runner measured. The count
@@ -424,9 +434,9 @@ export function runNodeSuite(root, suite, lcovFile, env) {
     },
   );
   if (result.status === 0) {
-    if (reportFileCount(lcovFile) === 0) {
+    if (suiteMeasuresNodeCoverage(suite) && reportFileCount(lcovFile) === 0) {
       return [
-        `Suite "${suite.name}" measured no source file. The include patterns ${JSON.stringify(suite.include)} match no source in ${suite.directory}. A suite that measures no source passes with an empty report. Fix the patterns or the directory, or remove the suite entry.`,
+        `Suite "${suite.name}" measured no source file. The include patterns ${JSON.stringify(suite.include)} match no source in ${suite.directory}. A suite that measures coverage and measures no source passes with an empty report. Fix the patterns or the directory, or remove the suite entry.`,
       ];
     }
     return [];
@@ -475,6 +485,32 @@ export function main({
     readFileSync(path.join(root, ".coverage-thresholds.json"), "utf8"),
   );
   const lcovDir = mkdtempSync(path.join(os.tmpdir(), "lcov-"));
+  // Remove the report directory on every exit path. A successful run
+  // without --badge-dir leaves no files on disk.
+  try {
+    return runGate({
+      root,
+      badgeDir,
+      keepDir,
+      lcovDir,
+      thresholds,
+      pathEnv,
+      uid,
+    });
+  } finally {
+    rmSync(lcovDir, { recursive: true });
+  }
+}
+
+function runGate({
+  root,
+  badgeDir,
+  keepDir,
+  lcovDir,
+  thresholds,
+  pathEnv,
+  uid,
+}) {
   const lcovFiles = [];
   const errors = [];
   let shellFiles = [];
@@ -534,7 +570,6 @@ export function main({
   if (errors.length > 0) {
     console.error("\nCoverage gate failed:");
     for (const error of errors) console.error(`- ${error}`);
-    rmSync(lcovDir, { recursive: true });
     return 1;
   }
   if (badgeDir) {
@@ -548,7 +583,6 @@ export function main({
     for (const [name, badge] of Object.entries(badges)) {
       writeFileSync(path.join(badgeDir, name), `${JSON.stringify(badge)}\n`);
     }
-    rmSync(lcovDir, { recursive: true });
   }
   console.log("\nCoverage gate passed.");
   return 0;

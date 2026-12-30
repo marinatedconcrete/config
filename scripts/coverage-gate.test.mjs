@@ -33,6 +33,7 @@ import {
   optionValue,
   parseKcovReport,
   parseMatrixEntries,
+  reportFileCount,
   prepareKcov,
   runNodeSuite,
   runShellTests,
@@ -926,6 +927,39 @@ test("mergeKcov throws when kcov cannot merge the runs", () => {
   }
 });
 
+// A suite that runs tests only sets all three thresholds to zero. Its
+// only .mjs files are tests, so a stale glob cannot measure any source and
+// the gate must not fail it.
+test("runNodeSuite keeps a test-only suite with a stale glob passing", () => {
+  const dir = tempDir("node-testonly-");
+  try {
+    writeFileSync(
+      path.join(dir, "e2e.test.mjs"),
+      'import test from "node:test";\nimport assert from "node:assert/strict";\ntest("ok", () => assert.equal(1, 1));\n',
+    );
+    // A suite that runs tests only sets all three thresholds to zero. It
+    // measures no source of its own, so a stale glob cannot fail it.
+    const errors = runNodeSuite(
+      dir,
+      {
+        name: "test-only",
+        directory: ".",
+        include: ["*.cjs"],
+        exclude: ["*.test.mjs"],
+        lines: 0,
+        branches: 0,
+        functions: 0,
+        tests: ["e2e.test.mjs"],
+      },
+      path.join(dir, "testonly.info"),
+      gateEnv(),
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // A suite whose include globs match no source file passes with an empty
 // report. This test prevents a false pass when a suite entry stops matching
 // its source, for example after a directory move or a typo in a glob.
@@ -938,6 +972,7 @@ test("runNodeSuite fails a suite that measures no source file", () => {
       path.join(dir, "ok.test.mjs"),
       'import test from "node:test";\nimport assert from "node:assert/strict";\ntest("ok", () => assert.equal(1, 1));\n',
     );
+    const lcovFile = path.join(dir, "empty.info");
     const errors = runNodeSuite(
       dir,
       {
@@ -950,11 +985,13 @@ test("runNodeSuite fails a suite that measures no source file", () => {
         functions: 100,
         tests: ["ok.test.mjs"],
       },
-      undefined,
+      lcovFile,
       gateEnv(),
     );
     assert.equal(errors.length, 1);
     assert.match(errors[0], /Suite "empty" measured no source file/);
+    assert.ok(existsSync(lcovFile));
+    assert.equal(reportFileCount(lcovFile), 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
