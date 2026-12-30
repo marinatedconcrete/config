@@ -24,8 +24,11 @@ no failing check to show.
 
 ## Maintainer direction on record
 
-sdwilsh chose Option B on 2026-12-09 in #1075: one `ci-ok` aggregate job is
-the only required check. This plan follows that choice.
+sdwilsh chose Option B on 2026-11-29 in #1075
+([decision comment](https://github.com/marinatedconcrete/config/issues/1075#issuecomment-7259996084)):
+one `ci-ok` aggregate job is the only required check. This plan follows that
+choice. The 2026-12-09 scanner note in the same issue is a status update, not
+a decision.
 
 ## Decisions taken by hive
 
@@ -33,9 +36,13 @@ the only required check. This plan follows that choice.
   Option A versus B choice.
 - The plan keeps the current job names as jobs. Only the protection rule
   changes. This keeps every existing check visible on a pull request.
-- A skipped path-filtered check must count as a pass for `ci-ok`. Use the
-  standard pattern: each check fails on `failure()`, and `ci-ok` fails only on
-  an explicit `failure()` result. A skipped result is not a failure.
+- A skipped path-filtered check must count as a pass for `ci-ok`. The
+  aggregate job runs with `if: always()` and fails if any needed job reports
+  `failure` or `cancelled` in `needs.*.result`. A `skipped` result, which is
+  how an intentional path skip shows up, is not a failure. `if: always()` is
+  needed so the aggregate still runs, and still evaluates the results, when a
+  dependency is cancelled: a cancelled component job can leave no failure
+  result of its own.
 - The plan adds `timeout-minutes` and a concurrency group as part of the
   workflow change. #1184 and #1171 cover these settings in code today. If
   those settings land first, the new change must not drop them.
@@ -73,26 +80,44 @@ The aggregate job has value only after the protection rule points at it. This
 step needs a repository admin and is not an agent step. Run it after the
 `ci-ok` job lands and one full `Run checks` run shows it green on `main`:
 
+The full branch-protection `PUT` needs the whole protection body, not just a
+list of contexts. A partial body can fail validation, and a replace can change
+rules unrelated to the check list. Edit only the required-check contexts, by
+endpoint per protection type:
+
+For a classic protected branch, use the status check contexts endpoint, which
+replaces only that list and leaves every other protection rule in place:
+
 ```
-gh api -X PUT repos/marinatedconcrete/config/branches/main/protection \
+# read the current required checks
+gh api repos/marinatedconcrete/config/branches/main/protection/required_status_checks
+
+# set only the required check contexts, all other rules untouched
+gh api -X PUT repos/marinatedconcrete/config/branches/main/protection/required_status_checks/contexts \
   -H "Accept: application/vnd.github+json" \
-  --input required-checks.json
+  -f 'contexts[]=ci-ok'
 ```
 
-In that file, set `contexts` (or `checks.requirements` on a ruleset) to
-`["ci-ok"]`. Keep the current administrator enforcement settings unchanged.
-Read the current protection with `gh api
-repos/marinatedconcrete/config/branches/main/protection -R
-marinatedconcrete/config` first and change only the check list.
+For a ruleset, edit the required status checks in the applicable ruleset
+through the repository rulesets API. That endpoint takes
+`parameters.required_status_checks` with one context object per check.
+
+Read first, write second, and confirm afterward that unrelated protections
+required pull request reviews, restrictions, or administrators are unchanged.
 
 ## Verification checklist
 
-- [ ] `.github/workflows/ci.yml` defines a `ci-ok` job that needs all other
-      jobs and fails only when one of them reports `failure()`.
+- [ ] `.github/workflows/ci.yml` defines a `ci-ok` job with `if: always()`
+      that needs all other jobs and fails when any of them reports `failure`
+      or `cancelled` in `needs.*.result`.
 - [ ] A documentation-only push shows the component tests as skipped and
       `ci-ok` green.
 - [ ] A change that breaks one component test shows that test red and
       `ci-ok` red.
+- [ ] Cancelling a component job mid-run leaves `ci-ok` red and blocks the
+      merge. Verify on a scratch pull request: a cancelled job can otherwise
+      leave no failure result, and a required job skipped by GitHub's default
+      dependency rule cannot block a merge.
 - [ ] Branch protection on `main` lists `ci-ok` as the only required check.
 - [ ] A pull request can merge with all path-filtered checks skipped only
       when `ci-ok` is green.
