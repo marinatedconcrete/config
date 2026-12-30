@@ -509,6 +509,24 @@ test("a matchFileNames entry that names an untracked file fails", () => {
   assert.match(failure, /does not track/);
 });
 
+// Renovate matches a glob with nocase: true, so it reads a plain name without
+// regard to case. The lookup ignores case, so "containerfile" passes when git
+// tracks "Containerfile", and the failure keeps the rule spelling.
+test("a matchFileNames entry that differs from a tracked name only in case passes", () => {
+  assert.deepEqual(
+    findUntrackedFileNames({
+      file: "renovate.json",
+      config: {
+        packageRules: [
+          { matchFileNames: ["images/kairos-fedora/containerfile"] },
+        ],
+      },
+      files: ["images/kairos-fedora/Containerfile", "renovate.json"],
+    }),
+    [],
+  );
+});
+
 test("a matchFileNames entry that names a tracked file passes", () => {
   assert.deepEqual(
     findUntrackedFileNames({

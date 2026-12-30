@@ -228,11 +228,15 @@ export function findUntrackedFileNames({
   files,
   allowed = CONSUMER_ONLY_RULE_NAMES,
 }) {
-  const known = new Set(files);
+  // Renovate matches a glob with nocase: true, so it reads a plain name without
+  // regard to case. The lookup must ignore case too, or a valid rule such as
+  // "containerfile" fails when git tracks "Containerfile". The failure message
+  // keeps the spelling that the rule holds.
+  const known = new Set(files.map((path) => path.toLowerCase()));
   return matchFileNamesEntries(config)
     .filter(
       (name) =>
-        !known.has(name) &&
+        !known.has(name.toLowerCase()) &&
         !isRegExpExpression(name) &&
         !allowed.some((a) => a.file === file && a.matchFileNames === name) &&
         !GLOB_CHARACTERS.some((char) => name.includes(char)) &&
