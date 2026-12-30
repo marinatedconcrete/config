@@ -7,10 +7,11 @@
 //   .github/workflows/image-<name>.yml. A step with no file: key builds the
 //   name that Buildx looks for in the context directory.
 // - The directory that holds the build file, which the just hado-lint recipe
-//   finds by its name pattern.
+//   selects by the two exact names Containerfile and Dockerfile.
 //
-// The three names drift apart in silence. hadolint reads every file that its
-// pattern selects, so a renamed file stays checked under its new name. The
+// The three names drift apart in silence. hadolint reads every file that the
+// recipe selects by those two names, so a renamed file stays checked under
+// its new name. The
 // workflow reads one name only, so a rename that misses the workflow breaks
 // the image build. The QA table states a name that no reader uses, so a stale
 // row sends a reviewer to a file that does not exist.
@@ -39,9 +40,9 @@ export function trackedFiles() {
 }
 
 // Return the path of the build file in one image directory, or null.
-// Buildx and the hado-lint recipe accept the names Dockerfile, Containerfile,
-// and the Containerfile.* form. Two build files in one directory are a problem,
-// so the check reports the count instead of picking one.
+// Buildx and the hado-lint recipe accept the two exact names Dockerfile and
+// Containerfile. Two build files in one directory are a problem, so the check
+// reports the count instead of picking one.
 export function buildFilesIn(files, dir) {
   const prefix = `${dir}/`;
   return files
@@ -49,7 +50,7 @@ export function buildFilesIn(files, dir) {
       (file) =>
         file.startsWith(prefix) &&
         !file.slice(prefix.length).includes("/") &&
-        /(^|\/)[^\/]*erfile(\.[^\/]+)?$/.test(file),
+        /(^|\/)(Dockerfile|Containerfile)$/.test(file),
     )
     .sort();
 }

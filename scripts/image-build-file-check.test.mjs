@@ -203,6 +203,18 @@ test("buildFilesIn reads the top level of one directory only", () => {
   );
 });
 
+test("buildFilesIn keeps only the two exact build file names", () => {
+  const stray = [
+    ...FILES,
+    "images/alpha/Containerfile.bak",
+    "images/alpha/dockerfile-notes.txt",
+    "images/alpha/myerfile.orig",
+  ];
+  assert.deepEqual(buildFilesIn(stray, "images/alpha"), [
+    "images/alpha/Containerfile",
+  ]);
+});
+
 test("workflowBuildFiles reads each build step with its own keys", () => {
   const text = [
     ...BUILD_STEP("images/e2fsprogs/Containerfile", "images/e2fsprogs"),
