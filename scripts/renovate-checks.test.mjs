@@ -626,6 +626,47 @@ test("one matchFileNames string is read as one entry", () => {
   assert.deepEqual(matchFileNamesEntries(undefined), []);
 });
 
+// Renovate reads each packageRules list on its own. A rule object can hold another list,
+// and a list can hold a rule that holds another list, so the check reads every list that it
+// finds. The flat reader stops at the first list and misses the name in a nested list.
+test("a nested packageRules list is read at every level", () => {
+  const failures = findUntrackedFileNames({
+    file: "renovate.json",
+    config: {
+      packageRules: [
+        {
+          matchPackageNames: ["pnpm"],
+          packageRules: [
+            { matchFileNames: ["images/dev/Containerfile", "gone/Dockerfile"] },
+            { packageRules: [{ matchFileNames: ["gone/Gonefile"] }] },
+          ],
+        },
+        {
+          vulnerabilityAlerts: {
+            packageRules: [{ matchFileNames: ["gone/Afile"] }],
+          },
+        },
+      ],
+    },
+    files: ["images/dev/Containerfile", "renovate.json"],
+  });
+  assert.equal(failures.length, 3);
+  assert.match(failures[0], /gone\/Dockerfile/);
+  assert.match(failures[1], /gone\/Gonefile/);
+  assert.match(failures[2], /gone\/Afile/);
+  assert.deepEqual(
+    matchFileNamesEntries({
+      packageRules: [
+        { matchFileNames: ["a", 42] },
+        { packageRules: [{ matchFileNames: "renovate.json" }] },
+        null,
+        { matchFileNames: 7 },
+      ],
+    }),
+    ["a", "renovate.json"],
+  );
+});
+
 test("a package rule with no matchFileNames passes", () => {
   assert.deepEqual(
     findUntrackedFileNames({
@@ -651,6 +692,29 @@ test("the combined check reports the untracked file name", () => {
     readFile: () => "",
   });
   assert.equal(failures.length, 1);
+  assert.match(failures[0], /does not track/);
+});
+
+// The combined check must reach a nested list too. A rule that holds another list is a
+// valid Renovate form, and the name in that list is silent when the check stops at the
+// first list.
+test("the combined check reports an untracked name in a nested packageRules list", () => {
+  const failures = checkRenovateConfig({
+    configs: [
+      {
+        file: "renovate.json",
+        config: {
+          packageRules: [
+            { packageRules: [{ matchFileNames: ["images/a/Dockerfile"] }] },
+          ],
+        },
+      },
+    ],
+    files: ["renovate.json"],
+    readFile: () => "",
+  });
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /images\/a\/Dockerfile/);
   assert.match(failures[0], /does not track/);
 });
 
