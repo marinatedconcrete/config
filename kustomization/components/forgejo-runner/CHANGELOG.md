@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.4.1...kustomize-forgejo-runner@v1.5.0) (2026-12-30)
+
+
+### Features
+
+* **forgejo-runner:** share container job sizes across sites ([#1627](https://github.com/marinatedconcrete/config/issues/1627)) ([5fd5b8a](https://github.com/marinatedconcrete/config/commit/5fd5b8a30a8ed783878e0af5af0bb047869c0bab))
+
 ## [1.4.1](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.4.0...kustomize-forgejo-runner@v1.4.1) (2026-12-28)
 
 
