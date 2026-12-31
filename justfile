@@ -381,20 +381,23 @@ e2e-kairos-fedora:
 kustomization-test component:
     #!/usr/bin/env bash
     set -euo pipefail
+    ran_node_test=0
     for test_file in kustomization/tests/{{ component }}/*.test.mjs; do
         if [[ -f "${test_file}" ]]; then
             node --test "${test_file}"
+            ran_node_test=1
         fi
     done
-    # The redis component is on the allowlist and has no play. The paperless
-    # play runs its test file. Run it here too, so the checks run when the
-    # paperless play is edited or skipped.
-    if [[ "{{ component }}" == "redis" ]]; then
-        node --test kustomization/tests/redis/manifests.test.mjs
-    fi
-    # Stop before the play. A directory with no test.yml has no play to run.
+    # A directory with no test.yml has no play to run. The redis directory
+    # holds one. Fail when the loop ran no Node test and no play exists, so a
+    # misspelled component name or a directory with only metadata fails
+    # instead of passing with no test.
     if [[ ! -f "kustomization/tests/{{ component }}/test.yml" ]]; then
-        exit 0
+        if [[ "${ran_node_test}" -eq 1 ]]; then
+            exit 0
+        fi
+        echo "No Node test ran for component {{ component }}: kustomization/tests/{{ component }} has no *.test.mjs file and no test.yml." >&2
+        exit 1
     fi
     ansible-playbook kustomization/tests/{{ component }}/test.yml
 
