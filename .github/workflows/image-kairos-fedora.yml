@@ -36,6 +36,7 @@ on: # yamllint disable-line rule:truthy
 
 jobs:
   build-container:
+    if: inputs.sha != ''
     runs-on: ubuntu-26.04
     outputs:
       digest: ${{ steps.publish.outputs.digest }}
@@ -45,7 +46,7 @@ jobs:
       contents: read
       packages: write
 
-    steps:
+    steps: &build-steps
       - name: Checkout Repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,3 +135,15 @@ jobs:
           image: ghcr.io/${{ github.repository_owner }}/kairos-fedora:${{ steps.version_tag.outputs.tag }}
           tag: ${{ inputs.version && format('kairos-fedora-{0}', inputs.version) || '' }}
           version: ${{ inputs.version }}
+
+  # Pull requests and pushes use this job.  A pull request runs code from its
+  # branch, so this job has no write access.  Only a release pushes the image.
+  test-container:
+    if: inputs.sha == ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: read
+
+    steps: *build-steps
