@@ -34,11 +34,32 @@ concurrency:
   group: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && 'devcontainer-base-release' || format('devcontainer-base-{0}-{1}', github.event_name, github.ref) }}
 
 jobs:
+  # Expressions compare strings without case, but branch names have case.
+  # Bash compares the ref exactly, so a branch "Main" is not main.
+  is-main:
+    name: Compare the Ref with Main
+    outputs:
+      is-main: ${{ steps.ref.outputs.is-main }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Compare the ref with main
+        id: ref
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            echo "is-main=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is-main=false" >> "$GITHUB_OUTPUT"
+          fi
+
   version:
     name: Reserve Release Version
+    needs: is-main
     # Only the schedule and manual runs on main release an image. Later steps
     # check the result of this job, not the event.
-    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.is-main.outputs.is-main == 'true' }}
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
@@ -73,7 +94,7 @@ jobs:
   build:
     name: Build Devcontainer Base Image
     needs: version
-    if: ${{ !cancelled() && (needs.version.result == 'success' || needs.version.result == 'skipped') }}
+    if: ${{ needs.version.result == 'success' }}
     env:
       DEVCONTAINER_BASE_TAG: candidate-${{ github.sha }}
     outputs:
@@ -84,7 +105,7 @@ jobs:
       packages: write
     runs-on: ubuntu-latest
 
-    steps:
+    steps: &build-steps
       - name: Checkout Repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -151,6 +172,21 @@ jobs:
           docker push "${IMAGE}"
           digest=$(docker image inspect "${IMAGE}" --format '{{index .RepoDigests 0}}')
           echo "digest=${digest##*@}" >> "${GITHUB_OUTPUT}"
+
+  # Pull requests and pushes use this job.  A pull request runs code from its
+  # branch, so this job has no write access.  Only a release pushes the image.
+  test:
+    name: Test Devcontainer Base Image
+    needs: version
+    if: ${{ !cancelled() && needs.version.result == 'skipped' }}
+    env:
+      DEVCONTAINER_BASE_TAG: candidate-${{ github.sha }}
+    permissions:
+      contents: read
+      packages: read
+    runs-on: ubuntu-latest
+
+    steps: *build-steps
 
   # Sign the tested digest before the version and `latest` tags move to it.
   # This job runs no code from the repository or the image.
