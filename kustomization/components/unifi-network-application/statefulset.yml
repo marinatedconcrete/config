@@ -66,6 +66,7 @@ spec:
               subPath: init-mongo.js
             - mountPath: /scripts
               name: mongodb-scripts
+              readOnly: true
         - env:
             - name: MEM_LIMIT
               value: "1024"
@@ -170,6 +171,7 @@ spec:
               name: init-mongodb
             - mountPath: /scripts
               name: mongodb-scripts
+              readOnly: true
       hostUsers: false
       priorityClassName: critical-application
       volumes:
@@ -177,7 +179,7 @@ spec:
             medium: Memory
           name: init-mongodb
         - configMap:
-            defaultMode: 0777
+            defaultMode: 0555
             name: una-mongodb-scripts-configmap
           name: mongodb-scripts
   volumeClaimTemplates:

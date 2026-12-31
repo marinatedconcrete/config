@@ -74,6 +74,7 @@ spec:
               name: password-conf-data
             - mountPath: /scripts
               name: mosquitto-scripts
+              readOnly: true
             - mountPath: /mosquitto/data
               name: mosquitto-data
       priorityClassName: application-infra
@@ -93,7 +94,7 @@ spec:
             claimName: mosquitto-data-pvc
         - name: mosquitto-scripts
           configMap:
-            defaultMode: 0777
+            defaultMode: 0555
             name: mosquitto-scripts-configmap
         - name: password-conf-data
           secret:
