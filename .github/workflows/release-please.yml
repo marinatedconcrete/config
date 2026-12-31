@@ -21,8 +21,27 @@ permissions:
   packages: write
 
 jobs:
+  # Expressions compare strings without case, but branch names have case.
+  # Bash compares the ref exactly, so a branch "Main" is not main.
+  is-main:
+    outputs:
+      is-main: ${{ steps.ref.outputs.is-main }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare the ref with main
+        id: ref
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            echo "is-main=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is-main=false" >> "$GITHUB_OUTPUT"
+          fi
+
   plan:
-    if: github.ref == 'refs/heads/main'
+    needs: is-main
+    if: needs.is-main.outputs.is-main == 'true'
     runs-on: ubuntu-latest
     outputs:
       candidates: ${{ steps.plan.outputs.candidates }}
@@ -80,9 +99,13 @@ jobs:
           JS
 
   update-prs:
-    needs: [plan, release, rejected-candidates]
+    needs:
+      - is-main
+      - plan
+      - release
+      - rejected-candidates
     if: >-
-      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      always() && !cancelled() && needs.is-main.outputs.is-main == 'true' &&
       inputs.release_pr == '' && needs.plan.result == 'success' &&
       needs.plan.outputs.errors == '[]' &&
       (needs.release.result == 'success' || needs.release.result == 'skipped')
