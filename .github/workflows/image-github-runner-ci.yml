@@ -28,7 +28,7 @@ on: # yamllint disable-line rule:truthy
       digest:
         value: ${{ jobs.build-github-runner-ci.outputs.digest }}
       release-notes-artifact:
-        value: ${{ jobs.build-github-runner-ci.outputs.release-notes-artifact }}
+        value: ${{ jobs.release-notes.outputs.artifact-name }}
 
 jobs:
   build-github-runner-ci:
@@ -39,7 +39,6 @@ jobs:
       packages: write
     outputs:
       digest: ${{ steps.build.outputs.digest }}
-      release-notes-artifact: ${{ steps.release_notes.outputs.artifact-name }}
       run_job_container_test: ${{ steps.image_export.outputs.push }}
       tag: ${{ steps.version_tag.outputs.tag }}
 
@@ -109,6 +108,53 @@ jobs:
             shellcheck --version
             yq --version
           '
+      # A fork pull request does not push the image, so the release-notes job
+      # cannot pull it.  The token of a fork pull request is read-only, so
+      # this job can run the scripts of the branch only for a fork.
+      - name: Generate Image Release Notes
+        if: steps.image_export.outputs.load == 'true'
+        uses: ./actions/image-release-notes
+        with:
+          artifact-name: github-runner-ci-release-notes
+          component: github-runner-ci
+          components-script: images/github-runner-ci/release-notes-components.sh
+          containerfile: images/github-runner-ci/Containerfile
+          highlight-packages: git jq ripgrep ShellCheck yq
+          image: ghcr.io/${{ github.repository_owner }}/github-runner-ci:${{ steps.version_tag.outputs.tag }}
+
+  # The release notes run scripts from the branch, so this job has no write
+  # access.  It reads the image that the build job pushed.
+  release-notes:
+    name: Generate Image Release Notes
+    needs: build-github-runner-ci
+    if: ${{ needs.build-github-runner-ci.outputs.run_job_container_test == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      artifact-name: ${{ steps.release_notes.outputs.artifact-name }}
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.sha || github.sha }}
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull Image
+        env:
+          DIGEST: ${{ needs.build-github-runner-ci.outputs.digest }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/github-runner-ci
+          TAG: ${{ needs.build-github-runner-ci.outputs.tag }}
+        run: |
+          docker pull "${IMAGE}@${DIGEST}"
+          docker tag "${IMAGE}@${DIGEST}" "${IMAGE}:${TAG}"
       - name: Generate Image Release Notes
         id: release_notes
         uses: ./actions/image-release-notes
@@ -118,7 +164,7 @@ jobs:
           components-script: images/github-runner-ci/release-notes-components.sh
           containerfile: images/github-runner-ci/Containerfile
           highlight-packages: git jq ripgrep ShellCheck yq
-          image: ghcr.io/${{ github.repository_owner }}/github-runner-ci:${{ steps.version_tag.outputs.tag }}
+          image: ghcr.io/${{ github.repository_owner }}/github-runner-ci:${{ needs.build-github-runner-ci.outputs.tag }}
           tag: ${{ inputs.version && format('github-runner-ci-{0}', inputs.version) || '' }}
           version: ${{ inputs.version }}
 
