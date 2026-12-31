@@ -115,6 +115,92 @@ export function parseMatrixEntries(workflowText) {
   return entries;
 }
 
+// Check the shape of each suite entry in .coverage-thresholds.json. The Node
+// test runner reads an unknown or malformed coverage value as a pass, so a
+// typo such as "broches" or "1o0" hides the check without a failure. The shell
+// section gets the same shape check, because a missing "shell.lines" prints
+// "NaN%" and passes. The check reads only the entries. It runs before any
+// suite runs, so a bad value stops the gate with a message that names the
+// entry.
+export function checkThresholdShapes(thresholds) {
+  const errors = [];
+  const suites = thresholds?.node;
+  if (!Array.isArray(suites)) {
+    errors.push('"node" must be an array of suite entries.');
+    return errors;
+  }
+  const names = new Set();
+  suites.forEach((suite, index) => {
+    const where = `"node[${index}]"`;
+    const name = suite?.name;
+    const label =
+      typeof name === "string" && name !== "" ? `"${name}"` : `index ${index}`;
+    if (names.has(name)) {
+      errors.push(
+        `Suite name "${name}" is used more than once in "node". Give each entry a unique name.`,
+      );
+    }
+    names.add(name);
+    if (typeof name !== "string" || name === "") {
+      errors.push(`${where}: "name" must be a non-empty string.`);
+    }
+    if (typeof suite?.directory !== "string" || suite.directory === "") {
+      errors.push(
+        `${where} (${label}): "directory" must be a non-empty string.`,
+      );
+    }
+    for (const key of ["tests", "include", "exclude"]) {
+      const value = suite?.[key];
+      if (
+        !Array.isArray(value) ||
+        value.length === 0 ||
+        value.some((glob) => typeof glob !== "string" || glob.trim() === "")
+      ) {
+        errors.push(
+          `${where} (${label}): "${key}" must be a non-empty array of non-empty strings.`,
+        );
+      }
+    }
+    for (const key of ["lines", "branches", "functions"]) {
+      const value = suite?.[key];
+      if (
+        typeof value !== "number" ||
+        !Number.isInteger(value) ||
+        value < 0 ||
+        value > 100
+      ) {
+        errors.push(
+          `${where} (${label}): "${key}" must be a whole number from 0 to 100, not ${JSON.stringify(value)}.`,
+        );
+      }
+    }
+  });
+  const shell = thresholds?.shell;
+  if (
+    typeof shell?.lines !== "number" ||
+    !Number.isInteger(shell.lines) ||
+    shell.lines < 0 ||
+    shell.lines > 100
+  ) {
+    errors.push(
+      `"shell.lines" must be a whole number from 0 to 100, not ${JSON.stringify(shell?.lines)}.`,
+    );
+  }
+  if (
+    !Array.isArray(shell?.tests) ||
+    shell.tests.length === 0 ||
+    shell.tests.some((test) => typeof test !== "string" || test.trim() === "")
+  ) {
+    errors.push(
+      '"shell.tests" must be a non-empty array of non-empty strings.',
+    );
+  }
+  if (!shell?.minFoundLines || typeof shell.minFoundLines !== "object") {
+    errors.push('"shell.minFoundLines" must be an object of path to floor.');
+  }
+  return errors;
+}
+
 export function listComponents(root) {
   const base = path.join(root, COMPONENTS_DIR);
   return readdirSync(base, { recursive: true })
@@ -461,6 +547,14 @@ export function main({
   const lcovFiles = [];
   const errors = [];
   let shellFiles = [];
+
+  errors.push(...checkThresholdShapes(thresholds));
+  if (errors.length > 0) {
+    console.error("\nCoverage gate failed:");
+    for (const error of errors) console.error(`- ${error}`);
+    if (lcovDir) rmSync(lcovDir, { recursive: true });
+    return 1;
+  }
 
   const kcov = prepareKcov(
     root,

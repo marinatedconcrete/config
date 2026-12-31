@@ -21,6 +21,7 @@ import {
   checkComponents,
   badgeFiles,
   checkShellCoverage,
+  checkThresholdShapes,
   coverageBadge,
   findOnPath,
   formatShellReport,
@@ -390,6 +391,61 @@ test("shell check: a minimum or a floor that is not a number fails", () => {
       minFoundLines: { "a.sh": 1 },
     }).length,
     1,
+  );
+});
+
+// The Node test runner reads a malformed coverage value as a pass. The gate
+// checks the shape of each entry before it runs any suite, so a typo fails
+// with a message that names the entry.
+test("the shape check passes the entries of the real thresholds file", () => {
+  const thresholds = JSON.parse(
+    readFileSync(
+      new URL("../.coverage-thresholds.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  assert.deepEqual(checkThresholdShapes(thresholds), []);
+});
+
+test("the shape check names a misspelled or out-of-range coverage value", () => {
+  const thresholds = goodThresholds();
+  thresholds.node[0].broches = thresholds.node[0].branches;
+  delete thresholds.node[0].branches;
+  thresholds.node[0].functions = "1o0";
+  const errors = checkThresholdShapes(thresholds);
+  assert.equal(errors.length, 2);
+  assert.match(errors[0], /"branches" must be a whole number from 0 to 100/);
+  assert.match(errors[1], /"functions" must be a whole number from 0 to 100/);
+  const range = goodThresholds();
+  range.node[0].lines = 101;
+  range.shell.lines = -1;
+  assert.equal(checkThresholdShapes(range).length, 2);
+});
+
+test("the shape check names an empty, missing, or duplicate entry problem", () => {
+  const noNode = goodThresholds();
+  delete noNode.node;
+  assert.match(checkThresholdShapes(noNode)[0], /"node" must be an array/);
+
+  const emptyTests = goodThresholds();
+  emptyTests.node[0].tests = [];
+  assert.match(
+    checkThresholdShapes(emptyTests)[0],
+    /"tests" must be a non-empty array/,
+  );
+
+  const dupe = goodThresholds();
+  dupe.node.push({ ...dupe.node[0] });
+  assert.match(
+    checkThresholdShapes(dupe)[0],
+    /Suite name "unit" is used more than once/,
+  );
+
+  const noShell = goodThresholds();
+  delete noShell.shell.minFoundLines;
+  assert.match(
+    checkThresholdShapes(noShell)[0],
+    /"shell.minFoundLines" must be an object/,
   );
 });
 
@@ -1328,6 +1384,24 @@ test("main returns 1 when no coverage thresholds file exists", () => {
       () => asStandaloneGate(() => main({ root, argv: ["node", "gate.mjs"] })),
       { code: "ENOENT" },
     );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main returns 1 and names the bad entry when a coverage value is misspelled", () => {
+  const { dir, root } = makeRepo(goodThresholds());
+  try {
+    const file = path.join(root, ".coverage-thresholds.json");
+    const thresholds = JSON.parse(readFileSync(file, "utf8"));
+    thresholds.node[0].broches = thresholds.node[0].branches;
+    delete thresholds.node[0].branches;
+    writeFileSync(file, JSON.stringify(thresholds));
+    const { value, output } = withCapturedStderr(() =>
+      asStandaloneGate(() => main({ root, argv: ["node", "gate.mjs"] })),
+    );
+    assert.equal(value, 1);
+    assert.match(output, /"unit".*"branches" must be a whole number/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
