@@ -165,7 +165,8 @@ test("two build files in one directory fail", () => {
       ),
     },
   });
-  assert.ok(problems.some((problem) => /holds 2 build files/.test(problem)));
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /holds 2 build files/);
 });
 
 test("a table without the build file column fails the reader", () => {

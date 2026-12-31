@@ -176,6 +176,7 @@ export function checkImageBuildFiles({ files, qaMarkdown, readWorkflow }) {
         `${dir} holds ${buildFiles.length} build files (${buildFiles.join(", ")}). Keep one build file per image directory.`,
       );
     }
+    if (buildFiles.length > 1) continue;
     if (found === null) {
       problems.push(`${dir} holds no build file. Add one.`);
     }
