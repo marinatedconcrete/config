@@ -169,6 +169,25 @@ test("two build files in one directory fail", () => {
   assert.match(problems[0], /holds 2 build files/);
 });
 
+test("a directory that holds no build file fails", () => {
+  const withoutBuild = FILES.filter(
+    (file) => file !== "images/beta/Dockerfile",
+  );
+  const problems = run({
+    files: withoutBuild,
+    workflows: {
+      ".github/workflows/image-beta.yml": WORKFLOW(
+        BUILD_STEP("images/beta/init.sh", "images/beta"),
+      ),
+    },
+  });
+  assert.ok(
+    problems.some((problem) =>
+      /images\/beta holds no build file/.test(problem),
+    ),
+  );
+});
+
 test("a table without the build file column fails the reader", () => {
   assert.throws(
     () =>
