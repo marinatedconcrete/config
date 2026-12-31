@@ -43,7 +43,7 @@ Review a change to these workflows with this page also.
 
 ### Security
 
-- Keep `permissions` at the minimum. The release workflows use `contents: read` and `packages: write`. A Release Please job that gets the App token with workload federation also needs `id-token: write`. Do not give `id-token: write` to a job in the release workflow other than `sign`. Its OIDC token has the image signing identity.
+- Keep `permissions` at the minimum. The release workflows use `contents: read` and `packages: write`. Do not give `id-token: write` to a job in the release workflow other than `sign`. Its OIDC token has the image signing identity.
 - The GitHub App token creates tags and publishes releases. Do not use it in a step that runs code from an image.
 - Pass each secret to a called workflow by name. Do not use `secrets: inherit` in the release workflows.
 - Pin each third-party action to a full commit SHA with a version comment. Renovate keeps these pins.

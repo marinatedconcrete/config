@@ -20,10 +20,6 @@ permissions:
   contents: read
   packages: write
 
-# The client ID of the formwork-remover App.  It is not a secret.
-env:
-  FORMWORK_REMOVER_CLIENT_ID: Iv23liuwcOL6wITIEeh0
-
 jobs:
   # Expressions compare strings without case, but branch names have case.
   # Bash compares the ref exactly, so a branch "Main" is not main.
@@ -46,10 +42,8 @@ jobs:
   plan:
     needs: is-main
     if: needs.is-main.outputs.is-main == 'true'
-    # The App token comes from a federation policy for this file on main.
     permissions:
       contents: read
-      id-token: write
     runs-on: ubuntu-latest
     outputs:
       candidates: ${{ steps.plan.outputs.candidates }}
@@ -59,7 +53,8 @@ jobs:
       - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
-          client-id: ${{ env.FORMWORK_REMOVER_CLIENT_ID }}
+          app-id: ${{ vars.FORMWORK_REMOVER_APP_ID }}
+          private-key: ${{ secrets.FORMWORK_REMOVER_PRIVATE_KEY }}
       - name: Install Release Tools
         run: npm ci --prefix .github/release --ignore-scripts
       - name: Select Release Commits
@@ -85,8 +80,7 @@ jobs:
     uses: ./.github/workflows/release-package.yml
     with:
       candidate: ${{ toJson(matrix.candidate) }}
-    # Workload federation does not cover recover and publish yet.  Their OIDC
-    # token would have the image signing identity.
+    # Pass the App key by name.  The image workflows get no secrets.
     secrets:
       FORMWORK_REMOVER_PRIVATE_KEY: ${{ secrets.FORMWORK_REMOVER_PRIVATE_KEY }}
 
@@ -121,13 +115,13 @@ jobs:
       (needs.release.result == 'success' || needs.release.result == 'skipped')
     permissions:
       contents: read
-      id-token: write
     runs-on: ubuntu-24.04-firewall
     steps:
       - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
-          client-id: ${{ env.FORMWORK_REMOVER_CLIENT_ID }}
+          app-id: ${{ vars.FORMWORK_REMOVER_APP_ID }}
+          private-key: ${{ secrets.FORMWORK_REMOVER_PRIVATE_KEY }}
       # A release PR can merge while this run is in progress. Then release-please
       # can open the release PR again with old contents. The run for the newer
       # commit updates the release PRs, so this run stops.
