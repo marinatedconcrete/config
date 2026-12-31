@@ -386,6 +386,16 @@ kustomization-test component:
             node --test "${test_file}"
         fi
     done
+    # The redis component is on the allowlist and has no play. The paperless
+    # play runs its test file. Run it here too, so the checks run when the
+    # paperless play is edited or skipped.
+    if [[ "{{ component }}" == "redis" ]]; then
+        node --test kustomization/tests/redis/manifests.test.mjs
+    fi
+    # Stop before the play. A directory with no test.yml has no play to run.
+    if [[ ! -f "kustomization/tests/{{ component }}/test.yml" ]]; then
+        exit 0
+    fi
     ansible-playbook kustomization/tests/{{ component }}/test.yml
 
 # Run all Kustomize component tests.
