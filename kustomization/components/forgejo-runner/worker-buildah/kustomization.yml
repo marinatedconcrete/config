@@ -4,7 +4,7 @@ kind: Component
 
 images:
   - name: ghcr.io/marinatedconcrete/buildah-action-runner
-    newTag: 1.2.0@sha256:037b8abb1af8bcb6aaf43787c2d96f032e2d7644aec6ef0705c0e9ebf3bcbcb3
+    newTag: 1.3.0@sha256:47e792e77da94860026b5268f9e93faa65375aa99e53a28c4c6a8e1b2b8830aa
 replacements:
   - source:
       fieldPath: data.dnsServer
