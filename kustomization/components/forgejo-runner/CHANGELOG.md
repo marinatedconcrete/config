@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.6.0](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.5.2...kustomize-forgejo-runner@v1.6.0) (2027-01-01)
+
+
+### Features
+
+* **package:** update ghcr.io/marinatedconcrete/buildah-action-runner docker tag to v1.3.0 ([#1638](https://github.com/marinatedconcrete/config/issues/1638)) ([d4126c9](https://github.com/marinatedconcrete/config/commit/d4126c9ce2e3d3661055c8beeadd440438ad47ef))
+
+
+### Other Changes
+
+* **package:** update forgejo-runner-operator to v0.14.0 ([#1662](https://github.com/marinatedconcrete/config/issues/1662)) ([a2595ae](https://github.com/marinatedconcrete/config/commit/a2595ae30010a0cdf72472e5363aaa1c99731819))
+
 ## [1.5.2](https://github.com/marinatedconcrete/config/compare/kustomize-forgejo-runner@v1.5.1...kustomize-forgejo-runner@v1.5.2) (2027-01-01)
 
 
