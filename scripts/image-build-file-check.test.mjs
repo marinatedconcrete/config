@@ -173,14 +173,9 @@ test("a directory that holds no build file fails", () => {
   const withoutBuild = FILES.filter(
     (file) => file !== "images/beta/Dockerfile",
   );
-  const problems = run({
-    files: withoutBuild,
-    workflows: {
-      ".github/workflows/image-beta.yml": WORKFLOW(
-        BUILD_STEP("images/beta/init.sh", "images/beta"),
-      ),
-    },
-  });
+  // The checker skips the workflow lookup for a directory that holds no build
+  // file, so the test needs no workflows entry.
+  const problems = run({ files: withoutBuild });
   assert.ok(
     problems.some((problem) =>
       /images\/beta holds no build file/.test(problem),
