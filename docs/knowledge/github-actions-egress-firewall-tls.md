@@ -25,7 +25,7 @@ The native egress firewall terminates TLS at the egress boundary. It gives each 
 
 The firewall runs outside the runner VM. It inspects DNS and HTTP/HTTPS traffic. It cannot be bypassed even with root access inside the runner.
 
-A job uses the firewall when it selects the label `ubuntu-24.04-firewall`. The firewall reads `.github/egress-firewall.yaml` on the ref that triggers the run. The file must stay in `.github/`, not in `.github/workflows/`. The name is case sensitive. Each firewall job must grant its `GITHUB_TOKEN` the `contents: read` permission. A job-level block overrides the workflow-level block. A job with no `contents: read` runs without any policy, with no warning.
+A job uses the firewall when it selects the label `ubuntu-24.04-firewall`. The firewall reads `.github/egress-firewall.yaml` on the ref that triggers the run. The file must stay in `.github/`, not in `.github/workflows/`. The name is case sensitive. Each firewall job must hold a permission block that grants `contents` read access. A job-level block replaces the workflow-level block, it does not add to it. A job with no `contents` read access runs without any policy, with no warning. One permission scope holds one value, so the value must be the highest one that the job calls for. `contents: write` grants write access and no read access.
 
 The policy file has a `mode` field and an `allow` list. The default `allow` covers `github.com`, `*blob.core.windows.net`, `codeload.github.com`, and `*actions.githubusercontent.com`. The two starred entries are GitHub-managed defaults, not user-configurable wildcard patterns. The firewall expands them to matching URLs returned by the GitHub `/meta` endpoint, so the allowed set cannot escape GitHub-controlled endpoints. Those entries must not be read as suffix wildcards that allow every Azure Blob endpoint. Set `no-default-urls: true` to drop the defaults. Then list every endpoint the workflow needs.
 
@@ -62,7 +62,21 @@ These workflows use the firewall today. Each job below runs `ubuntu-24.04-firewa
 - `.github/workflows/release-please.yml`, the `update-prs` job.
 - `.github/workflows/semantic-commits.yml`, the `semantic-pull-request` job.
 
-The `allow` list in `.github/egress-firewall.yaml` is therefore not the whole picture: `github.com`, `codeload.github.com`, and the two GitHub-managed starred defaults stay enabled, so each firewall job can also reach those. The `contents: read` permission comes from a workflow-level or a job-level block.
+The permission each job holds today is the following. It is the record of the setting at the time of this entry.
+
+| Job                     | File                          | Permission block                                        |
+| ----------------------- | ----------------------------- | ------------------------------------------------------- |
+| `publish-badge`         | `coverage-gate.yml`           | job level `contents: write`                             |
+| `version`               | `image-devcontainer-base.yml` | job level `contents: write`                             |
+| `label`                 | `labeler.yml`                 | workflow level `contents: read`, `pull-requests: write` |
+| `list-tests`            | `nightly.yml`                 | workflow level `contents: read`                         |
+| `pr-metrics`            | `pr-metrics.yml`              | workflow level `contents: read`, `pull-requests: read`  |
+| `update-prs`            | `release-please.yml`          | job level `contents: read`, `id-token: write`           |
+| `semantic-pull-request` | `semantic-commits.yml`        | workflow level `contents: read`, `pull-requests: read`  |
+
+`coverage-gate.yml` and `image-devcontainer-base.yml` hold no workflow-level block. Both jobs above read content and then write content, so they hold `contents: write` only. They do not hold a `contents: read` grant. Check this table against the workflow files when you change either block.
+
+The `allow` list in `.github/egress-firewall.yaml` is therefore not the whole picture: `github.com`, `codeload.github.com`, and the two GitHub-managed starred defaults stay enabled, so each firewall job can also reach those. The `contents` permission comes from a workflow-level block, or from a job-level block that names the scope again.
 
 The firewall is the mechanism behind #1285, which is closed. The formatting and lint jobs (#1310), the devcontainer build (#1311), and the component tests (#1312) closed on 2026-12-12. #1311 was blocked on this TLS behavior until then. Closing those issues did not change a runner: the `check-format` and `lint` jobs in `ci.yml` and the devcontainer build job in `image-devcontainer-base.yml` still run on `ubuntu-latest`. Do not move a job to the firewall runner without a complete allow list and the `contents: read` permission.
 
@@ -72,7 +86,7 @@ Keep the CA bundle out of the repository. Do not commit a runner CA or a runner-
 
 ## Configure it today
 
-1. Add `permissions: contents: read` at the workflow level or on each firewall job.
+1. Grant `contents` read access at the workflow level, or on each firewall job. A job that also writes content holds `contents: write`, and that value carries no read access.
 2. Keep the policy file at `.github/egress-firewall.yaml`.
 3. Start with `mode: log`. Read the outbound hosts in the run summary and the workflow run artifact. Build the `allow` list from that list.
 4. Move to `mode: audit`. Read the `wouldBlock=true` entries. Adjust the `allow` list.
