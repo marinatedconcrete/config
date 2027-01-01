@@ -54,6 +54,9 @@ spec:
                 - NET_RAW
               drop:
                 - ALL
+          resources:
+            requests:
+              memory: 128Mi
       hostNetwork: true
       serviceAccountName: kube-vip
       priorityClassName: critical-application-infra

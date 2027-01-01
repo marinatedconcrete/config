@@ -29,6 +29,10 @@ codegen-kube-vip:
     # leave the labels empty.
     export KUBE_VIP_VERSION
 
+    # Request memory above the measured peak.  Set no memory limit.  A limit
+    # lets the kernel kill kube-vip and drop its VIPs.
+    export KUBE_VIP_MEMORY_REQUEST=128Mi
+
     # Generate the VIP DaemonSet manifest.
     DEST=kustomization/components/kube-vip/daemonset/vip.yml
     SCRATCH=$(mktemp --tmpdir daemonset-XXX.yml)
@@ -51,8 +55,9 @@ codegen-kube-vip:
     yq -i 'del(.spec.template.metadata.creationTimestamp)' ${SCRATCH}
 
     # Remove empty objects from the generated manifest.
-    yq -i 'del(.spec.template.spec.containers[0].resources)' ${SCRATCH}
     yq -i 'del(.spec.updateStrategy)' ${SCRATCH}
+
+    yq -i 'del(.spec.template.spec.containers[0].resources) | .spec.template.spec.containers[0].resources = {"requests": {"memory": strenv(KUBE_VIP_MEMORY_REQUEST)}}' ${SCRATCH}
 
     # Remove the image tag. The `kustomization.yml` file controls this tag.
     yq -i '.spec.template.spec.containers[0].image = "ghcr.io/kube-vip/kube-vip"' ${SCRATCH}
@@ -112,8 +117,11 @@ codegen-kube-vip:
     yq -i 'del(.spec.template.metadata.creationTimestamp)' ${SCRATCH}
 
     # Remove empty objects from the generated manifest.
-    yq -i 'del(.spec.template.spec.containers[0].resources)' ${SCRATCH}
     yq -i 'del(.spec.updateStrategy)' ${SCRATCH}
+
+    # The request keeps the kubelet from evicting kube-vip first under node
+    # memory pressure.
+    yq -i 'del(.spec.template.spec.containers[0].resources) | .spec.template.spec.containers[0].resources = {"requests": {"memory": strenv(KUBE_VIP_MEMORY_REQUEST)}}' ${SCRATCH}
 
     # Remove the image tag. The `kustomization.yml` file controls this tag.
     yq -i '.spec.template.spec.containers[0].image = "ghcr.io/kube-vip/kube-vip"' ${SCRATCH}
@@ -178,8 +186,11 @@ codegen-kube-vip:
     yq -i 'del(.spec.template.metadata.creationTimestamp)' ${SCRATCH}
 
     # Remove empty objects from the generated manifest.
-    yq -i 'del(.spec.template.spec.containers[0].resources)' ${SCRATCH}
     yq -i 'del(.spec.updateStrategy)' ${SCRATCH}
+
+    # The request keeps the kubelet from evicting kube-vip first under node
+    # memory pressure.
+    yq -i 'del(.spec.template.spec.containers[0].resources) | .spec.template.spec.containers[0].resources = {"requests": {"memory": strenv(KUBE_VIP_MEMORY_REQUEST)}}' ${SCRATCH}
 
     # Remove the image tag. The `kustomization.yml` file controls this tag.
     yq -i '.spec.template.spec.containers[0].image = "ghcr.io/kube-vip/kube-vip"' ${SCRATCH}
