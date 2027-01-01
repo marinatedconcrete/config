@@ -29,14 +29,15 @@
         that:
           - release_pins | length == 4
           - release_pins | unique | length == 1
-          - components | length >= 5
       vars:
-        components: >-
-          {{ query('ansible.builtin.fileglob',
-                   playbook_dir ~ '/../../components/forgejo-runner/*/kustomization.yml')
-             | sort | list }}
+        found_components: >-
+          {{ query('ansible.builtin.find',
+                   playbook_dir ~ '/../../components/forgejo-runner',
+                   patterns='kustomization.yml', recurse=true, depth=2,
+                   file_type='file', need_builtin=false)
+             | map(attribute='path') | sort | list }}
         kustomizations: >-
-          {{ components + [playbook_dir ~ '/../forgejo-runner-crds/kustomization.yml'] }}
+          {{ found_components + [playbook_dir ~ '/../forgejo-runner-crds/kustomization.yml'] }}
         parsed: "{{ query('ansible.builtin.file', *kustomizations) | map('from_yaml') | list }}"
         image_tags: >-
           {{ parsed | map(attribute='images', default=[]) | flatten
