@@ -70,13 +70,16 @@ function modeDigits(node) {
 
 test("the script volume gives the script no write permission and keeps the execute permission", () => {
   const doc = parseDocument(read("deployment.yml"), { keepSourceTokens: true });
-  const volume = (path(doc, "spec", "template", "spec", "volumes")?.items ?? []).find(
-    (node) => nameOf(node) === "mosquitto-scripts",
-  );
+  const volume = (
+    path(doc, "spec", "template", "spec", "volumes")?.items ?? []
+  ).find((node) => nameOf(node) === "mosquitto-scripts");
   assert.ok(volume, "The Pod spec needs a volume named mosquitto-scripts.");
 
   const configMap = get(volume, "configMap");
-  assert.ok(configMap, "The mosquitto-scripts volume needs a configMap source.");
+  assert.ok(
+    configMap,
+    "The mosquitto-scripts volume needs a configMap source.",
+  );
   assert.equal(get(configMap, "name")?.value, "mosquitto-scripts-configmap");
 
   // One `items` entry can state a mode for one key of the ConfigMap. That mode

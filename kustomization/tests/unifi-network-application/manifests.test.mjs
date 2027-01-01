@@ -69,10 +69,12 @@ function modeDigits(node) {
 }
 
 test("the script volume gives the script no write permission and keeps the execute permission", () => {
-  const doc = parseDocument(read("statefulset.yml"), { keepSourceTokens: true });
-  const volume = (path(doc, "spec", "template", "spec", "volumes")?.items ?? []).find(
-    (node) => nameOf(node) === "mongodb-scripts",
-  );
+  const doc = parseDocument(read("statefulset.yml"), {
+    keepSourceTokens: true,
+  });
+  const volume = (
+    path(doc, "spec", "template", "spec", "volumes")?.items ?? []
+  ).find((node) => nameOf(node) === "mongodb-scripts");
   assert.ok(volume, "The Pod spec needs a volume named mongodb-scripts.");
 
   const configMap = get(volume, "configMap");
@@ -109,7 +111,9 @@ test("the script volume gives the script no write permission and keeps the execu
 });
 
 test("the /scripts mount of the script volume is read-only", () => {
-  const doc = parseDocument(read("statefulset.yml"), { keepSourceTokens: true });
+  const doc = parseDocument(read("statefulset.yml"), {
+    keepSourceTokens: true,
+  });
   const mounts = podContainers(doc).flatMap((container) =>
     (get(container, "volumeMounts")?.items ?? [])
       .filter((node) => nameOf(node) === "mongodb-scripts")
