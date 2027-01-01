@@ -443,9 +443,14 @@ release-scripts-test:
     bash .github/scripts/release-latest.test.sh
     bash .github/scripts/download-integrity.test.sh
 
+# Run the Node tests of the scripts that check this repository.
+[group('test')]
+script-tests:
+    node --test scripts/
+
 # Run all tests..
 [group('test')]
-test: kustomization-tests release-scripts-test
+test: kustomization-tests release-scripts-test script-tests
 
 # Generate the release notes and the SBOM for an image.
 [group('release')]
