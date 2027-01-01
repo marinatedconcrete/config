@@ -22,6 +22,13 @@
         disruption_budget: "{{ resources | selectattr('kind', 'equalto', 'PodDisruptionBudget') | first }}"
         resources: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir) | from_yaml_all }}"
         webhook: "{{ resources | selectattr('kind', 'equalto', 'ValidatingWebhookConfiguration') | first }}"
+    - name: Find the component files
+      ansible.builtin.find:
+        paths: "{{ playbook_dir }}/../../components/forgejo-runner"
+        patterns: kustomization.yml
+        recurse: true
+        depth: 2
+      register: component_scan
     - name: Check that every pin of the operator release names one version
       ansible.builtin.assert:
         fail_msg: "The operator release pins differ: {{ release_pins | to_json }}"
@@ -31,11 +38,7 @@
           - release_pins | unique | length == 1
       vars:
         found_components: >-
-          {{ query('ansible.builtin.find',
-                   playbook_dir ~ '/../../components/forgejo-runner',
-                   patterns='kustomization.yml', recurse=true, depth=2,
-                   file_type='file', need_builtin=false)
-             | map(attribute='path') | sort | list }}
+          {{ component_scan.files | map(attribute='path') | sort | list }}
         kustomizations: >-
           {{ found_components + [playbook_dir ~ '/../forgejo-runner-crds/kustomization.yml'] }}
         parsed: "{{ query('ansible.builtin.file', *kustomizations) | map('from_yaml') | list }}"
