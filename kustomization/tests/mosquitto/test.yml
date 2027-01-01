@@ -35,9 +35,8 @@
         quiet: true
         that:
           - script_mounts | length == 1
-          - password_conf_mounts | length == 1
-          - password_conf_mounts[0].mountPath == '/scripts'
-          - password_conf_mounts[0].readOnly | default(false) | bool
+          - password_conf_mounts | map(attribute='mountPath') | list == ['/scripts']
+          - password_conf_mounts | map(attribute='readOnly', default=false) | list == [true]
           - mosquitto_mounts | length == 0
       vars:
         resources: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir) | from_yaml_all }}"
