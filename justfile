@@ -354,6 +354,13 @@ path-policy-lint:
 kube-vip-version-lint:
     node scripts/kube-vip-version-check.mjs
 
+# Check the Pod Security level claims in the QA and risk pages against the
+# metadata.yml file of each test directory.
+[group('lint')]
+pod-security-pages-lint:
+    node --test kustomization/pod-security-check/pages-check.test.mjs
+    node kustomization/pod-security-check/pages-check.mjs
+
 # Check the Renovate configuration.
 [group('lint')]
 renovate-lint:
@@ -378,7 +385,7 @@ shellcheck-lint:
 
 # Run all linters.
 [group('lint')]
-lint: actionlint-lint ansible-lint hado-lint kube-vip-version-lint kustomize-lint path-policy-lint pod-security-lint renovate-lint shellcheck-lint
+lint: actionlint-lint ansible-lint hado-lint kube-vip-version-lint kustomize-lint path-policy-lint pod-security-lint pod-security-pages-lint renovate-lint shellcheck-lint
 
 # Run the Kairos Fedora end-to-end test for startup and installation.
 [group('test')]
