@@ -32,7 +32,7 @@
 
 ## Tests
 
-- Run `just test` to run all Kustomize component tests and the tests of the release shell scripts in `.github/scripts/`. Run `just kustomization-test <component>` to test one component.
+- Run `just test` to run all Kustomize component tests, the tests of the release shell scripts in `.github/scripts/`, and the Node tests in `scripts/`. Run `just kustomization-test <component>` to test one component, and `just script-tests` to run the Node tests in `scripts/` only.
 
 ### Risk-based testing
 
