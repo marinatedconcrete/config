@@ -1,0 +1,13 @@
+{
+  "problemMatcher": [
+    {
+      "owner": "just-recipe",
+      "pattern": [
+        {
+          "regexp": "^error: (recipe .+ failed (?:on line [0-9]+ )?with exit code [0-9]+)$",
+          "message": 1
+        }
+      ]
+    }
+  ]
+}
