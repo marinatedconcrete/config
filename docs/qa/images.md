@@ -139,7 +139,8 @@ For an image, check these items.
   The release does not rebuild the image.
 - The release signs the tested digest before any version tag, `latest` tag, or release points to it.
   The sign step then verifies the signature with the identity in the image README.
-- Only a sign job has `id-token: write`.
+- Only a sign job in an image workflow has `id-token: write`.
+  The Release Please workflow also gives `id-token: write` to its `plan`, `release`, and `update-prs` jobs.
   A sign job runs no code from the repository or the image.
 - A new image has a `Signature Verification` section in its README with the exact `cosign verify` command.
 - A new signed image has a line in `actions/verify-image/signed-images.txt`.

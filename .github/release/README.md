@@ -49,8 +49,12 @@ The job then verifies the signature with the identity that the image README give
 A failure stops the release before the publisher writes a tag, a release, or an image tag.
 The publisher uses the digest that the `sign` job signed.
 The signature goes to GHCR next to the image. It is not a release asset.
-The `sign` job is the only job that gets the `id-token: write` permission.
-It runs no code from the repository or the image.
+A sign job gets the `id-token: write` permission.
+No other job in the image workflows gets it.
+The Release Please workflow gives `id-token: write` to `plan`, `release`, and `update-prs`.
+`plan` and `update-prs` use it to get the App token by workload federation.
+`release` grants it so that the called workflow can sign images.
+A sign job runs no code from the repository or the image.
 PR and branch image checks keep their existing publication rules.
 Image tag pushes do not start another build.
 
