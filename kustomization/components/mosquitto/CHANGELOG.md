@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.10](https://github.com/marinatedconcrete/config/compare/kustomize-mosquitto@v2.0.9...kustomize-mosquitto@v2.0.10) (2027-01-02)
+
+
+### Bug Fixes
+
+* mount the script ConfigMaps read-only with mode 0555 ([#1645](https://github.com/marinatedconcrete/config/issues/1645)) ([bf2f62c](https://github.com/marinatedconcrete/config/commit/bf2f62c34087a0f04ab282430031ae2d3779e259))
+
 ## [2.0.9](https://github.com/marinatedconcrete/config/compare/kustomize-mosquitto@v2.0.8...kustomize-mosquitto@v2.0.9) (2026-12-17)
 
 
