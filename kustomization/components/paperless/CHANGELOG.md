@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.3](https://github.com/marinatedconcrete/config/compare/kustomize-paperless@v2.3.2...kustomize-paperless@v2.3.3) (2027-01-02)
+
+
+### Other Changes
+
+* **package:** update ghcr.io/servercontainers/samba:smbd-only-latest docker digest to 7cd9286 ([#1657](https://github.com/marinatedconcrete/config/issues/1657)) ([2a04440](https://github.com/marinatedconcrete/config/commit/2a044409486155ea63d8ebca5c357d7ea7f4a503))
+
 ## [2.3.2](https://github.com/marinatedconcrete/config/compare/kustomize-paperless@v2.3.1...kustomize-paperless@v2.3.2) (2026-12-23)
 
 
