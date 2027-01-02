@@ -2,6 +2,57 @@
 - name: Mosquitto Tests
   gather_facts: false
   hosts: localhost
+  pre_tasks:
+    # Readiness shows that the broker answers, not the file mode of the script
+    # volume or the read-only flag of the mount. Read the rendered manifest
+    # here, before Minikube starts. An item mode for the script key overrides
+    # the volume defaultMode. Kubernetes reads the YAML octal 0555 and the
+    # decimal 365 as the same mode, so compare the effective mode with 365.
+    # These checks need no cluster run and no Node dependency.
+    - name: Check the script volume and its effective mode
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - script_volumes | length == 1
+          - (script_volumes | first).configMap.name is match('^mosquitto-scripts-configmap-')
+          - script_mode == 365
+      vars:
+        resources: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir) | from_yaml_all }}"
+        pod_spec: "{{ (resources | selectattr('kind', 'equalto', 'Deployment') | first).spec.template.spec }}"
+        script_volumes: "{{ pod_spec.volumes | selectattr('name', 'equalto', 'mosquitto-scripts') | list }}"
+        script_config_map: "{{ (script_volumes | first).configMap if script_volumes | length > 0 else {} }}"
+        script_item_modes: >-
+          {{ script_config_map.get('items', [])
+             | selectattr('key', 'defined')
+             | selectattr('key', 'equalto', 'create_password.conf.sh')
+             | selectattr('mode', 'defined')
+             | map(attribute='mode') | list }}
+        script_mode: >-
+          {{ (script_item_modes | first) if script_item_modes | length > 0
+             else (script_config_map.get('defaultMode', 420)) }}
+    - name: Check the /scripts mount of the script volume is read-only
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - script_mounts | length == 1
+          - password_conf_mounts | map(attribute='mountPath') | list == ['/scripts']
+          - password_conf_mounts | map(attribute='readOnly', default=false) | list == [true]
+          - mosquitto_mounts | length == 0
+      vars:
+        resources: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir) | from_yaml_all }}"
+        pod_spec: "{{ (resources | selectattr('kind', 'equalto', 'Deployment') | first).spec.template.spec }}"
+        pod_containers: "{{ pod_spec.containers + (pod_spec.initContainers | default([])) }}"
+        script_mounts: >-
+          {{ pod_containers | map(attribute='volumeMounts', default=[]) | flatten
+             | selectattr('name', 'equalto', 'mosquitto-scripts') | list }}
+        password_conf_mounts: >-
+          {{ pod_containers | selectattr('name', 'equalto', 'mosquitto-password-conf')
+             | map(attribute='volumeMounts', default=[]) | flatten
+             | selectattr('name', 'equalto', 'mosquitto-scripts') | list }}
+        mosquitto_mounts: >-
+          {{ pod_containers | selectattr('name', 'equalto', 'mosquitto')
+             | map(attribute='volumeMounts', default=[]) | flatten
+             | selectattr('name', 'equalto', 'mosquitto-scripts') | list }}
   roles:
     - role: marinatedconcrete.config.minikube_test
       vars:

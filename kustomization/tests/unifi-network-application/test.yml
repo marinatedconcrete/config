@@ -2,6 +2,63 @@
 - name: Unifi Network Appliance Tests
   gather_facts: false
   hosts: localhost
+  pre_tasks:
+    # Readiness shows that MongoDB answers, not the file mode of the script
+    # volume or the read-only flag of the mount. Read the rendered manifest
+    # here, before Minikube starts. An item mode for the script key overrides
+    # the volume defaultMode. Kubernetes reads the YAML octal 0555 and the
+    # decimal 365 as the same mode, so compare the effective mode with 365.
+    # These checks need no cluster run and no Node dependency.
+    - name: Check the script volume and its effective mode
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - script_volumes | length == 1
+          - (script_volumes | first).configMap.name is match('^una-mongodb-scripts-configmap-')
+          - script_mode == 365
+      vars:
+        resources: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir) | from_yaml_all }}"
+        pod_spec: "{{ (resources | selectattr('kind', 'equalto', 'StatefulSet') | first).spec.template.spec }}"
+        script_volumes: "{{ pod_spec.volumes | selectattr('name', 'equalto', 'mongodb-scripts') | list }}"
+        script_config_map: "{{ (script_volumes | first).configMap if script_volumes | length > 0 else {} }}"
+        script_item_modes: >-
+          {{ script_config_map.get('items', [])
+             | selectattr('key', 'defined')
+             | selectattr('key', 'equalto', 'generate-init-mongo.sh')
+             | selectattr('mode', 'defined')
+             | map(attribute='mode') | list }}
+        script_mode: >-
+          {{ (script_item_modes | first) if script_item_modes | length > 0
+             else (script_config_map.get('defaultMode', 420)) }}
+    - name: Check the /scripts mounts of the script volume are read-only
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - script_mounts | length == 2
+          - script_mounts | map(attribute='mountPath') | list == ['/scripts', '/scripts']
+          - script_mounts | map(attribute='readOnly', default=false) | list == [true, true]
+          - mongodb_mounts | length == 1
+          - init_mongodb_mounts | length == 1
+          - unifi_mounts | length == 0
+      vars:
+        resources: "{{ lookup('kubernetes.core.kustomize', dir=playbook_dir) | from_yaml_all }}"
+        pod_spec: "{{ (resources | selectattr('kind', 'equalto', 'StatefulSet') | first).spec.template.spec }}"
+        pod_containers: "{{ pod_spec.containers + (pod_spec.initContainers | default([])) }}"
+        script_mounts: >-
+          {{ pod_containers | map(attribute='volumeMounts', default=[]) | flatten
+             | selectattr('name', 'equalto', 'mongodb-scripts') | list }}
+        mongodb_mounts: >-
+          {{ pod_containers | selectattr('name', 'equalto', 'mongodb')
+             | map(attribute='volumeMounts', default=[]) | flatten
+             | selectattr('name', 'equalto', 'mongodb-scripts') | list }}
+        init_mongodb_mounts: >-
+          {{ pod_containers | selectattr('name', 'equalto', 'init-mongodb')
+             | map(attribute='volumeMounts', default=[]) | flatten
+             | selectattr('name', 'equalto', 'mongodb-scripts') | list }}
+        unifi_mounts: >-
+          {{ pod_containers | selectattr('name', 'equalto', 'unifi')
+             | map(attribute='volumeMounts', default=[]) | flatten
+             | selectattr('name', 'equalto', 'mongodb-scripts') | list }}
   roles:
     - role: marinatedconcrete.config.minikube_test
       vars:
