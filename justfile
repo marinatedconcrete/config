@@ -299,7 +299,7 @@ ansible-lint:
 hado-lint:
     #!/usr/bin/env bash
     set -euo pipefail
-    find . \( -name .git -o -name node_modules \) -prune -o -type f -name "*erfile*" -print | while read -r file; do
+    find . \( -name .git -o -name node_modules \) -prune -o -type f \( -name Containerfile -o -name Dockerfile \) -print | while read -r file; do
         echo -n "Running \`hadolint\` on ${file}..."
         hadolint ${file}
         echo "{{ BOLD + GREEN }}OK{{ NORMAL }}"
@@ -348,6 +348,12 @@ pod-security-lint:
 path-policy-lint:
     node scripts/path-policy.mjs check
 
+# Check that the image build file names agree in the directories, the image
+# workflows, and the QA page.
+[group('lint')]
+image-build-file-lint:
+    node scripts/image-build-file-check.mjs
+
 # Check that the kube-vip version is one value in the recipe pin, the component
 # tags, and the generated manifests.
 [group('lint')]
@@ -378,7 +384,7 @@ shellcheck-lint:
 
 # Run all linters.
 [group('lint')]
-lint: actionlint-lint ansible-lint hado-lint kube-vip-version-lint kustomize-lint path-policy-lint pod-security-lint renovate-lint shellcheck-lint
+lint: actionlint-lint ansible-lint hado-lint image-build-file-lint kube-vip-version-lint kustomize-lint path-policy-lint pod-security-lint renovate-lint shellcheck-lint
 
 # Run the Kairos Fedora end-to-end test for startup and installation.
 [group('test')]
