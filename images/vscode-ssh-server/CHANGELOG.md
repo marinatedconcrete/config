@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.0](https://github.com/marinatedconcrete/config/compare/vscode-ssh-server-0.1.8...vscode-ssh-server-0.2.0) (2027-01-02)
+
+
+### Features
+
+* **verify-image:** add an action that verifies the signature of a published image ([#1386](https://github.com/marinatedconcrete/config/issues/1386)) ([c26a2be](https://github.com/marinatedconcrete/config/commit/c26a2be7c42ada7f013eccd46a919b04671d646e))
+
+
+### Documentation Updates
+
+* document how to verify the image signatures ([#1379](https://github.com/marinatedconcrete/config/issues/1379)) ([e84a173](https://github.com/marinatedconcrete/config/commit/e84a1735ffe615a90df1cb4df0d9672108aa4ab0))
+* **vscode-ssh-server:** document the AUTHORIZED_KEYS_SHA256 setting ([#1341](https://github.com/marinatedconcrete/config/issues/1341)) ([1805637](https://github.com/marinatedconcrete/config/commit/1805637294e3639cc70322e75d2e077e04ebbb0f))
+* **vscode-ssh-server:** use the published image name in the example ([#1380](https://github.com/marinatedconcrete/config/issues/1380)) ([3904007](https://github.com/marinatedconcrete/config/commit/3904007954eacb2958d27f29da53e0cd027c39f6))
+
+
+### Other Changes
+
+* **package:** update debian:stable-slim docker digest to 09afc60 ([7fa9c75](https://github.com/marinatedconcrete/config/commit/7fa9c75430fa9ebb58358c556840aeb0754def90))
+
 ## [0.1.8](https://github.com/marinatedconcrete/config/compare/vscode-ssh-server-0.1.7...vscode-ssh-server-0.1.8) (2026-12-10)
 
 
