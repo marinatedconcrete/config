@@ -22,6 +22,7 @@ Each file in this directory is one knowledge entry for agents. The format is the
 - [kcov-shell-coverage.md](kcov-shell-coverage.md): kcov drops script lines after a quoted string inside `"$(...)"`. Put a `jq` program in a `.jq` file.
 - [minikube-pinned-kubernetes-version.md](minikube-pinned-kubernetes-version.md): Each `minikube start` with the pinned Kubernetes version needs `--force`.
 - [pull-request-states-are-not-flow-problems.md](pull-request-states-are-not-flow-problems.md): Open release pull requests from `app/formwork-remover`, `renovate/stability-days` holds, `CHANGES_REQUESTED`, and `BLOCKED` are normal states, not flow problems.
+- [release-commit-checkout-class.md](release-commit-checkout-class.md): A release commit and its release pull request test the whole CI matrix on one path edit. Read the changed paths before you read a red shard on them.
 - [release-commit-types.md](release-commit-types.md): The commit types that make a Release Please release, and when to split a pull request.
 - [test-strength-review-bar.md](test-strength-review-bar.md): Reviewers reject a test that still passes when the code under test is broken.
 - [workflow-concurrency-for-writers.md](workflow-concurrency-for-writers.md): A job that writes shared state queues its runs and writes only for the head of `main`.
