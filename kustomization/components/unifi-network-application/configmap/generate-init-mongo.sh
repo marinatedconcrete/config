@@ -1,7 +1,7 @@
 #!/bin/sh
 
 if [ -z "${MONGO_PASS}" ]; then
-    echo "MONGO_PASS must be set!"
+    echo "MONGO_PASS must be set!" >&2
     exit 1
 fi
 

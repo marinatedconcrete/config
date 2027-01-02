@@ -72,7 +72,8 @@ test("an absent password stops the script before it writes", () => {
   withScript((dir) => {
     const result = run(dir, {});
     assert.equal(result.status, 1);
-    assert.equal(result.stdout, "MONGO_PASS must be set!\n");
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "MONGO_PASS must be set!\n");
     assert.throws(() => readOutput(dir), /ENOENT/);
   });
 });
@@ -81,7 +82,8 @@ test("an empty password stops the script before it writes", () => {
   withScript((dir) => {
     const result = run(dir, { MONGO_PASS: "" });
     assert.equal(result.status, 1);
-    assert.equal(result.stdout, "MONGO_PASS must be set!\n");
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "MONGO_PASS must be set!\n");
     assert.throws(() => readOutput(dir), /ENOENT/);
   });
 });
