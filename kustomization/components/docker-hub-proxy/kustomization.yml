@@ -8,7 +8,7 @@ configMapGenerator:
       - configmap/config.yml
 images:
   - name: ghcr.io/distribution/distribution
-    newTag: 3.1.4@sha256:94008c394651b45f139c049c66cb4cdeb419b58bbc209af22d89165896a3813f
+    newTag: 3.1.5@sha256:93f96e7500eb57652d2c7cdeb70dd7616c50ba8ddac1d07776862217a976a3cc
 resources:
   - deployment.yml
   - service.yml
