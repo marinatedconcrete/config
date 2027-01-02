@@ -75,6 +75,15 @@ Apply each item to the files that the change touches.
 - Each component that needs a Secret or a patch from the consumer documents it, and the test supplies it.
 - A new `kustomization.yml` builds. Run `just kustomize-lint`.
 
+### Consumer examples
+
+- Use `namespace:` in the consumer if all local resources use one namespace.
+- Use the [namespace transformer](https://github.com/kubernetes-sigs/kustomize/blob/kustomize/v5.8.3/plugin/builtin/namespacetransformer/NamespaceTransformer.go) with `unsetOnly: true` to keep explicit namespaces. Kustomize v5.8.3 skips resources that Helm generates. Check the namespace of each chart resource separately.
+- Use [`replicas`](../../kustomization/components/factorio/README.md#stop-the-server) to change the replica count of a named workload.
+- Use a [label transformer](../../kustomization/components/paperless/README.md#add-labels-to-volume-claims) to add labels to all resources of one kind.
+- Use a merge patch to add an annotation to one Service. A JSON patch that adds `/metadata/annotations` replaces the full map.
+- Compare the rendered resources before and after the change. Check that the example keeps unrelated labels and annotations.
+
 ### Security posture
 
 - Each component has a `metadata.yml` file in its test directory, `kustomization/tests/<test>/metadata.yml`. The name `<test>` is the component path with `/` replaced by `-`. A group such as `pod-security` has one file for each part, and none for the group directory. A component with no Minikube test yet, such as `redis`, has a test directory that holds this file, any `*.test.mjs` Node tests, and no `test.yml`. The key `podSecurity.level` is `restricted`, `baseline`, `privileged`, or `none`. A component that renders no workload has the level `none`. A `baseline` or `privileged` level also needs `podSecurity.reason`. Run `just pod-security-lint` to check the level against the rendered manifests.
