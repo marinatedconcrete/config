@@ -24,4 +24,5 @@ Each file in this directory is one knowledge entry for agents. The format is the
 - [pull-request-states-are-not-flow-problems.md](pull-request-states-are-not-flow-problems.md): Open release pull requests from `app/formwork-remover`, `renovate/stability-days` holds, `CHANGES_REQUESTED`, and `BLOCKED` are normal states, not flow problems.
 - [release-commit-types.md](release-commit-types.md): The commit types that make a Release Please release, and when to split a pull request.
 - [test-strength-review-bar.md](test-strength-review-bar.md): Reviewers reject a test that still passes when the code under test is broken.
+- [validate-configs-failures-are-two-kinds.md](validate-configs-failures-are-two-kinds.md): A red `Validate configs` step is either a run-environment failure that a re-run confirms as intermittent, or a real failure in the branch content. Read the job log first, then the re-run result. When both leave the cause open, record the cause as unknown.
 - [workflow-concurrency-for-writers.md](workflow-concurrency-for-writers.md): A job that writes shared state queues its runs and writes only for the head of `main`.
