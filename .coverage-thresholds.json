@@ -51,6 +51,16 @@
       "functions": 62
     },
     {
+      "name": "pod-security-check",
+      "directory": "kustomization/pod-security-check",
+      "tests": ["pages-check.test.mjs"],
+      "include": ["pages-check.mjs"],
+      "exclude": ["*.test.mjs", "node_modules/**"],
+      "lines": 94,
+      "branches": 91,
+      "functions": 94
+    },
+    {
       "name": "scripts",
       "directory": "scripts",
       "tests": ["*.test.mjs"],
