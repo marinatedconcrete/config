@@ -280,13 +280,6 @@
     },
     {
       "customType": "regex",
-      "datasourceTemplate": "pypi",
-      "depNameTemplate": "ansible-core",
-      "managerFilePatterns": ["/^ansible/meta/runtime\\.yml$/"],
-      "matchStrings": ["requires_ansible:\\s*\">=(?<currentValue>.*?)\""]
-    },
-    {
-      "customType": "regex",
       "description": "Update the version and the digest of each cosign binary that the verify-image action downloads. Both pins sit in one pull request, because they have the same dependency name and the same new version",
       "managerFilePatterns": ["/^actions/verify-image/verify\\.sh$/"],
       "matchStrings": [
