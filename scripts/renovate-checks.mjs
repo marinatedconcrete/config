@@ -6,9 +6,11 @@
 // Rule 2: Each extends entry that starts with github>marinatedconcrete/config// or
 // local>marinatedconcrete/config// must name a file that exists. The check reads the
 // extends entries at all levels of the file. It does not check other forms of entry.
-// Rule 3: Each exact matchFileNames entry in a packageRules object must name a file that
-// the repository tracks. The check reads a glob as a pattern, so it reports an exact name
-// only. A rename that leaves the old name behind is silent: the rule then matches no file.
+// Rule 3: Each exact matchFileNames entry in a packageRules list must name a file that
+// the repository tracks. The check reads the lists at every level of the file, because a
+// rule object can hold another packageRules list. It reads a glob as a pattern, so it
+// reports an exact name only. A rename that leaves the old name behind is silent: the
+// rule then matches no file.
 //
 // Usage: node scripts/renovate-checks.mjs
 // Run the script from the repository root. The script reads the files that git tracks.
@@ -202,36 +204,54 @@ function hasExtendedGlobMarker(name) {
   return EXTENDED_GLOB_MARKERS.some((marker) => name.includes(marker));
 }
 
-// Read the matchFileNames values of the packageRules objects in a config. A value that is
-// not a string is skipped, because Renovate rejects it in the validator.
-export function matchFileNamesEntries(config) {
-  const entries = [];
-  const rules = config?.packageRules;
-  if (!Array.isArray(rules)) return entries;
-  for (const rule of rules) {
-    const value = rule?.matchFileNames;
-    if (typeof value === "string") entries.push(value);
-    else if (Array.isArray(value))
-      entries.push(...value.filter((name) => typeof name === "string"));
-  }
-  return entries;
+// Each packageRules list of one config, in the order of the file. Renovate reads each list
+// on its own, so a rule object can hold another list. The check reads every list that it
+// finds, and it reads the rules of a list for another list as well.
+export function matchFileNamesLists(config) {
+  const found = [];
+  const walk = (node) => {
+    if (node === null || typeof node !== "object") return;
+    for (const [name, value] of Object.entries(node)) {
+      if (name !== "packageRules" || !Array.isArray(value)) {
+        walk(value);
+        continue;
+      }
+      found.push(value);
+      for (const rule of value) walk(rule);
+    }
+  };
+  walk(config);
+  return found;
 }
 
-// A name that holds a glob character or that is a regular expression is a pattern, so
-// the check compares only an exact name with the list of tracked files. A pattern stays
-// outside the check, because the script has no way to read the files that a pattern
-// selects. A name that CONSUMER_ONLY_RULE_NAMES lists stays outside the check, because
-// a shared preset can name a file that only consumer repositories have.
+// Read the matchFileNames values of the packageRules objects in a config. A value that is
+// not a string is skipped, because Renovate rejects it in the validator. The function reads
+// every packageRules list at every level of the config, and it keeps the order of the file.
+export function matchFileNamesEntries(config) {
+  return matchFileNamesLists(config).flatMap((rules) =>
+    rules.flatMap((rule) => {
+      const value = rule?.matchFileNames;
+      if (typeof value === "string") return [value];
+      if (!Array.isArray(value)) return [];
+      return value.filter((name) => typeof name === "string");
+    }),
+  );
+}
+
+// A name that holds a glob character or that is a regular expression is a pattern, so the
+// check compares only an exact name with the list of tracked files. A pattern stays outside
+// the check, because the script has no way to read the files that a pattern selects. A name
+// that CONSUMER_ONLY_RULE_NAMES lists stays outside the check, because a shared preset can
+// name a file that only consumer repositories have.
+//
+// files: the paths that git tracks. The comparison ignores case, because Renovate matches a
+// plain path with nocase: true. The failure keeps the spelling that the rule holds.
 export function findUntrackedFileNames({
   file,
   config,
   files,
   allowed = CONSUMER_ONLY_RULE_NAMES,
 }) {
-  // Renovate matches a glob with nocase: true, so it reads a plain name without
-  // regard to case. The lookup must ignore case too, or a valid rule such as
-  // "containerfile" fails when git tracks "Containerfile". The failure message
-  // keeps the spelling that the rule holds.
   const known = new Set(files.map((path) => path.toLowerCase()));
   return matchFileNamesEntries(config)
     .filter(
