@@ -71,6 +71,9 @@ Valid candidates continue to validation and publication.
 A separate job reports rejected candidates and makes the workflow fail.
 Each error identifies the package path and release PR.
 A failure during release discovery stops publication and produces a planning error.
+A bad token, a bad manifest, an invalid release PR number, and a mismatch at the selected commit reach the error list.
+A failure to load the planner code does not reach the error list.
+The Node module loader reports that failure, and the step fails with no entry in the release summary.
 The error-reporting job reports setup failures and invalid recovery requests.
 Release Please updates release PRs after successful publication.
 It also updates PRs when no releases are pending.

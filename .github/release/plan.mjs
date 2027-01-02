@@ -126,6 +126,10 @@ export async function collectPlan(createContext) {
       onError: (error) => errors.push(error.message),
     });
   } catch (error) {
+    // This catch reports a failure of the release plan, such as a bad token or a
+    // bad manifest. It does not report a failure to load this file. The loader
+    // resolves "release-please" before this code runs, so a missing or broken
+    // package stops the step with ERR_MODULE_NOT_FOUND and writes no error.
     errors.push(`Release planning: ${error.message}`);
   }
   return { candidates, errors };
