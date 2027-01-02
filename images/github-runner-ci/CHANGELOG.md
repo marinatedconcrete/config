@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/marinatedconcrete/config/compare/github-runner-ci-1.4.0...github-runner-ci-1.4.1) (2027-01-02)
+
+
+### Other Changes
+
+* **package:** update ghcr.io/marinatedconcrete/devcontainer-base docker tag to v2026.12.5 ([#1647](https://github.com/marinatedconcrete/config/issues/1647)) ([4bdc999](https://github.com/marinatedconcrete/config/commit/4bdc999d08509a274ed40c6aa5a5b6095ff48a8d))
+
 ## [1.4.0](https://github.com/marinatedconcrete/config/compare/github-runner-ci-1.3.1...github-runner-ci-1.4.0) (2026-12-30)
 
 
