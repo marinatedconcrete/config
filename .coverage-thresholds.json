@@ -61,6 +61,16 @@
       "functions": 95
     },
     {
+      "name": "pod-security-pages",
+      "directory": "kustomization/pod-security-check",
+      "tests": ["*.test.mjs"],
+      "include": ["*.mjs"],
+      "exclude": ["*.test.mjs"],
+      "lines": 94,
+      "branches": 91,
+      "functions": 97
+    },
+    {
       "name": "kairos-fedora-e2e",
       "directory": "images/kairos-fedora",
       "tests": ["*.test.mjs"],
